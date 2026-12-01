@@ -1,5 +1,7 @@
 import type { KiboSkillEffect } from "../src/lib/kibo-search.ts";
 
+import { keywordName, statuses, windStacks } from "./kibo-skill-keywords.ts";
+
 const elements: Record<string, string> = {
   火: "火",
   水: "水",
@@ -49,20 +51,6 @@ const scalingStats: Record<string, string> = {
   攻击: "攻撃力",
   超限强度: "超限強度",
   破韧值: "ブレイク値",
-};
-const statuses: Record<string, string> = {
-  冰冻: "凍結",
-  中毒: "毒",
-  灼烧: "やけど",
-  减速: "減速",
-  感电: "感電",
-  裂伤: "裂傷",
-  腐蚀: "腐食",
-  点燃: "発火",
-  燃烧: "燃焼",
-  破甲: "装甲破壊",
-  冻僵: "凍傷",
-  湿润: "湿気",
 };
 
 function recipient(clause: string) {
@@ -481,7 +469,12 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
       }
       const weather = /将天气变为「([^」]+)」/.exec(clause);
       if (weather)
-        add("天候変化", "その他", `天候を「${weather[1]}」に変更`, true);
+        add(
+          "天候変化",
+          "その他",
+          `天候を「${keywordName(weather[1])}」に変更`,
+          true,
+        );
       const frost = /赋予[^\d「]*(\d+)层「寒冷」/.exec(clause);
       if (frost) {
         add("寒冷", "弱体・妨害", `寒冷を${frost[1]}層付与`, true);
@@ -497,7 +490,11 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
         add("シールド効果上昇", "強化", `シールド効果が${shields[1]}%上昇`);
       const layers = /(?:获得|累积)(\d+)层「(缘|未燃的怒火)」/.exec(clause);
       if (layers)
-        add("スタック獲得", "強化", `「${layers[2]}」を${layers[1]}層獲得`);
+        add(
+          "スタック獲得",
+          "強化",
+          `「${keywordName(layers[2])}」を${layers[1]}層獲得`,
+        );
       if (/距离越远提高的攻击力越多/.test(clause)) {
         const limit = /至多提高(\d+(?:\.\d+)?)%/.exec(tail)?.[1];
         add(
@@ -531,6 +528,19 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
         if (new RegExp(`${verb}[^，。]{0,8}(?:敌方|敌人)`).test(clause))
           add(tag, "弱体・妨害", `敵に${tag}`, true);
       }
+    }
+  }
+  const wind = windStacks(description);
+  if (wind) {
+    for (const [stat, amount] of [
+      ["特殊スキルダメージ", wind.damage],
+      ["エネルギー回復量", wind.energy],
+    ]) {
+      effects.push({
+        tag: `${stat}上昇`,
+        category: "強化",
+        detail: `「蓄風」1スタックにつき${stat}が${amount}%上昇・最大${wind.max}スタック`,
+      });
     }
   }
   return effects;

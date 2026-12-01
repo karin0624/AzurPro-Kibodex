@@ -2,6 +2,8 @@ import { gunzipSync } from "node:zlib";
 import { load } from "cheerio";
 import { readSkillEffects } from "./kibo-skill-effects.ts";
 
+import { readSkillKeywords } from "./kibo-skill-keywords.ts";
+
 const origin = "https://promilia.wiki";
 export const japaneseSkillNamesSource =
   "https://raw.githubusercontent.com/KiboTL/text/c78a7b02d1af1569a77e48b32302773fc682b49c/official/table/skill.jsonl";
@@ -136,10 +138,15 @@ function skills(items: unknown, japaneseNames: ReadonlyMap<string, string>) {
       ]),
       ...(titleJa ? { titleJa } : {}),
       variants: array(skill.variants).map((variant) => ({
-        levels: array(object(variant).levels).map((level) => ({
-          ...select(level, ["level", "power"]),
-          effects: readSkillEffects(string(object(level).description)),
-        })),
+        levels: array(object(variant).levels).map((level) => {
+          const description = string(object(level).description);
+          const keywords = readSkillKeywords(description);
+          return {
+            ...select(level, ["level", "power"]),
+            effects: readSkillEffects(description),
+            ...(Object.keys(keywords).length ? { keywords } : {}),
+          };
+        }),
       })),
     };
   });
