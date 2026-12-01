@@ -3,6 +3,11 @@ import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { element, requireElement } from "./dom";
 import { formatKiboNumber } from "./kibo";
 import { filterControls, setupKiboFilters } from "./kibo-filters";
+import {
+  type KiboHabitat,
+  loadHabitats,
+  openKiboHabitat,
+} from "./kibo-habitat";
 import { type KiboHeading, kiboHeading } from "./kibo-heading";
 import {
   emptyKiboFilters,
@@ -19,6 +24,7 @@ type Kibo = KiboSearchEntry &
   KiboHeading & {
     imageUrl: string;
     sourceUrl: string;
+    habitats: KiboHabitat[];
   };
 
 const search = requireElement<HTMLInputElement>("#kibo-search");
@@ -94,6 +100,14 @@ function createCard(kibo: Kibo, index: number) {
   );
   card.prepend(kiboHeading(kibo));
   setPortrait(card, kibo);
+  const habitat = requireElement<HTMLButtonElement>(".kibo-habitat-open", card);
+  if (kibo.habitats.length) {
+    habitat.hidden = false;
+    habitat.setAttribute("aria-label", `${kibo.name}の生息地`);
+    habitat.addEventListener("click", () =>
+      openKiboHabitat(habitat, kibo, baseUrl),
+    );
+  }
   const basic = requireElement<HTMLDetailsElement>(".kibo-basic", card);
   const facts = requireElement("dl", basic);
   for (const [label, value] of [
@@ -158,21 +172,25 @@ function criteriaChanged(next: KiboFilters) {
   );
 }
 
-function kiboFromRow([
-  number,
-  nameJa,
-  nameZhCn,
-  elements,
-  type,
-  imageUrl,
-  sourceUrl,
-  growthStage,
-  jobs,
-  rideable,
-  starColor,
-  battleSkills,
-  fightSkills,
-]: SqlValue[]): Kibo {
+function kiboFromRow(
+  [
+    number,
+    nameJa,
+    nameZhCn,
+    elements,
+    type,
+    imageUrl,
+    sourceUrl,
+    growthStage,
+    jobs,
+    rideable,
+    starColor,
+    battleSkills,
+    fightSkills,
+    gameId,
+  ]: SqlValue[],
+  habitats: ReturnType<typeof loadHabitats>,
+): Kibo {
   const names = [nameJa, nameZhCn].filter(
     (name): name is string => typeof name === "string",
   );
@@ -193,6 +211,7 @@ function kiboFromRow([
     starColor: starColor === null ? null : starColor === 1,
     battleSkills: JSON.parse(String(battleSkills ?? "[]")),
     fightSkills: JSON.parse(String(fightSkills ?? "[]")),
+    habitats: habitats.get(String(gameId ?? "")) ?? [],
   };
 }
 
@@ -216,11 +235,12 @@ async function loadKibo() {
       const [result] = db.exec(
         `SELECT number, name_ja, name_zh_cn, elements, type, image_url, source_url,
           growth_stage, jobs, rideable, star_color,
-          json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel')
+          json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel'), game_id
           FROM kibo ORDER BY number IS NULL, number, COALESCE(name_ja, name_zh_cn)`,
       );
+      const habitats = loadHabitats(db);
       kibos = (result?.values ?? [])
-        .map(kiboFromRow)
+        .map((row) => kiboFromRow(row, habitats))
         .map((kibo, index) => ({ ...kibo, ...createCard(kibo, index) }));
     } finally {
       db.close();

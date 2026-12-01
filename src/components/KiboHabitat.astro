@@ -1,0 +1,40 @@
+---
+import { Minus, Plus, X } from '@lucide/astro'
+import '../styles/kibo-habitat.css'
+
+const license = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}habitat/LICENSE.txt`
+---
+<dialog id="kibo-habitat-dialog" aria-labelledby="kibo-habitat-title" closedby="any">
+  <header class="habitat-header">
+    <div class="habitat-title-row">
+      <h2 id="kibo-habitat-title"><span></span>の生息地</h2>
+      <button class="habitat-icon-button habitat-close" type="button" aria-label="閉じる" autofocus>
+        <X size={22} aria-hidden="true" />
+      </button>
+    </div>
+    <fieldset class="habitat-regions" aria-label="地域"></fieldset>
+  </header>
+  <div class="habitat-body">
+    <div class="habitat-map">
+      <section class="habitat-viewport" aria-label="地図">
+        <div class="habitat-surface"></div>
+      </section>
+      <p class="habitat-image-error" role="status" hidden>底図を読み込めませんでした。</p>
+      <p class="habitat-selection" role="status"></p>
+      <div class="habitat-map-footer">
+        <a href={license} target="_blank" rel="noopener" aria-label="底図 星原図志のライセンス">底図 星原図志</a>
+        <fieldset class="habitat-zoom" aria-label="地図の拡大率">
+          <button class="habitat-icon-button" type="button" data-zoom="-1" aria-label="縮小"><Minus size={18} aria-hidden="true" /></button>
+          <button class="habitat-icon-button" type="button" data-zoom="1" aria-label="拡大"><Plus size={18} aria-hidden="true" /></button>
+        </fieldset>
+      </div>
+    </div>
+    <section class="habitat-locations" aria-labelledby="habitat-locations-title">
+      <div class="habitat-locations-header">
+        <h3 id="habitat-locations-title">出現地点</h3>
+        <a class="habitat-source" href="https://promilia.wiki/map" target="_blank" rel="noopener">出典</a>
+      </div>
+      <ol class="habitat-location-list"></ol>
+    </section>
+  </div>
+</dialog>

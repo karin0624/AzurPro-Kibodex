@@ -10,6 +10,11 @@ import {
   scrapeStarColors,
 } from "./kibo-filters.ts";
 import {
+  type KiboHabitat,
+  scrapeKiboHabitats,
+  writeKiboHabitats,
+} from "./scrape-kibo-habitats.ts";
+import {
   japaneseSkillNamesSource,
   scrapeKiboZhCn,
   type ZhCnKibo,
@@ -418,11 +423,25 @@ function coverage(db: DatabaseSync) {
       "SELECT count(*) AS rows, count(number) AS numbered, count(name_ja) AS japanese_names, count(facts_json) AS details FROM kibo",
     )
     .get();
+  const hasHabitats = db
+    .prepare(
+      "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'kibo_habitat'",
+    )
+    .get();
+  const habitats = hasHabitats
+    ? db
+        .prepare(
+          "SELECT count(*) AS locations, count(DISTINCT game_id) AS kibo FROM kibo_habitat",
+        )
+        .get()
+    : undefined;
   return {
     rows: Number(row?.rows),
     numbered: Number(row?.numbered),
     japaneseNames: Number(row?.japanese_names),
     details: Number(row?.details),
+    habitatLocations: Number(habitats?.locations ?? 0),
+    kiboWithHabitats: Number(habitats?.kibo ?? 0),
   };
 }
 
@@ -430,14 +449,21 @@ function writeDatabase(
   path: string,
   entries: Kibo[],
   starColors: Map<string, StarColorEvidence>,
+  habitats: KiboHabitat[],
 ) {
   const db = new DatabaseSync(path);
   try {
     writeKibo(db, entries, starColors);
+    writeKiboHabitats(db, habitats);
     if (db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok")
       throw new Error("キボ図鑑の SQLite 整合性検査に失敗しました。");
     const result = coverage(db);
-    if (!result.rows || !result.japaneseNames || !result.details)
+    if (
+      !result.rows ||
+      !result.japaneseNames ||
+      !result.details ||
+      !result.habitatLocations
+    )
       throw new Error("キボ図鑑の収録結果に空の資料があります。");
     return result;
   } finally {
@@ -460,10 +486,12 @@ async function verifyCoverage(path: string, next: ReturnType<typeof coverage>) {
       next.rows < previous.rows ||
       next.numbered < previous.numbered ||
       next.japaneseNames < previous.japaneseNames ||
-      next.details < previous.details
+      next.details < previous.details ||
+      next.habitatLocations < previous.habitatLocations ||
+      next.kiboWithHabitats < previous.kiboWithHabitats
     ) {
       throw new Error(
-        `キボ図鑑で収録件数が減っています（全体 ${previous.rows} → ${next.rows}、番号 ${previous.numbered} → ${next.numbered}、日本語名 ${previous.japaneseNames} → ${next.japaneseNames}、詳細 ${previous.details} → ${next.details}）。`,
+        `キボ図鑑で収録件数が減っています（全体 ${previous.rows} → ${next.rows}、番号 ${previous.numbered} → ${next.numbered}、日本語名 ${previous.japaneseNames} → ${next.japaneseNames}、詳細 ${previous.details} → ${next.details}、生息地の地点 ${previous.habitatLocations} → ${next.habitatLocations}、生息地のあるキボ ${previous.kiboWithHabitats} → ${next.kiboWithHabitats}）。`,
       );
     }
   } finally {
@@ -552,9 +580,12 @@ export function mergeCatalog(ja: JapaneseKibo[], zhCn: ZhCnKibo[]) {
 }
 
 async function main() {
-  const [ja, zhCn, starColors] = await Promise.all([
+  const [ja, { zhCn, habitats }, starColors] = await Promise.all([
     scrapeKiboJa(),
-    scrapeKiboZhCn(),
+    scrapeKiboZhCn().then(async (zhCn) => ({
+      zhCn,
+      habitats: await scrapeKiboHabitats(zhCn[0]?.build, getHtml),
+    })),
     scrapeStarColors(),
   ]);
   const entries = mergeCatalog(ja.entries, zhCn);
@@ -563,10 +594,11 @@ async function main() {
 
   await mkdir(destination, { recursive: true });
   const staging = await mkdtemp(join(destination, ".kibo-"));
+  let published: ReturnType<typeof coverage>;
   try {
     const candidate = join(staging, "kibo.sqlite");
-    const next = writeDatabase(candidate, entries, starColors);
-    await verifyCoverage(path, next);
+    published = writeDatabase(candidate, entries, starColors, habitats);
+    await verifyCoverage(path, published);
     await rename(candidate, path);
   } finally {
     await rm(staging, { recursive: true, force: true });
@@ -578,6 +610,8 @@ async function main() {
         publishedEntries: entries.length,
         entriesWithJapaneseName: entries.filter((entry) => entry.nameJa).length,
         entriesWithDetails: zhCn.length,
+        habitatLocations: published.habitatLocations,
+        kiboWithHabitats: published.kiboWithHabitats,
         japaneseIndexEntries: ja.indexEntries,
         verifiedWithGameTier: ja.checked,
         missingType: entries.filter((entry) => !entry.type).length,
@@ -590,6 +624,7 @@ async function main() {
             ...ja.sources,
             azurPromiliaDatabase,
             "https://promilia.wiki/pet",
+            "https://promilia.wiki/map",
             japaneseSkillNamesSource,
           ]),
         ],
