@@ -83,12 +83,30 @@
   font-size: 0.7rem;
 }
 .filter-summary-chip {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
   border-radius: 0.4rem;
   background: #d5e6de;
-  padding: 0.18rem 0.48rem;
+  padding: 0.15rem 0.15rem 0.15rem 0.48rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+.filter-summary-remove {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #c6dbd1;
+  color: #305250;
+}
+.filter-summary-remove:hover {
+  background: #b6d2c6;
 }
 #kibo-filter-summary[hidden] {
   display: none;
@@ -158,8 +176,7 @@
   display: block;
   margin-left: auto;
 }
-#kibo-filter-dialog select,
-.filter-skill-controls input {
+#kibo-filter-dialog select {
   width: 100%;
   height: 2.7rem;
   min-width: 0;
@@ -206,9 +223,6 @@
 .filter-chips label[data-trait] {
   gap: 0.3rem;
 }
-.filter-chips label[hidden] {
-  display: none;
-}
 .filter-chips input {
   position: absolute;
   opacity: 0;
@@ -240,20 +254,20 @@
   margin: 1.1rem 0 1.5rem;
 }
 .filter-skills {
+  position: relative;
   border-top: 1px solid #cfd9ce;
 }
 .filter-skills summary {
   padding: 0.9rem 0.1rem;
   cursor: pointer;
 }
-.filter-skill-controls {
-  display: flex;
-  gap: 0.55rem;
-  align-items: center;
-  margin: 0.15rem 0 1rem;
+.filter-skills[open] summary {
+  padding-inline-end: 4.75rem;
 }
-.filter-skill-controls .filter-mode {
-  flex-shrink: 0;
+.filter-skills > .filter-mode {
+  position: absolute;
+  inset-block-start: 0.4rem;
+  inset-inline-end: 0;
 }
 .filter-skills legend {
   font-weight: 600;
@@ -274,6 +288,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
+  }
+  #kibo-filter-reset {
+    padding-inline: 0.5rem;
   }
   #kibo-filter-form {
     max-height: min(90dvh, calc(100dvh - 2rem));

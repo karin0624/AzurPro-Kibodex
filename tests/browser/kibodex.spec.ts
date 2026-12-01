@@ -136,6 +136,17 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   await expect(
     page.getByRole("heading", { name: "キボ戦闘スキル" }),
   ).toHaveCount(0);
+
+  const starColor = dialog.getByLabel("星彩", { exact: true });
+  await open.click();
+  await starColor.selectOption("no");
+  await dialog.getByRole("button", { name: "閉じる", exact: true }).click();
+  await applied
+    .getByRole("button", { name: "星彩「あり」を解除", exact: true })
+    .click();
+  await expect(page.getByText("星彩にテスト版の参考値を含む")).toBeHidden();
+  await open.click();
+  await expect(starColor).toHaveValue("no");
 });
 
 test("スマートフォンで対象モードの全スキルとレベル別の効果を確認できる", async ({
@@ -150,9 +161,6 @@ test("スマートフォンで対象モードの全スキルとレベル別の�
   const results = page.getByRole("region", { name: "キボ一覧" });
   await open.click();
   await dialog.getByText("キボ戦闘スキル", { exact: true }).click();
-  await dialog
-    .getByRole("searchbox", { name: "キボ戦闘スキルのタグ名で検索" })
-    .fill("木の刻印");
   await dialog.getByText("木の刻印付与", { exact: true }).click();
   await dialog.getByRole("button", { name: "適用" }).click();
   await expect(results.getByRole("heading", { level: 4 })).toHaveText([
@@ -192,7 +200,7 @@ test("スマートフォンで対象モードの全スキルとレベル別の�
   await results.getByText("詳細情報", { exact: true }).first().click();
   await expect(detail).toBeVisible();
 
-  await page.getByRole("button", { name: "解除", exact: true }).click();
+  await page.getByRole("button", { name: "リセット", exact: true }).click();
   await expect(
     results.getByRole("heading", { name: "キャベッコ", exact: true }),
   ).toHaveCount(2);
@@ -259,7 +267,7 @@ test("特性に一致するファイト検索でも全スキルが並び、秒�
   }
 });
 
-test("絞り込みを閉じても入力が残り、適用した効果が個別のチップになる", async ({
+test("スキル効果の一致条件を保持し、適用したチップを個別に削除できる", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -267,17 +275,24 @@ test("絞り込みを閉じても入力が残り、適用した効果が個別�
   const open = page.getByRole("button", { name: "絞り込み" });
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
   const applied = page.getByRole("list", { name: "適用中の条件" });
-  const search = dialog.getByRole("searchbox", {
-    name: "キボファイトスキルのタグ名で検索",
-  });
+  const count = page.getByRole("status");
+  const apply = dialog.getByRole("button", { name: "適用", exact: true });
+  const close = dialog.getByRole("button", { name: "閉じる", exact: true });
   const mode = dialog.getByLabel("キボファイトスキルの一致条件");
-  const tags = ["特殊スキルダメージ上昇", "攻撃力上昇", "被回復効果上昇"];
+  const matching = "特殊スキルダメージ上昇";
+  const remaining = ["攻撃力上昇", "被回復効果上昇"];
+  const tags = [matching, ...remaining];
+  const checkbox = (name: string) =>
+    dialog.getByRole("checkbox", { name, exact: true });
+  await page
+    .getByRole("searchbox", { name: "キボの名前で検索" })
+    .fill("ホークル");
   await open.click();
   await expect(
     dialog.getByRole("button", { name: "取消", exact: true }),
   ).toHaveCount(0);
   await dialog.getByText("キボファイトスキル", { exact: true }).click();
-  await search.fill("上昇");
+  await expect(dialog.getByRole("searchbox")).toHaveCount(0);
   for (const tag of tags) {
     await dialog
       .getByText(tag, { exact: true })
@@ -285,26 +300,28 @@ test("絞り込みを閉じても入力が残り、適用した効果が個別�
       .click();
   }
   await mode.selectOption("and");
-  await dialog.getByRole("button", { name: "閉じる", exact: true }).click();
+  await close.click();
   await expect(dialog).toBeHidden();
   await expect(applied).toBeHidden();
 
   await open.click();
-  await expect(search).toHaveValue("上昇");
   await page.mouse.click(4, 4);
   await expect(dialog).toBeHidden();
   await expect(applied).toBeHidden();
 
   await open.click();
-  await expect(search).toHaveValue("上昇");
   await expect(mode).toHaveValue("and");
   for (const tag of tags) {
-    await expect(
-      dialog.getByRole("checkbox", { name: tag, exact: true }),
-    ).toBeChecked();
+    await expect(checkbox(tag)).toBeChecked();
   }
+  await apply.click();
+  await expect(count).toHaveText("0件");
+  await expect(applied.getByText("AND", { exact: true })).toHaveCount(1);
+
+  await open.click();
   await mode.selectOption("or");
-  await dialog.getByRole("button", { name: "適用" }).click();
+  await apply.click();
+  await expect(count).toHaveText("1件");
   await expect(
     applied.getByText("キボファイトスキル", { exact: true }),
   ).toBeVisible();
@@ -312,6 +329,36 @@ test("絞り込みを閉じても入力が残り、適用した効果が個別�
   for (const tag of tags) {
     await expect(applied.getByText(tag, { exact: true })).toBeVisible();
   }
+
+  await open.click();
+  await dialog
+    .getByText("ダメージ", { exact: true })
+    .filter({ visible: true })
+    .click();
+  await close.click();
+  const remove = applied.getByRole("button", {
+    name: `キボファイトスキル「${matching}」を解除`,
+    exact: true,
+  });
+  await remove.click();
+  await expect(count).toHaveText("0件");
+  await expect(remove).toHaveCount(0);
+  await expect(applied.locator("button:focus")).toHaveCount(1);
+  for (const tag of remaining) {
+    await expect(applied.getByText(tag, { exact: true })).toBeVisible();
+  }
+
+  await open.click();
+  await expect(checkbox(matching)).not.toBeChecked();
+  await expect(checkbox("ダメージ")).toBeChecked();
+  await dialog.getByRole("button", { name: "リセット", exact: true }).click();
+  await expect(checkbox("ダメージ")).not.toBeChecked();
+  await close.click();
+  await expect(count).toHaveText("0件");
+
+  await page.getByRole("button", { name: "リセット", exact: true }).click();
+  await expect(applied).toBeHidden();
+  await expect(count).toHaveText("1件");
 });
 
 async function findFifiWeather(page: Page) {

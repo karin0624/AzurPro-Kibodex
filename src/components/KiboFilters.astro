@@ -7,8 +7,9 @@ import '../styles/kibo-filters.css'
   <button id="kibo-filters-open" class="filter-button" type="button" aria-haspopup="dialog" disabled><SlidersHorizontal size={18} aria-hidden="true" />絞り込み</button>
   <div id="kibo-filter-summary" hidden>
     <ul aria-label="適用中の条件"></ul>
-    <button class="filter-text-button" type="button">解除</button>
+    <button id="kibo-filter-reset" class="filter-text-button" type="button">リセット</button>
   </div>
+  <template data-icon="filter-remove"><X size={16} aria-hidden="true" /></template>
   <dialog id="kibo-filter-dialog" aria-labelledby="kibo-filter-title" closedby="any">
     <form id="kibo-filter-form">
       <header class="filter-header">
@@ -39,19 +40,15 @@ import '../styles/kibo-filters.css'
         {filterControls.skills.map(({ key, title }) => (
           <details class="filter-skills">
             <summary>{title}</summary>
-            <div class="filter-skill-controls">
-              <input type="search" data-tag-search={key} aria-label={`${title}のタグ名で検索`} placeholder="タグ検索" />
-              <select name={`${key}Mode`} class="filter-mode" aria-label={`${title}の一致条件`}>
-                {filterControls.modes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
-              </select>
-            </div>
+            <select name={`${key}Mode`} class="filter-mode" aria-label={`${title}の一致条件`}>
+              {filterControls.modes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
+            </select>
             <div id={`kibo-options-${key}`}></div>
-            <p data-tag-empty={key} hidden>該当なし</p>
           </details>
         ))}
       </div>
       <div class="filter-actions">
-        <button class="filter-text-button" type="reset">すべて解除</button>
+        <button class="filter-text-button" type="reset">リセット</button>
         <button class="filter-apply" type="submit">適用</button>
       </div>
     </form>

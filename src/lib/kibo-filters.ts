@@ -61,6 +61,7 @@ function chip(name: string, value: string) {
 function summaryGroup(
   title: string,
   values: string[],
+  onRemove: (value: string, button: HTMLButtonElement) => void,
   mode?: KiboSelection["mode"],
 ) {
   const group = element("li", "filter-summary-group");
@@ -70,9 +71,17 @@ function summaryGroup(
     label.append(element("span", "filter-summary-mode", mode.toUpperCase()));
   }
   const chips = element("ul");
-  chips.append(
-    ...values.map((value) => element("li", "filter-summary-chip", value)),
-  );
+  for (const value of values) {
+    const chip = element("li", "filter-summary-chip", value);
+    const button = element("button", "filter-summary-remove");
+    button.type = "button";
+    button.setAttribute("aria-label", `${title}「${value}」を解除`);
+    const icon = cloneKiboIcon("filter-remove");
+    if (icon) button.append(icon);
+    button.addEventListener("click", () => onRemove(value, button));
+    chip.append(button);
+    chips.append(chip);
+  }
   group.append(label, chips);
   return group;
 }
@@ -88,6 +97,7 @@ export function setupKiboFilters(
   const activeList = requireElement<HTMLUListElement>(
     "#kibo-filter-summary > ul",
   );
+  let applied = emptyKiboFilters();
 
   for (const { key } of filterControls.groups) {
     requireElement(`#kibo-options-${key}`).replaceChildren(
@@ -111,36 +121,6 @@ export function setupKiboFilters(
       }
       chips.append(chip(key, tag));
     }
-    const search = requireElement<HTMLInputElement>(
-      `[data-tag-search="${key}"]`,
-    );
-    const empty = requireElement(`[data-tag-empty="${key}"]`);
-    function findTags() {
-      const query = search.value.trim().normalize("NFKC").toLowerCase();
-      let any = false;
-      for (const group of container.querySelectorAll("fieldset")) {
-        let found = false;
-        for (const label of group.querySelectorAll("label")) {
-          label.hidden = !label.textContent
-            .normalize("NFKC")
-            .toLowerCase()
-            .includes(query);
-          if (!label.hidden) found = true;
-        }
-        group.hidden = !found;
-        if (found) any = true;
-      }
-      empty.hidden = any;
-    }
-    search.addEventListener("input", findTags);
-    search.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") event.preventDefault();
-      if (event.key === "Escape" && !event.isComposing) {
-        event.preventDefault();
-        dialog.close();
-      }
-    });
-    form.addEventListener("reset", () => queueMicrotask(findTags));
   }
   for (const field of filterControls.fields) {
     if ("options" in field) {
@@ -150,18 +130,64 @@ export function setupKiboFilters(
     }
   }
 
+  function removeCriterion(
+    key: keyof KiboFilters,
+    value: string,
+    trigger: HTMLButtonElement,
+  ) {
+    const index = Array.from(activeList.querySelectorAll("button")).indexOf(
+      trigger,
+    );
+    const criterion = applied[key];
+    if (typeof criterion === "string") {
+      const select = requireElement<HTMLSelectElement>(
+        `#kibo-filter-${key}`,
+        form,
+      );
+      if (select.value === value) select.value = "";
+      apply({ ...applied, [key]: "" });
+    } else {
+      const checkbox = form.querySelector<HTMLInputElement>(
+        `input[name="${key}"][value="${CSS.escape(value)}"]`,
+      );
+      if (checkbox) checkbox.checked = false;
+      apply({
+        ...applied,
+        [key]: {
+          ...criterion,
+          values: criterion.values.filter((item) => item !== value),
+        },
+      });
+    }
+    const buttons = activeList.querySelectorAll("button");
+    (buttons[Math.min(index, buttons.length - 1)] ?? open).focus();
+  }
+
   function apply(filters: KiboFilters) {
+    applied = filters;
     const groups: HTMLLIElement[] = [];
     for (const { key, title } of selections) {
       const { values, mode } = filters[key];
-      if (values.length) groups.push(summaryGroup(title, values, mode));
+      if (values.length)
+        groups.push(
+          summaryGroup(
+            title,
+            values,
+            (value, button) => removeCriterion(key, value, button),
+            mode,
+          ),
+        );
     }
     for (const field of filterControls.fields) {
       const value = filters[field.key];
       if (!value) continue;
       const choice =
         "choices" in field && field.choices.find(([key]) => key === value);
-      groups.push(summaryGroup(field.title, [choice ? choice[1] : value]));
+      groups.push(
+        summaryGroup(field.title, [choice ? choice[1] : value], (_, button) =>
+          removeCriterion(field.key, value, button),
+        ),
+      );
     }
     activeList.replaceChildren(...groups);
     summary.hidden = groups.length === 0;
@@ -204,13 +230,10 @@ export function setupKiboFilters(
     dialog.close();
     requireElement("#count").focus();
   });
-  requireElement("#kibo-filter-summary button").addEventListener(
-    "click",
-    () => {
-      form.reset();
-      apply(emptyKiboFilters());
-      open.focus();
-    },
-  );
+  requireElement("#kibo-filter-reset").addEventListener("click", () => {
+    form.reset();
+    apply(emptyKiboFilters());
+    open.focus();
+  });
   open.disabled = false;
 }
