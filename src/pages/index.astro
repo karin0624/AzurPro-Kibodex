@@ -1,0 +1,64 @@
+---
+import { BookOpen, CircleQuestionMark, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, ImageOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
+import '../styles/kibo.css'
+
+const elements = { 火: Flame, 水: Droplet, 風: Wind, 地: Mountain, 氷: Snowflake, 雷: Zap, 木: Sprout, 光: Sun, 闇: Moon }
+const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支援: HandHelping }
+---
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#eaf2ee" />
+    <title>キボ図鑑 | アズールプロミリア</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="game"><BookOpen size={22} aria-hidden="true" />アズールプロミリア</div>
+        <h1>キボ図鑑</h1>
+      </header>
+      <search class="search">
+        <Search size={22} aria-hidden="true" />
+        <input id="kibo-search" type="search" aria-label="キボの名前で検索" placeholder="キボの名前で検索" autocomplete="off" />
+        <button id="clear" type="button" aria-label="検索をクリア" hidden><X size={18} aria-hidden="true" /></button>
+      </search>
+      <section aria-label="キボ一覧">
+        <div id="count" role="status" aria-live="polite"></div>
+        <ul id="kibo-list"></ul>
+        <div class="message" id="message">読み込み中…</div>
+        <button id="retry" type="button" hidden>再読み込み</button>
+        <noscript><p>図鑑の表示には JavaScript を有効にしてください。</p></noscript>
+      </section>
+      <footer>
+        <span>出典</span>
+        <a href="https://game8.jp/azurpromilia/844653">Game8</a>
+        <a href="https://game-tier.com/azurpromilia/azupro-kibo/">Game-Tier</a>
+        <a href="https://azurpromiliadb.com/ja/kibo">Azur Promilia Database</a>
+        <a href="https://redfreshet.com/azur-promilia-farm-kibo-production/">RedFreshet</a>
+        <a href="https://promilia.wiki/pet" lang="zh-CN">星原档案室</a>
+      </footer>
+    </main>
+    <template id="portrait-source">画像を見る<ExternalLink size={12} aria-hidden="true" /></template>
+    <template id="kibo-card">
+      <li class="card">
+        <div class="card-heading"><h2>キボの名前</h2><span class="number"></span></div>
+        <div class="portrait">
+          <img alt="" loading="lazy" decoding="async" />
+          <span class="no-image" hidden>
+            <ImageOff size={18} aria-hidden="true" />
+            <span class="missing-label">画像なし</span>
+          </span>
+        </div>
+        <div class="traits"><div class="elements"></div><div class="kibo-type"></div></div>
+      </li>
+    </template>
+    {Object.entries({...elements, ...kiboTypes, 未確認: CircleQuestionMark}).map(([name, Icon]) => (
+      <template data-icon={name}><Icon size={16} stroke-width={2.3} aria-hidden="true" /></template>
+    ))}
+    <script>
+      import '../lib/kibo-list'
+    </script>
+  </body>
+</html>

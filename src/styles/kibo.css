@@ -1,0 +1,315 @@
+:root {
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  color: #223e49;
+  background: #eaf2ee;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at top right, #d6e9e4, transparent 34rem);
+}
+main {
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 5vw, 4.5rem) clamp(1rem, 4vw, 3rem) 2rem;
+}
+.game {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.83rem;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: #3e6568;
+}
+h1 {
+  margin: 0.65rem 0 1.5rem;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-size: clamp(2.55rem, 6vw, 4.65rem);
+  letter-spacing: 0.045em;
+  line-height: 1.22;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  max-width: 38rem;
+  height: 3.5rem;
+  padding: 0 0.5rem 0 1.25rem;
+  background: #fbfdf9;
+  border: 1px solid #92afab;
+  border-radius: 2rem;
+  color: #48696d;
+}
+.search:focus-within {
+  outline: 3px solid #387b7f;
+  outline-offset: 2px;
+}
+input {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+input::-webkit-search-cancel-button {
+  display: none;
+}
+input::placeholder {
+  color: #576f71;
+}
+button {
+  font: inherit;
+  color: #264c54;
+  background: #f8fbf8;
+  cursor: pointer;
+}
+#clear {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+}
+section {
+  margin-top: 2rem;
+}
+#count {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: #456064;
+  font-size: 0.85rem;
+  font-weight: 700;
+  min-height: 1.35rem;
+}
+#count::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #b7c9c1;
+}
+#kibo-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
+  gap: clamp(0.8rem, 2vw, 1.4rem);
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: 0.85rem;
+  border-radius: 1rem;
+  border: 1px solid #bbab84;
+  background: linear-gradient(145deg, #fffdf4, #f7f1e4);
+  box-shadow: 0 3px 8px #3847380c;
+}
+.card-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.15rem 0.2rem 0.7rem;
+}
+h2 {
+  margin: 0;
+  font-size: clamp(1.03rem, 2.5vw, 1.3rem);
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.number {
+  color: #6f6856;
+  font-size: 0.74rem;
+  letter-spacing: 0.07em;
+  font-variant-numeric: tabular-nums;
+}
+.portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1.38;
+  margin-top: auto;
+  border: 1px solid #dcd6bf;
+  border-radius: 0.55rem;
+  background: radial-gradient(ellipse at center, #fffdf6, #eae9d9);
+}
+.portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+.portrait:has(img[hidden]) {
+  aspect-ratio: auto;
+  min-height: 3.5rem;
+}
+.portrait-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #416466;
+  text-underline-offset: 0.22em;
+}
+.portrait-source::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.portrait:has(.portrait-source:focus-visible) {
+  outline: 3px solid #387b7f;
+  outline-offset: 1px;
+}
+.no-image {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #6c7165;
+  font-size: 0.75rem;
+}
+.traits,
+.elements {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.traits {
+  justify-content: space-between;
+  padding-top: 0.75rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.elements svg {
+  box-sizing: content-box;
+  padding: 0.26rem;
+  border-radius: 100%;
+  color: white;
+  background: var(--element-color, #69736b);
+}
+[data-trait="火"] {
+  --element-color: #bc523f;
+}
+[data-trait="水"] {
+  --element-color: #397fba;
+}
+[data-trait="風"] {
+  --element-color: #398a77;
+}
+[data-trait="地"] {
+  --element-color: #94723f;
+}
+[data-trait="氷"] {
+  --element-color: #448899;
+}
+[data-trait="雷"] {
+  --element-color: #8863ab;
+}
+[data-trait="木"] {
+  --element-color: #5a813f;
+}
+[data-trait="光"] {
+  --element-color: #a07518;
+}
+[data-trait="闇"] {
+  --element-color: #575171;
+}
+.kibo-type .chip {
+  padding: 0.18rem 0.5rem;
+  border: 1px solid #d4ccba;
+  border-radius: 0.6rem;
+  background: #fffefa;
+}
+[data-trait="攻撃"] svg {
+  color: #ae513b;
+}
+[data-trait="一撃"] svg {
+  color: #80558b;
+}
+[data-trait="回復"] svg {
+  color: #3f8053;
+}
+[data-trait="支援"] svg {
+  color: #376c8e;
+}
+.message {
+  margin: 2rem 0 1rem;
+}
+#retry {
+  border: 1px solid #79988e;
+  border-radius: 2rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid #b7c9c1;
+  color: #516b6c;
+  font-size: 0.8rem;
+}
+footer span {
+  font-weight: bold;
+  margin-right: 0.6rem;
+}
+footer a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+}
+#clear:hover,
+#retry:hover {
+  background: #dcece5;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #387b7f;
+  outline-offset: 2px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#clear[hidden],
+.card[hidden],
+.portrait img[hidden],
+[hidden] {
+  display: none;
+}
+@media (min-width: 23rem) and (max-width: 36rem) {
+  #kibo-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .card {
+    padding: 0.6rem;
+  }
+  .traits,
+  .elements {
+    gap: 0.25rem;
+  }
+}

@@ -8,16 +8,34 @@
   },
   "scripts": {
     "prepare": "simple-git-hooks",
-    "check:comments": "node scripts/check-comments.mjs"
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "npm run check:comments && biome check && astro check",
+    "check:comments": "node scripts/check-comments.mjs",
+    "test": "node --test tests/*.test.ts && npm run build && playwright test",
+    "data:update": "node --use-env-proxy scripts/scrape-kibo.ts"
   },
   "simple-git-hooks": {
     "pre-commit": "npm run --silent check:comments -- --staged"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@astrojs/compiler": "^4.0.0",
     "@babel/parser": "^7.29.15",
+    "@biomejs/biome": "^2.6.9",
     "@csstools/css-tokenizer": "^4.0.3",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^24.19.4",
+    "@types/sql.js": "^1.16.1",
+    "cheerio": "^1.2.0",
     "simple-git-hooks": "^2.14.0",
+    "typescript": "^6.0.3",
     "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "@lucide/astro": "^1.85.0",
+    "astro": "^7.4.13",
+    "sql.js": "^1.17.0"
   }
 }

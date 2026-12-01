@@ -1,0 +1,271 @@
+import type { DatabaseSync } from "node:sqlite";
+import { gunzipSync } from "node:zlib";
+import { load } from "cheerio";
+
+const origin = "https://promilia.wiki";
+type Fields = Record<string, unknown>;
+type CatalogEntry = {
+  id: string;
+  name: string;
+  number: string;
+  detailUrl: string;
+  facets: Fields;
+};
+export type ZhCnKibo = {
+  number: string;
+  name: string;
+  sourceUrl: string;
+  build: string;
+  facts: Fields;
+};
+
+function object(value: unknown): Fields {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("中国語図鑑のオブジェクトが不正です");
+  return value as Fields;
+}
+
+function array(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw new Error("中国語図鑑の配列が不正です");
+  return value;
+}
+
+function string(value: unknown): string {
+  if (typeof value !== "string" || !value.trim())
+    throw new Error("中国語図鑑の文字列が不正です");
+  return value;
+}
+
+function numberOf(value: unknown) {
+  const match = /^(\d{1,3})([A-Z]?)$/.exec(string(value));
+  if (!match) throw new Error("中国語の図鑑番号が不正です");
+  return match[1].padStart(3, "0") + match[2];
+}
+
+export function parseZhCnCatalog(html: string) {
+  const $ = load(html);
+  for (const script of $("script").toArray()) {
+    const text = $(script).text();
+    if (!text.includes("initialItems")) continue;
+    const frame = /^self\.__next_f\.push\((.*)\)$/s.exec(text);
+    if (!frame) continue;
+    const payload = string(JSON.parse(frame[1])[1]);
+    const page = JSON.parse(payload.slice(payload.indexOf(":") + 1))[3];
+    const build = /^国服公测（(\d+)）$/.exec(string(page.dataVersion))?.[1];
+    if (!build) throw new Error("中国正式版のビルドを確認できません");
+    const children = array(page.children);
+    const list = children
+      .filter(Array.isArray)
+      .map((child) => child[3])
+      .find((props) => props?.initialItems);
+    const entries: CatalogEntry[] = array(list?.initialItems).map((item) => {
+      const row = object(item);
+      const id = string(row.id);
+      if (
+        !/^\d+$/.test(id) ||
+        row.detailUrl !== `/content/v2/details/pet/${id}.json.gz` ||
+        row.href !== `/pet/${id}`
+      )
+        throw new Error("中国語図鑑の出典が不正です");
+      return {
+        id,
+        number: numberOf(row.iconographyNumber),
+        name: string(row.title),
+        detailUrl: origin + row.detailUrl,
+        facets: object(row.facets),
+      };
+    });
+    if (
+      !entries.length ||
+      entries.length !== page.count ||
+      new Set(entries.map((r) => r.id)).size !== entries.length ||
+      new Set(entries.map((r) => r.number)).size !== entries.length
+    )
+      throw new Error("中国語図鑑の収録件数または番号が不正です");
+    return { build, entries };
+  }
+  throw new Error("中国語図鑑の一覧が見つかりません");
+}
+
+function select(item: unknown, keys: string[]) {
+  const row = object(item);
+  return Object.fromEntries(
+    keys.filter((key) => Object.hasOwn(row, key)).map((key) => [key, row[key]]),
+  );
+}
+
+function rows(items: unknown, keys: string[]) {
+  return array(items).map((row) => select(row, keys));
+}
+
+function skills(items: unknown) {
+  return array(items).map((item) => {
+    const skill = object(item);
+    string(skill.title);
+    return {
+      ...select(skill, [
+        "id",
+        "slot",
+        "configuredLevel",
+        "category",
+        "title",
+        "cooldownSeconds",
+      ]),
+      variants: array(skill.variants).map((variant) => ({
+        levels: rows(object(variant).levels, ["level", "power"]),
+      })),
+    };
+  });
+}
+
+export function parseZhCnDetail(
+  input: unknown,
+  entry: CatalogEntry,
+  build: string,
+): ZhCnKibo {
+  const detail = object(input);
+  const acquisition = object(detail.petAcquisition);
+  if (
+    detail.schemaVersion !== "azpr-content/2" ||
+    detail.module !== "pet" ||
+    detail.id !== entry.id ||
+    detail.title !== entry.name ||
+    numberOf(detail.iconographyNumber) !== entry.number ||
+    acquisition.sourcePackageVersion !== build
+  )
+    throw new Error(`中国語図鑑の個体または版が一致しません: ${entry.id}`);
+  const skill = object(detail.petSkills);
+  const ecology = object(detail.petEcology);
+  const numeric = object(detail.numeric);
+  const factors = object(detail.petFactors);
+  const mount = ecology.mount == null ? null : object(ecology.mount);
+  const facts: Fields = {
+    id: entry.id,
+    classification: select(entry.facets, [
+      "元素",
+      "种族",
+      "阶段",
+      "体型",
+      "战斗定位",
+      "异色",
+      "特殊",
+      "骑乘类型",
+      "击杀掉落",
+      "获得印记",
+      "消耗印记",
+    ]),
+    battle: skills(skill.battle),
+    duel: skills(skill.duel),
+    duelTags: rows(skill.tags, ["id", "name"]),
+    traits: rows(detail.petTraits, ["id", "title"]),
+    stats: rows(numeric.attributes, ["id", "name", "isRatio", "values"]),
+    killDrops: array(ecology.killDrops).map((pack) => ({
+      ...select(pack, ["enemyIds", "packIds"]),
+      groups: array(object(pack).groups).map((group) => ({
+        ...select(group, ["dropId", "groupId", "noDropWeight"]),
+        items: rows(object(group).items, [
+          "itemId",
+          "name",
+          "min",
+          "max",
+          "groupChancePercent",
+        ]),
+      })),
+    })),
+    labor: rows(ecology.labor, ["id", "name", "min", "max"]),
+    ranch: rows(ecology.ranch, [
+      "dropId",
+      "itemId",
+      "name",
+      "probabilityPercent",
+      "min",
+      "max",
+      "intervalSeconds",
+      "expectedPerDay",
+    ]),
+    talents: rows(ecology.talentPools, ["groupId", "name", "laborTypeId"]),
+    mountSkill: mount?.skill
+      ? select(mount.skill, ["id", "name", "elementId"])
+      : null,
+    locations: rows(acquisition.locations, ["mapId", "mapName", "count"]),
+    eggs: rows(acquisition.eggs, ["id", "name", "basePercent"]),
+    evolution: rows(object(acquisition.evolution).nodes, [
+      "id",
+      "name",
+      "stage",
+    ]),
+    factors: {
+      innate: rows(factors.innate, ["id", "name", "rarity", "type"]),
+      recommended: rows(factors.recommended, ["id", "name", "rarity", "type"]),
+    },
+  };
+  return {
+    number: entry.number,
+    name: entry.name,
+    sourceUrl: `${origin}/pet/${entry.id}`,
+    build,
+    facts,
+  };
+}
+
+async function get(url: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(25_000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status} ${url}`);
+      return Buffer.from(await response.arrayBuffer());
+    } catch (error) {
+      if (attempt >= 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
+  }
+}
+
+export async function scrapeKiboZhCn(): Promise<ZhCnKibo[]> {
+  const { build, entries } = parseZhCnCatalog(
+    (await get(`${origin}/pet`)).toString(),
+  );
+  const result: ZhCnKibo[] = [];
+  for (let i = 0; i < entries.length; i += 4) {
+    const batch = await Promise.all(
+      entries.slice(i, i + 4).map(async (entry) => {
+        const bytes = await get(entry.detailUrl);
+        const data =
+          bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes;
+        return parseZhCnDetail(JSON.parse(data.toString()), entry, build);
+      }),
+    );
+    result.push(...batch);
+  }
+  return result;
+}
+
+export function writeKiboZhCn(db: DatabaseSync, rows: ZhCnKibo[]): void {
+  if (!rows.length || new Set(rows.map((r) => r.build)).size !== 1)
+    throw new Error("中国語データの版または件数が不正です");
+  db.exec("SAVEPOINT refresh_zh_cn");
+  try {
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS kibo_zh_cn (number TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, source_url TEXT NOT NULL, source_build TEXT NOT NULL, facts_json TEXT NOT NULL CHECK(json_valid(facts_json))) STRICT",
+    );
+    db.exec("DELETE FROM kibo_zh_cn");
+    const insert = db.prepare(
+      "INSERT INTO kibo_zh_cn(number,name,source_url,source_build,facts_json) VALUES(?,?,?,?,?)",
+    );
+    for (const row of rows)
+      insert.run(
+        row.number,
+        row.name,
+        row.sourceUrl,
+        row.build,
+        JSON.stringify(row.facts),
+      );
+    db.exec("RELEASE refresh_zh_cn");
+  } catch (error) {
+    db.exec("ROLLBACK TO refresh_zh_cn");
+    db.exec("RELEASE refresh_zh_cn");
+    throw error;
+  }
+}

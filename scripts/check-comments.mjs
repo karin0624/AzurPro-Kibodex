@@ -3,14 +3,16 @@ import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { parse as parseAstro } from "@astrojs/compiler";
 import { parse } from "@babel/parser";
-import { tokenize, TokenType } from "@csstools/css-tokenizer";
+import { TokenType, tokenize } from "@csstools/css-tokenizer";
 import { parseDocument, visit } from "yaml";
 
 function scriptHasComments(source, jsx = false) {
-  return parse(source, {
-    sourceType: "unambiguous",
-    plugins: jsx ? ["typescript", "jsx"] : ["typescript"],
-  }).comments.length > 0;
+  return (
+    parse(source, {
+      sourceType: "unambiguous",
+      plugins: jsx ? ["typescript", "jsx"] : ["typescript"],
+    }).comments.length > 0
+  );
 }
 
 function cssHasComments(source) {
@@ -34,18 +36,32 @@ function astroNodeHasComments(node) {
   const children = node.children ?? [];
   if (node.type === "comment") return true;
   if (node.type === "frontmatter") return scriptHasComments(node.value);
+  if (
+    node.attributes?.some((attribute) => {
+      if (attribute.kind === "template-literal")
+        return expressionHasComments(attribute.raw);
+      if (attribute.kind === "spread")
+        return expressionHasComments(`...${attribute.name}`);
+      return (
+        ["expression", "shorthand"].includes(attribute.kind) &&
+        expressionHasComments(attribute.value || attribute.name)
+      );
+    })
+  )
+    return true;
   if (node.type === "expression") {
-    const expression = children.map((child) => child.type === "text" ? child.value : "null").join("");
+    const expression = children
+      .map((child) => (child.type === "text" ? child.value : "null"))
+      .join("");
     if (expressionHasComments(expression)) return true;
   }
   if (node.name === "style" || node.name === "script") {
     const body = children.map((child) => child.value).join("");
-    return node.name === "style" ? cssHasComments(body) : scriptHasComments(body);
+    return node.name === "style"
+      ? cssHasComments(body)
+      : scriptHasComments(body);
   }
-  return node.attributes?.some((attribute) =>
-    ["expression", "shorthand", "spread"].includes(attribute.kind) &&
-    expressionHasComments(attribute.kind === "spread" ? `...${attribute.name}` : attribute.value || attribute.name),
-  ) || children.some(astroNodeHasComments);
+  return children.some(astroNodeHasComments);
 }
 
 async function markupHasComments(source) {
@@ -54,18 +70,33 @@ async function markupHasComments(source) {
 }
 
 const checks = new Map([
-  ...[".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"].map((extension) => [extension, scriptHasComments]),
-  ...[".jsx", ".tsx"].map((extension) => [extension, (source) => scriptHasComments(source, true)]),
-  ...[".astro", ".html", ".svg"].map((extension) => [extension, markupHasComments]),
+  ...[".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"].map((extension) => [
+    extension,
+    scriptHasComments,
+  ]),
+  ...[".jsx", ".tsx"].map((extension) => [
+    extension,
+    (source) => scriptHasComments(source, true),
+  ]),
+  ...[".astro", ".html", ".svg"].map((extension) => [
+    extension,
+    markupHasComments,
+  ]),
   [".css", cssHasComments],
   [".yml", yamlHasComments],
   [".yaml", yamlHasComments],
 ]);
 
 const staged = process.argv.includes("--staged");
-const files = execFileSync("git", staged
-  ? ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"]
-  : ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
+const files = execFileSync(
+  "git",
+  staged
+    ? ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"]
+    : ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+  { encoding: "utf8" },
+)
+  .split("\0")
+  .filter(Boolean);
 
 for (const file of files) {
   const check = checks.get(extname(file));
