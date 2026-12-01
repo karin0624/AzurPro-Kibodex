@@ -206,6 +206,9 @@
   color: #243f47;
   background: #fffef9;
 }
+#kibo-filter-dialog select:disabled {
+  opacity: 0.6;
+}
 #kibo-filter-dialog select.filter-mode {
   width: auto;
   height: 2.45rem;
@@ -218,6 +221,14 @@
 .filter-fields label {
   display: block;
   margin-bottom: 0.35rem;
+}
+.filter-growth-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(4.5rem, 1fr);
+  column-gap: 0.4rem;
+}
+.filter-growth-stage label {
+  grid-column: 1 / -1;
 }
 .filter-chips {
   display: flex;
@@ -329,5 +340,10 @@
   }
   .filter-actions {
     padding: 0.65rem 0.8rem max(0.65rem, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 32rem) {
+  .filter-growth-stage {
+    grid-column: 1 / -1;
   }
 }

@@ -125,6 +125,86 @@ test("スマートフォン幅で図鑑の読み込みを再試行できる", as
   expect(overflows).toBe(false);
 });
 
+test("幅320pxで成長段階を比較し、解除時に編集中の条件を保持できる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("./");
+  const open = page.getByRole("button", { name: "絞り込み" });
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const stage = dialog.getByLabel("成長段階", { exact: true });
+  const comparison = dialog.getByLabel("成長段階の比較条件", { exact: true });
+  const apply = dialog.getByRole("button", { name: "適用" });
+  const applied = page.getByRole("list", { name: "適用中の条件" });
+  const matureKibo = kiboCard(page, "クローネック");
+  const growingKibo = kiboCard(page, "アイシェル");
+  const overlimitKibo = kiboCard(page, "アマルティア");
+  const basicStage = matureKibo.getByText("成熟期", { exact: true });
+  const removeStage = (value: string) =>
+    applied.getByRole("button", { name: `成長段階「${value}」を解除` });
+
+  await open.click();
+  await expect(comparison).toBeDisabled();
+  await expect(comparison).toHaveValue("一致");
+  await expect(comparison.locator("option")).toHaveText([
+    "以上",
+    "一致",
+    "以下",
+  ]);
+  const stageBox = await stage.boundingBox();
+  const comparisonBox = await comparison.boundingBox();
+  if (!stageBox || !comparisonBox)
+    throw new Error("成長段階の選択欄が表示されていません");
+  expect(stageBox.y).toBe(comparisonBox.y);
+  expect(stageBox.x + stageBox.width).toBeLessThan(comparisonBox.x);
+  expect(comparisonBox.x + comparisonBox.width).toBeLessThan(320);
+
+  await stage.selectOption("成熟期");
+  await apply.click();
+  await expect(removeStage("成熟期")).toBeVisible();
+  await expect(basicStage).toBeVisible();
+  await expect(growingKibo).toBeHidden();
+  await expect(overlimitKibo).toBeHidden();
+  await matureKibo.getByText("基本情報", { exact: true }).click();
+  await open.click();
+  await apply.click();
+  await expect(basicStage).toBeHidden();
+
+  await open.click();
+  await comparison.selectOption("以上");
+  await apply.click();
+  await expect(applied.getByRole("button")).toHaveCount(1);
+  await expect(basicStage).toBeVisible();
+  await expect(growingKibo).toBeHidden();
+  await expect(overlimitKibo).toBeVisible();
+
+  await open.click();
+  await comparison.selectOption("以下");
+  await dialog.getByRole("button", { name: "閉じる" }).click();
+  await removeStage("成熟期以上").click();
+  await expect(applied).toBeHidden();
+  await expect(growingKibo).toBeVisible();
+  await open.click();
+  await expect(stage).toHaveValue("成熟期");
+  await expect(comparison).toHaveValue("以下");
+  await apply.click();
+  await expect(matureKibo).toBeVisible();
+  await expect(growingKibo).toBeVisible();
+  await expect(overlimitKibo).toBeHidden();
+  await removeStage("成熟期以下").click();
+  await open.click();
+  await expect(stage).toHaveValue("");
+  await expect(comparison).toHaveValue("一致");
+  await expect(comparison).toBeDisabled();
+
+  await stage.selectOption("成熟期");
+  await comparison.selectOption("以下");
+  await dialog.getByRole("button", { name: "リセット" }).click();
+  await expect(stage).toHaveValue("");
+  await expect(comparison).toHaveValue("一致");
+  await expect(comparison).toBeDisabled();
+});
+
 test("名前に基本条件を重ねて絞り込み、属性と職種の一致条件を選べる", async ({
   page,
 }) => {

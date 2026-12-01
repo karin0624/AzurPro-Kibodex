@@ -1,6 +1,10 @@
 import { kiboElements, kiboJobs, matchesKiboName } from "./kibo.ts";
 
 const jobOrder = Object.values(kiboJobs);
+const growthStages = ["幼体期", "成長期", "成熟期", "超限体"];
+
+export const growthStageComparisons = ["以上", "一致", "以下"] as const;
+export const defaultGrowthStageComparison = "一致";
 
 const hpRecoveryFilters = new Map([
   ["HP回復", ["HP回復", "味方HP回復", "自身HP回復", "敵味方全体HP回復"]],
@@ -35,6 +39,7 @@ export type KiboFilters = {
   elements: KiboSelection;
   jobs: KiboSelection;
   growthStage: string;
+  growthStageComparison: (typeof growthStageComparisons)[number];
   rideable: string;
   starColor: string;
   type: string;
@@ -170,6 +175,7 @@ export function emptyKiboFilters(): KiboFilters {
     elements: { values: [], mode: "or" },
     jobs: { values: [], mode: "or" },
     growthStage: "",
+    growthStageComparison: defaultGrowthStageComparison,
     rideable: "",
     starColor: "",
     type: "",
@@ -200,6 +206,19 @@ function matchesSelection(
 function availability(value: boolean | null) {
   if (value === null) return "unknown";
   return value ? "yes" : "no";
+}
+
+function matchesGrowthStage(
+  stage: string | null,
+  { growthStage, growthStageComparison }: KiboFilters,
+) {
+  if (!growthStage) return true;
+  const rank = growthStages.indexOf(stage ?? "");
+  const selectedRank = growthStages.indexOf(growthStage);
+  if (rank === -1 || selectedRank === -1) return false;
+  if (growthStageComparison === "以上") return rank >= selectedRank;
+  if (growthStageComparison === "以下") return rank <= selectedRank;
+  return rank === selectedRank;
 }
 
 export function skillEffects(skill: KiboSkill) {
@@ -235,7 +254,7 @@ export function matchesKibo(
     kibo.names.some((name) => matchesKiboName(name, query)) &&
     matchesSelection(kibo.elements, filters.elements) &&
     matchesSelection(kibo.jobs, filters.jobs) &&
-    (!filters.growthStage || kibo.growthStage === filters.growthStage) &&
+    matchesGrowthStage(kibo.growthStage, filters) &&
     (!filters.rideable || availability(kibo.rideable) === filters.rideable) &&
     (!filters.starColor ||
       availability(kibo.starColor) === filters.starColor) &&
@@ -301,9 +320,7 @@ export function kiboFilterOptions(kibos: KiboSearchEntry[]): KiboFilterOptions {
       kiboElements,
     ),
     jobs: sortedKiboJobs(kibos.flatMap((kibo) => kibo.jobs)),
-    growthStages: ["幼体期", "成長期", "成熟期", "超限体"].filter((stage) =>
-      stages.has(stage),
-    ),
+    growthStages: growthStages.filter((stage) => stages.has(stage)),
     types: ["攻撃", "一撃", "回復", "支援"].filter((type) => types.has(type)),
     battleEffects: effectOptions(kibos.flatMap((kibo) => kibo.battleSkills)),
     fightEffects: effectOptions(kibos.flatMap((kibo) => kibo.fightSkills)),

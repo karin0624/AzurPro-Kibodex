@@ -151,7 +151,10 @@ function criteriaChanged(next: KiboFilters) {
         !sameFilterValues(previous.values, criterion.values) ||
         (criterion.values.length > 1 && previous.mode !== criterion.mode)
       );
-    }) || filterControls.fields.some(({ key }) => next[key] !== filters[key])
+    }) ||
+    filterControls.fields.some(({ key }) => next[key] !== filters[key]) ||
+    (next.growthStage !== "" &&
+      next.growthStageComparison !== filters.growthStageComparison)
   );
 }
 

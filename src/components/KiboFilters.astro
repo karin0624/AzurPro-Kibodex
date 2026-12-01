@@ -1,6 +1,7 @@
 ---
 import { SlidersHorizontal, X } from '@lucide/astro'
 import { filterControls } from '../lib/kibo-filters'
+import { defaultGrowthStageComparison, growthStageComparisons } from '../lib/kibo-search'
 import '../styles/kibo-filters.css'
 ---
 <div class="kibo-filters">
@@ -28,12 +29,19 @@ import '../styles/kibo-filters.css'
         ))}
         <div class="filter-fields">
           {filterControls.fields.map((field) => (
-            <div>
+            <div class:list={[field.key === 'growthStage' && 'filter-growth-stage']}>
               <label for={`kibo-filter-${field.key}`}>{field.title}</label>
               <select id={`kibo-filter-${field.key}`} name={field.key}>
                 <option value="">指定なし</option>
                 {'choices' in field && field.choices.map(([value, label]) => <option value={value}>{label}</option>)}
               </select>
+              {field.key === 'growthStage' && (
+                <select name="growthStageComparison" aria-label="成長段階の比較条件" disabled>
+                  {growthStageComparisons.map(comparison => (
+                    <option value={comparison} selected={comparison === defaultGrowthStageComparison}>{comparison}</option>
+                  ))}
+                </select>
+              )}
             </div>
           ))}
         </div>

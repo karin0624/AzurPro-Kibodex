@@ -1,6 +1,8 @@
 import { cloneKiboIcon, element, requireElement } from "./dom";
 import {
+  defaultGrowthStageComparison,
   emptyKiboFilters,
+  growthStageComparisons,
   type KiboFilterOptions,
   type KiboFilters,
   type KiboSelection,
@@ -108,6 +110,14 @@ export function setupKiboFilters(
   const dialog = requireElement<HTMLDialogElement>("#kibo-filter-dialog");
   const open = requireElement<HTMLButtonElement>("#kibo-filters-open");
   const form = requireElement<HTMLFormElement>("#kibo-filter-form");
+  const growthStage = requireElement<HTMLSelectElement>(
+    "#kibo-filter-growthStage",
+    form,
+  );
+  const growthStageComparison = requireElement<HTMLSelectElement>(
+    '[name="growthStageComparison"]',
+    form,
+  );
   const summary = requireElement<HTMLDivElement>("#kibo-filter-summary");
   const activeList = requireElement<HTMLUListElement>(
     "#kibo-filter-summary > ul",
@@ -153,7 +163,7 @@ export function setupKiboFilters(
   }
 
   function removeCriterion(
-    key: keyof KiboFilters,
+    key: (typeof summaryOrder)[number]["key"],
     value: string,
     trigger: HTMLButtonElement,
   ) {
@@ -162,12 +172,25 @@ export function setupKiboFilters(
     );
     const criterion = applied[key];
     if (typeof criterion === "string") {
-      const select = requireElement<HTMLSelectElement>(
-        `#kibo-filter-${key}`,
-        form,
-      );
-      if (select.value === value) select.value = "";
-      apply({ ...applied, [key]: "" });
+      const select =
+        key === "growthStage"
+          ? growthStage
+          : requireElement<HTMLSelectElement>(`#kibo-filter-${key}`, form);
+      const clearDraft =
+        select.value === value &&
+        (key !== "growthStage" ||
+          growthStageComparison.value === applied.growthStageComparison);
+      if (clearDraft) select.value = "";
+
+      const remaining = { ...applied, [key]: "" };
+      if (key === "growthStage") {
+        remaining.growthStageComparison = defaultGrowthStageComparison;
+        if (clearDraft) {
+          growthStageComparison.value = defaultGrowthStageComparison;
+          growthStageComparison.disabled = true;
+        }
+      }
+      apply(remaining);
     } else {
       const checkbox = form.querySelector<HTMLInputElement>(
         `input[name="${key}"][value="${CSS.escape(value)}"]`,
@@ -196,8 +219,15 @@ export function setupKiboFilters(
         const choice =
           "choices" in control &&
           control.choices.find(([value]) => value === criterion);
+        let label = choice ? choice[1] : criterion;
+        if (
+          key === "growthStage" &&
+          filters.growthStageComparison !== defaultGrowthStageComparison
+        ) {
+          label += filters.growthStageComparison;
+        }
         groups.push(
-          summaryGroup(title, [choice ? choice[1] : criterion], (_, button) =>
+          summaryGroup(title, [label], (_, button) =>
             removeCriterion(key, criterion, button),
           ),
         );
@@ -217,6 +247,12 @@ export function setupKiboFilters(
     onApply(filters);
   }
   open.addEventListener("click", () => dialog.showModal());
+  growthStage.addEventListener("change", () => {
+    growthStageComparison.disabled = growthStage.value === "";
+  });
+  form.addEventListener("reset", () => {
+    growthStageComparison.disabled = true;
+  });
   requireElement(".filter-close", dialog).addEventListener("click", () =>
     dialog.close(),
   );
@@ -249,6 +285,10 @@ export function setupKiboFilters(
     for (const { key } of filterControls.fields) {
       filters[key] = String(values.get(key) ?? "");
     }
+    const comparison = values.get("growthStageComparison");
+    filters.growthStageComparison =
+      growthStageComparisons.find((option) => option === comparison) ??
+      defaultGrowthStageComparison;
     apply(filters);
     dialog.close();
     requireElement("#count").focus();

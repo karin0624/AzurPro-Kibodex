@@ -64,6 +64,43 @@ test("成長段階・騎乗・星彩・タイプを併用し、未確認の星�
   assert.equal(matchesKibo(kibo, "苗鸡", { ...filters, type: "回復" }), false);
 });
 
+test("成長段階の以上・以下は境界を含み、段階を指定すると未確認と未知の値を除く", () => {
+  const kibos = [
+    "超限体",
+    null,
+    "成長期",
+    "成熟期",
+    "未知の段階",
+    "幼体期",
+  ].map((growthStage) => ({ ...kibo, growthStage }));
+  assert.deepEqual(kiboFilterOptions(kibos).growthStages, [
+    "幼体期",
+    "成長期",
+    "成熟期",
+    "超限体",
+  ]);
+  for (const [growthStageComparison, expected] of [
+    ["以上", ["超限体", "成熟期"]],
+    ["一致", ["成熟期"]],
+    ["以下", ["成長期", "成熟期", "幼体期"]],
+  ] as const) {
+    const filters = {
+      ...emptyKiboFilters(),
+      growthStage: "成熟期",
+      growthStageComparison,
+    };
+    const stages = kibos
+      .filter((entry) => matchesKibo(entry, "", filters))
+      .map(({ growthStage }) => growthStage);
+    assert.deepEqual(stages, expected);
+    assert.ok(
+      kibos.every((entry) =>
+        matchesKibo(entry, "", { ...filters, growthStage: "" }),
+      ),
+    );
+  }
+});
+
 test("複数の戦闘スキルでANDを満たし、ファイトの効果は別に照合する", () => {
   const damage = {
     id: "1",
