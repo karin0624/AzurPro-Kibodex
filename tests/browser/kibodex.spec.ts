@@ -1,4 +1,27 @@
-import { expect, type Page, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import initSqlJs from "sql.js";
+
+async function expectAttributesBesideName(kibo: Locator, attributes: string[]) {
+  const heading = kibo.getByRole("heading", { level: 2 });
+  await expect(heading).toBeVisible();
+  const name = await heading.boundingBox();
+  if (!name) throw new Error("キボ名が表示されていません");
+  let right = name.x + name.width;
+  for (const attribute of attributes) {
+    const icon = kibo.getByRole("img", {
+      name: `${attribute}属性`,
+      exact: true,
+    });
+    await expect(icon).toBeVisible();
+    const box = await icon.boundingBox();
+    if (!box) throw new Error(`${attribute}属性が表示されていません`);
+    expect(box.x).toBeGreaterThanOrEqual(right);
+    expect(box.y + box.height / 2).toBeGreaterThan(name.y);
+    expect(box.y + box.height / 2).toBeLessThan(name.y + name.height);
+    right = box.x + box.width;
+  }
+}
 
 test("配信された図鑑でキボの一覧表示・名前検索・クリアができる", async ({
   page,
@@ -11,7 +34,7 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   const momo = page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name: "モーモ", exact: true }),
   });
-  await expect(momo.getByText("火", { exact: false })).toBeVisible();
+  await expectAttributesBesideName(momo, ["火"]);
   await expect(momo.getByText("攻撃", { exact: false })).toBeVisible();
   await expect(
     momo.getByRole("link", { name: "モーモの画像を出典で見る" }),
@@ -31,8 +54,10 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
     "zh-CN",
   );
   await expect(silhouette.getByText("No. 11A", { exact: true })).toBeVisible();
+  await expectAttributesBesideName(silhouette, ["火"]);
   await expect(silhouette.locator(".kibo-silhouette")).toBeVisible();
-  await expect(silhouette.locator("img, a, .traits")).toHaveCount(0);
+  await expect(silhouette.getByText("未実装", { exact: true })).toHaveCount(0);
+  await expect(silhouette.locator("img, a")).toHaveCount(0);
 
   await search.fill("しゅね");
   await expect(page.getByRole("listitem")).toHaveCount(1);
@@ -44,6 +69,60 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   await expect(search).toBeFocused();
   await expect(search).toHaveValue("");
   await expect(momo).toBeVisible();
+});
+
+test("未実装のキボはチップで示し、実装済みのみの条件で除外できる", async ({
+  page,
+}) => {
+  const sql = await initSqlJs();
+  const db = new sql.Database(
+    await readFile(new URL("../../public/kibo.sqlite", import.meta.url)),
+  );
+  try {
+    db.run("UPDATE kibo SET implemented = 0 WHERE number = '004'");
+    const body = Buffer.from(db.export());
+    await page.route("**/kibo.sqlite", (route) => route.fulfill({ body }));
+  } finally {
+    db.close();
+  }
+
+  await page.goto("./");
+  await page.getByRole("searchbox").fill("モーモ");
+  const kibo = page
+    .getByRole("region", { name: "キボ一覧" })
+    .getByRole("listitem")
+    .filter({
+      has: page.getByRole("heading", { name: "モーモ?", exact: true }),
+    });
+  await expect(kibo.getByText("未実装", { exact: true })).toBeVisible();
+  await expectAttributesBesideName(kibo, ["火"]);
+  const open = page.getByRole("button", { name: "絞り込み" });
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const implementedOnly = dialog.getByRole("checkbox", {
+    name: "実装済みのみ表示",
+  });
+  await open.click();
+  await implementedOnly.check();
+  await dialog.getByRole("button", { name: "閉じる" }).click();
+  await expect(kibo).toBeVisible();
+  await open.click();
+  await expect(implementedOnly).toBeChecked();
+  await dialog.getByRole("button", { name: "適用" }).click();
+  await expect(page.getByRole("status")).toHaveText("0件");
+  await page
+    .getByRole("button", { name: "「実装済みのみ表示」を解除" })
+    .click();
+  await expect(kibo).toBeVisible();
+  await open.click();
+  await expect(implementedOnly).not.toBeChecked();
+  await dialog.getByText("キボファイトスキル", { exact: true }).click();
+  await dialog.getByRole("checkbox", { name: "ダメージ", exact: true }).check();
+  await dialog.getByRole("button", { name: "適用" }).click();
+  await expect(
+    kibo.getByRole("heading", { name: "キボファイトスキル" }),
+  ).toBeVisible();
+  await expect(kibo.getByText("未実装", { exact: true })).toBeVisible();
+  await expectAttributesBesideName(kibo, ["火"]);
 });
 
 test("WebAssemblyの通信が復旧したあと図鑑を再読み込みできる", async ({
@@ -107,8 +186,20 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
     ]);
   }
   await expect(dialog.getByText("テスト版", { exact: false })).toHaveCount(0);
-  await dialog.getByText("木", { exact: true }).click();
-  await dialog.getByText("水", { exact: true }).click();
+  const elements = dialog.getByRole("group", { name: "属性", exact: true });
+  await expect(elements.locator("label")).toHaveText([
+    "火",
+    "風",
+    "地",
+    "木",
+    "氷",
+    "水",
+    "雷",
+    "光",
+    "闇",
+  ]);
+  await elements.getByText("木", { exact: true }).click();
+  await elements.getByText("水", { exact: true }).click();
   await dialog.getByLabel("成長段階", { exact: true }).selectOption("幼体期");
   await dialog.getByLabel("騎乗可否", { exact: true }).selectOption("yes");
   await dialog.getByLabel("タイプ", { exact: true }).selectOption("攻撃");
@@ -125,7 +216,7 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   await expect(count).toHaveText("0件");
 
   await open.click();
-  await dialog.getByText("水", { exact: true }).click();
+  await elements.getByText("水", { exact: true }).click();
   await dialog.getByText("畑仕事", { exact: true }).click();
   await dialog.getByText("世話", { exact: true }).click();
   await dialog.getByLabel("職種の一致条件").selectOption("and");
@@ -161,7 +252,16 @@ test("スマートフォンで対象モードの全スキルとレベル別の�
   const results = page.getByRole("region", { name: "キボ一覧" });
   await open.click();
   await dialog.getByText("キボ戦闘スキル", { exact: true }).click();
-  await dialog.getByText("木の刻印付与", { exact: true }).click();
+  const marks = dialog.getByRole("group", { name: "刻印", exact: true });
+  await expect(
+    marks.getByRole("group", { name: "付与" }).locator("label"),
+  ).toHaveText(["火", "風", "地", "木", "氷", "水", "雷", "光", "闇"]);
+  await expect(
+    marks.getByRole("group", { name: "消費" }).locator("label"),
+  ).toHaveText(["火", "風", "木", "水", "雷", "光", "闇"]);
+  await marks
+    .getByRole("checkbox", { name: "木の刻印付与", exact: true })
+    .check();
   await dialog.getByRole("button", { name: "適用" }).click();
   await expect(results.getByRole("heading", { level: 4 })).toHaveText([
     "マッシュ",
@@ -177,7 +277,7 @@ test("スマートフォンで対象モードの全スキルとレベル別の�
 
   await open.click();
   await dialog.getByText("キボファイトスキル", { exact: true }).click();
-  await dialog.getByText("配置ポイント回復", { exact: true }).click();
+  await dialog.getByText("配置コスト回復", { exact: true }).click();
   await dialog.getByRole("button", { name: "適用" }).click();
 
   await expect(
@@ -190,6 +290,19 @@ test("スマートフォンで対象モードの全スキルとレベル別の�
     results.getByRole("heading", { name: "飛刃", exact: true }),
   ).toHaveCount(2);
   await expect(results.getByText("No. 12A", { exact: true })).toBeVisible();
+  await expectAttributesBesideName(
+    results
+      .getByRole("listitem")
+      .filter({
+        has: page.getByRole("heading", {
+          level: 2,
+          name: "キャベッコ",
+          exact: true,
+        }),
+      })
+      .first(),
+    ["木"],
+  );
   await expect(results.getByText(/木属性.*546\.9%/).first()).toBeVisible();
   await expect(results.getByText("Lv.5").first()).toBeVisible();
   await expect(
@@ -207,6 +320,51 @@ test("スマートフォンで対象モードの全スキルとレベル別の�
   await expect(
     results.getByRole("heading", { name: "キボ戦闘スキル" }),
   ).toHaveCount(0);
+});
+
+test("キボファイトのHP回復は回復対象で絞り込めて、一致した効果がわかる", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByRole("searchbox").fill("ポポティ");
+  const open = page.getByRole("button", { name: "絞り込み" });
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const apply = dialog.getByRole("button", { name: "適用" });
+  const results = page.getByRole("region", { name: "キボ一覧" });
+  await open.click();
+  await dialog.getByText("キボファイトスキル", { exact: true }).click();
+  const recovery = dialog.getByRole("group", { name: "回復", exact: true });
+  await expect(recovery.locator("label")).toHaveText([
+    "HP回復",
+    "味方",
+    "自身",
+    "エネルギー回復",
+    "配置コスト回復",
+  ]);
+  const all = recovery.getByRole("checkbox", { name: "HP回復", exact: true });
+  await all.check();
+  await apply.click();
+  await expect(
+    results.getByRole("heading", { name: "胞子拡散" }),
+  ).toBeVisible();
+  await expect(results.locator("mark").first()).toContainText(/味方.*HP/);
+  await expectAttributesBesideName(
+    results.getByRole("listitem").filter({
+      has: page.getByRole("heading", {
+        level: 2,
+        name: "ポポティ",
+        exact: true,
+      }),
+    }),
+    ["風", "木"],
+  );
+  await open.click();
+  await all.uncheck();
+  await recovery
+    .getByRole("checkbox", { name: "自身HP回復", exact: true })
+    .check();
+  await apply.click();
+  await expect(page.getByRole("status")).toHaveText("0件");
 });
 
 test("特性に一致するファイト検索でも全スキルが並び、秒数とエネルギーが揃う", async ({

@@ -1,8 +1,8 @@
 import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import { cloneKiboIcon, requireElement } from "./dom";
-import { formatKiboNumber } from "./kibo";
+import { cloneKiboIcon, element, requireElement } from "./dom";
 import { setupKiboFilters } from "./kibo-filters";
+import { type KiboHeading, kiboHeading } from "./kibo-heading";
 import {
   emptyKiboFilters,
   type KiboSearchEntry,
@@ -11,14 +11,12 @@ import {
 } from "./kibo-search";
 import { renderKiboSkillResults } from "./kibo-skill-results";
 
-type Kibo = KiboSearchEntry & {
-  number: string;
-  name: string;
-  language: "ja" | "zh-CN";
-  imageUrl: string;
-  sourceUrl: string;
-  starColorFromBeta: boolean;
-};
+type Kibo = KiboSearchEntry &
+  KiboHeading & {
+    imageUrl: string;
+    sourceUrl: string;
+    starColorFromBeta: boolean;
+  };
 
 const search = requireElement<HTMLInputElement>("#kibo-search");
 const clear = requireElement<HTMLButtonElement>("#clear");
@@ -36,43 +34,27 @@ const baseUrl = new URL(
 let kibos: (Kibo & { card: HTMLLIElement })[] | undefined;
 let filters = emptyKiboFilters();
 
-function trait(name: string, label: string) {
-  const chip = document.createElement("span");
-  chip.className = "chip";
+function kiboType(name: string) {
+  const chip = element("span", "kibo-type");
   chip.dataset.trait = name;
-  const caption = document.createElement("span");
-  caption.className = "sr-only";
-  caption.textContent = label;
-  chip.append(caption);
+  chip.append(element("span", "sr-only", "タイプ "));
   const icon = cloneKiboIcon(name) ?? cloneKiboIcon("未確認");
   if (icon) chip.append(icon);
   chip.append(name);
   return chip;
 }
 
-function createCard({
-  number,
-  name,
-  language,
-  elements,
-  type,
-  imageUrl,
-  sourceUrl,
-}: Kibo) {
+function createCard(kibo: Kibo) {
+  const { name, language, implemented, type, imageUrl, sourceUrl } = kibo;
   const card = requireElement<HTMLLIElement>(
     "li",
     template.content.cloneNode(true) as DocumentFragment,
   );
-  const heading = requireElement("h2", card);
-  requireElement(".number", card).textContent = formatKiboNumber(number);
-  heading.textContent = name;
-  if (language === "zh-CN") {
-    heading.lang = "zh-CN";
-    const silhouette = document.createElement("div");
-    silhouette.className = "kibo-silhouette";
+  card.prepend(kiboHeading(kibo));
+  if (implemented === false || language === "zh-CN") {
+    const silhouette = element("div", "kibo-silhouette");
     silhouette.setAttribute("aria-hidden", "true");
     requireElement(".portrait", card).replaceWith(silhouette);
-    requireElement(".traits", card).remove();
     return card;
   }
   const image = requireElement<HTMLImageElement>("img", card);
@@ -100,10 +82,7 @@ function createCard({
   } else {
     showMissingImage();
   }
-  requireElement(".elements", card).append(
-    ...elements.map((element) => trait(element, "属性 ")),
-  );
-  requireElement(".kibo-type", card).append(trait(type || "未確認", "タイプ "));
+  card.append(kiboType(type || "未確認"));
   return card;
 }
 
@@ -146,6 +125,7 @@ function kiboFromRow([
   rideable,
   starColor,
   starColorBasis,
+  implemented,
   battleSkills,
   fightSkills,
 ]: SqlValue[]): Kibo {
@@ -157,7 +137,7 @@ function kiboFromRow([
   return {
     number: String(number ?? ""),
     names,
-    name: nameJa === null ? `${name}?` : name,
+    name: nameJa === null || implemented === 0 ? `${name}?` : name,
     language: nameJa === null ? "zh-CN" : "ja",
     elements: JSON.parse(String(elements)),
     type: type === null ? null : String(type),
@@ -168,6 +148,7 @@ function kiboFromRow([
     rideable: rideable === null ? null : rideable === 1,
     starColor: starColor === null ? null : starColor === 1,
     starColorFromBeta: starColorBasis === "beta",
+    implemented: implemented === null ? null : implemented === 1,
     battleSkills: JSON.parse(String(battleSkills ?? "[]")),
     fightSkills: JSON.parse(String(fightSkills ?? "[]")),
   };
@@ -192,7 +173,7 @@ async function loadKibo() {
     try {
       const [result] = db.exec(
         `SELECT number, name_ja, name_zh_cn, elements, type, image_url, source_url,
-          growth_stage, jobs, rideable, star_color, star_color_basis,
+          growth_stage, jobs, rideable, star_color, star_color_basis, implemented,
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel')
           FROM kibo ORDER BY number IS NULL, number, COALESCE(name_ja, name_zh_cn)`,
       );

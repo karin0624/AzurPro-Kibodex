@@ -163,6 +163,32 @@
   margin: 0 0 1rem;
   border: 0;
 }
+.filter-effect-categories {
+  display: grid;
+  gap: 0.8rem;
+  padding-bottom: 1rem;
+}
+#kibo-filter-dialog .filter-effect-category {
+  margin: 0;
+}
+.filter-effect-row {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.filter-effect-row + .filter-effect-row {
+  border-top: 1px solid #d7e0d8;
+  padding-top: 0.35rem;
+}
+.filter-effect-label {
+  align-self: start;
+  padding-top: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #48685f;
+}
 .filter-group legend,
 .filter-fields label,
 .filter-skills summary {
@@ -206,6 +232,12 @@
   gap: 0.4rem;
   clear: both;
   padding: 0.5rem 0 0.2rem;
+}
+.filter-effect-row .filter-chips {
+  padding-block: 0;
+}
+.filter-effect-category > .filter-chips + .filter-chips {
+  padding-top: 0.65rem;
 }
 .filter-chips label {
   position: relative;
@@ -251,7 +283,22 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem 1rem;
-  margin: 1.1rem 0 1.5rem;
+  margin: 1.1rem 0 0.7rem;
+}
+.filter-availability {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  margin-bottom: 0.6rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+.filter-availability input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: #315e60;
 }
 .filter-skills {
   position: relative;
@@ -282,6 +329,15 @@
 }
 .filter-actions button:first-child {
   margin-right: auto;
+}
+@media (max-width: 26rem) {
+  .filter-effect-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.25rem;
+  }
+  .filter-effect-label {
+    padding-top: 0;
+  }
 }
 @media (max-width: 38rem) {
   #kibo-filter-summary {

@@ -4,7 +4,10 @@ import { matchesKiboName } from "../src/lib/kibo.ts";
 import {
   emptyKiboFilters,
   type KiboSearchEntry,
+  type KiboSkillEffect,
+  kiboFilterOptions,
   matchesKibo,
+  matchesSkillEffectTag,
 } from "../src/lib/kibo-search.ts";
 
 test("名前の一部と一致するキボを検索できる", () => {
@@ -30,6 +33,7 @@ const kibo: KiboSearchEntry = {
   rideable: true,
   starColor: null,
   type: "攻撃",
+  implemented: true,
   battleSkills: [],
   fightSkills: [],
 };
@@ -59,6 +63,19 @@ test("成長段階・騎乗・星彩・タイプを併用し、未確認の星�
     false,
   );
   assert.equal(matchesKibo(kibo, "苗鸡", { ...filters, type: "回復" }), false);
+});
+
+test("実装済みのみに絞ると未実装と確認できていないキボは表示しない", () => {
+  const filters = emptyKiboFilters();
+  const unreleased = { ...kibo, implemented: false };
+  const unknown = { ...kibo, implemented: null };
+  assert.equal(matchesKibo(unreleased, "キャベ", filters), true);
+  assert.equal(matchesKibo(unknown, "キャベ", filters), true);
+  filters.implementedOnly = true;
+  assert.equal(matchesKibo(kibo, "キャベ", filters), true);
+  assert.equal(matchesKibo(unreleased, "キャベ", filters), false);
+  assert.equal(matchesKibo(unknown, "キャベ", filters), false);
+  assert.equal(matchesKibo(kibo, "モーモ", filters), false);
 });
 
 test("複数の戦闘スキルでANDを満たし、ファイトの効果は別に照合する", () => {
@@ -112,4 +129,91 @@ test("複数の戦闘スキルでANDを満たし、ファイトの効果は別�
   assert.equal(matchesKibo(sameKibo, "", filters), true);
   filters.fightEffects.values = ["木の刻印付与"];
   assert.equal(matchesKibo(sameKibo, "", filters), false);
+});
+
+function skillWithEffects(effects: KiboSkillEffect[]) {
+  return { title: "スキル", variants: [{ levels: [{ effects }] }] };
+}
+
+test("HP回復は味方・自身・敵味方全体のHP回復を含み、別の回復とは区別する", () => {
+  for (const tag of [
+    "HP回復",
+    "味方HP回復",
+    "自身HP回復",
+    "敵味方全体HP回復",
+  ]) {
+    assert.equal(matchesSkillEffectTag(tag, "HP回復"), true);
+  }
+  for (const tag of [
+    "エネルギー回復",
+    "配置コスト回復",
+    "被回復効果上昇",
+    "敵HP回復",
+  ]) {
+    assert.equal(matchesSkillEffectTag(tag, "HP回復"), false);
+  }
+  const filters = emptyKiboFilters();
+  filters.battleEffects = { values: ["味方HP回復", "自身HP回復"], mode: "and" };
+  const skill = (tag: string) =>
+    skillWithEffects([{ tag, category: "回復", detail: tag }]);
+  assert.equal(
+    matchesKibo(
+      { ...kibo, battleSkills: [skill("敵味方全体HP回復")] },
+      "",
+      filters,
+    ),
+    true,
+  );
+  const self = { ...kibo, battleSkills: [skill("自身HP回復")] };
+  assert.equal(matchesKibo(self, "", filters), false);
+  filters.battleEffects.mode = "or";
+  assert.equal(matchesKibo(self, "", filters), true);
+  filters.fightEffects.values = ["HP回復"];
+  assert.equal(matchesKibo(self, "", filters), false);
+});
+
+test("属性・職種・効果を元データの登場順にかかわらず一定の順で表示する", () => {
+  const effects = skillWithEffects([
+    { tag: "天候変化", category: "その他", detail: "" },
+    { tag: "水の刻印消費", category: "刻印", detail: "" },
+    { tag: "木の刻印付与", category: "刻印", detail: "" },
+    { tag: "風の刻印消費", category: "刻印", detail: "" },
+    { tag: "配置コスト回復", category: "回復", detail: "" },
+    { tag: "敵味方全体HP回復", category: "回復", detail: "" },
+    { tag: "火の刻印付与", category: "刻印", detail: "" },
+    { tag: "ダメージ", category: "攻撃", detail: "" },
+  ]);
+  const options = kiboFilterOptions([
+    {
+      ...kibo,
+      elements: ["水", "木", "火", "風"],
+      jobs: ["畑仕事", "伐採", "点火", "世話"],
+      battleSkills: [effects],
+      fightSkills: [
+        skillWithEffects([...effects.variants[0].levels[0].effects].reverse()),
+      ],
+    },
+  ]);
+  assert.deepEqual(options.elements, ["火", "風", "木", "水"]);
+  assert.deepEqual(options.jobs, ["点火", "伐採", "畑仕事", "世話"]);
+  assert.deepEqual(options.battleEffects, options.fightEffects);
+  assert.deepEqual(
+    options.battleEffects.map(({ title }) => title),
+    ["攻撃", "回復", "刻印", "その他"],
+  );
+  const groups = (category: string) =>
+    options.battleEffects
+      .find(({ title }) => title === category)
+      ?.groups.map(({ title, options }) => [
+        title,
+        options.map(({ tag }) => tag),
+      ]);
+  assert.deepEqual(groups("回復"), [
+    [undefined, ["HP回復", "味方HP回復", "自身HP回復"]],
+    [undefined, ["配置コスト回復"]],
+  ]);
+  assert.deepEqual(groups("刻印"), [
+    ["付与", ["火の刻印付与", "木の刻印付与"]],
+    ["消費", ["風の刻印消費", "水の刻印消費"]],
+  ]);
 });

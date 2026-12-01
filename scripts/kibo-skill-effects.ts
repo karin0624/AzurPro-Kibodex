@@ -29,6 +29,7 @@ const stats: Record<string, string> = {
   奇波特技造成的伤害: "特殊スキルダメージ",
   治疗效果: "回復効果",
   受治疗效果: "被回復効果",
+  获得的治疗效果: "被回復効果",
   能量恢复效率: "エネルギー回復効率",
 };
 const statNames = Object.keys(stats)
@@ -59,6 +60,7 @@ function recipient(clause: string) {
       clause,
     );
   if (affinity) return `${elements[affinity[1] || affinity[2]]}属性の味方`;
+  if (/为队伍/.test(clause)) return "チーム";
   if (/友方全体|全体友方/.test(clause)) return "味方全体";
   if (/周围友方/.test(clause)) return "周囲の味方";
   if (/友方|搭档/.test(clause))
@@ -73,7 +75,51 @@ function recipient(clause: string) {
   return "";
 }
 
-function hpBasis(text: string) {
+const implicitSelfHealing = new Set([
+  "50000205",
+  "50000305",
+  "50000404",
+  "50000406",
+  "50036001",
+  "50057401",
+  "50057501",
+]);
+
+function hpRecipient(clause: string, antecedent: string, skillId: string) {
+  const [before, after] = clause.split("恢复");
+  const direct =
+    /^(?:友方全体|附近友方|场上友方|友方|敌方|自身(?!的?生命值?上限)(?=的?生命))/.exec(
+      after,
+    )?.[0];
+  const refersBack = /^(?:并(?:每秒)?|并使(?:其|各自)每秒|为其)?$/.test(before);
+  const hasRecipient =
+    /拾取[^，]*麦种的友方|向友方发射|友方奇波施放奇波特技后|使场上友方奇波获得|搭档[^，]*使用医疗包/.test(
+      antecedent,
+    );
+  const subject = direct ?? (refersBack && hasRecipient ? antecedent : before);
+  const seed = /拾取(未成熟|成熟)?麦种的友方/.exec(subject);
+  if (seed) {
+    const stage = seed[1] === "未成熟" ? "未熟な" : seed[1] ? "成熟した" : "";
+    return `${stage}麦の種を拾った味方`;
+  }
+  if (/最近的友方/.test(subject)) return "最も近い味方";
+  if (/附近的?友方/.test(subject)) return "近くの味方";
+  if (/(?:范围|领域)内友方/.test(subject)) return "範囲内の味方";
+  if (/场上友方/.test(subject)) return "場にいる味方";
+  if (/友方奇波施放奇波特技后/.test(subject)) return "発動した味方";
+  if (/搭档|友方|为自身|使本奇波|使自身|^自身|为敌方|^敌方/.test(subject))
+    return recipient(subject);
+  if (
+    implicitSelfHealing.has(skillId) &&
+    /恢复(?:自身生命上限|自身\d+(?:\.\d+)?%攻击力|\d+(?:\.\d+)?%自身攻击力)/.test(
+      clause,
+    )
+  )
+    return "自身";
+  return "";
+}
+
+function hpBasis(text: string, defaultSubject = "") {
   const subjects: Record<string, string> = {
     本奇波: "このキボの",
     各自: "対象の",
@@ -91,7 +137,7 @@ function hpBasis(text: string) {
         text,
       );
   if (!match && !reverse) return "";
-  const subject = match?.[1] || reverse?.[1] || reverse?.[3] || "";
+  const subject = match?.[1] || reverse?.[1] || reverse?.[3] || defaultSubject;
   const basis = match?.[2] || reverse?.[4] || "";
   const stat = /生命/.test(basis)
     ? "最大HP"
@@ -155,7 +201,7 @@ function timing(clauses: string[]) {
           `${scaling[1] === "本奇波" ? "このキボ" : "付与者"}の基礎${stat}${scaling[2]}${scaling[3] === "%" ? "%" : ""}につき${change[2]}%追加で${change[1] === "降低" ? "低下" : "上昇"}`,
         );
     } else if (
-      /^(?:本奇波每有|赋予者每有|额外提高|恢复量为|护盾量为|每(?:隔)?\d+(?:\.\d+)?秒恢复)/.test(
+      /^(?:本奇波每有|赋予者每有|额外提高|恢复量为|护盾量为|每次恢复|每(?:隔)?(?:\d+(?:\.\d+)?)?秒恢复)/.test(
         clause,
       )
     )
@@ -167,7 +213,7 @@ function timing(clauses: string[]) {
 
 function triggerInterval(clause: string) {
   const match =
-    /^(?:该效果)?每(\d+(?:\.\d+)?)秒(?:至多可|至多|最多)触发(?:1|一)次/.exec(
+    /^(?:该效果|恢复效果)?每(\d+(?:\.\d+)?)秒(?:至多可|至多|最多|可)触发(?:1|一)次/.exec(
       clause,
     );
   return match ? `${match[1]}秒につき最大1回` : "";
@@ -187,7 +233,10 @@ function interval(clause: string) {
   return clause.includes("每秒") ? "毎秒" : "";
 }
 
-export function readSkillEffects(description: string): KiboSkillEffect[] {
+export function readSkillEffects(
+  description: string,
+  skillId = "",
+): KiboSkillEffect[] {
   const effects: KiboSkillEffect[] = [];
   const sentences = description
     .replace(
@@ -199,12 +248,17 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
     if (/^\s*「[^」]+」[：:]/.test(sentence)) continue;
     const clauses = sentence.split(/[，,](?![^（）()]*[）)])/u);
     const lastClause = clauses.at(-1) ?? "";
+    const recoveryRepeats = /^(?:施放|演奏)(\d+)次(?:治疗|乐曲)$/.exec(
+      clauses[0],
+    )?.[1];
     const finalTriggerLimit = lastClause.startsWith("该效果")
       ? triggerInterval(lastClause)
       : "";
     let condition = "";
+    let foldedHpAmountIndex = -1;
     for (const [i, clause] of clauses.entries()) {
       const target = recipient(clause);
+      const previousClause = clauses[i - 1] ?? "";
       const previous = clauses.slice(0, i).join("，");
       const tail = clauses[i + 1] ?? "";
       const notes = timing(clauses.slice(i + 1));
@@ -216,9 +270,10 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
         category: KiboSkillEffect["category"],
         text: string,
         sustained = false,
+        effectCondition = condition,
       ) {
         const detail = [
-          condition,
+          effectCondition,
           chance ? `確率${chance}%` : "",
           text,
           ...(sustained
@@ -232,9 +287,9 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
           effects.push({ tag, category, detail });
       }
       for (const mark of clause.matchAll(
-        /(获得|消耗)(\d+)枚([火水木地冰风雷光暗])印记(?!时|后)/g,
+        /(获得|添加|消耗)(\d+)枚([火水木地冰风雷光暗])印记(?!时|后)/g,
       )) {
-        const gain = mark[1] === "获得";
+        const gain = mark[1] !== "消耗";
         const name = `${elements[mark[3]]}の刻印`;
         add(
           name + (gain ? "付与" : "消費"),
@@ -337,27 +392,9 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
       if (
         /恢复[^，。]*(?:生命值|的生命)/.test(clause) &&
         !/^恢复量为/.test(clause) &&
-        !(
-          /^每次恢复/.test(clause) &&
-          /恢复(?:至多)?\d+次生命值|^(?:最多|至多)\d+次$/.test(
-            clauses[i - 1] ?? "",
-          )
-        )
+        i !== foldedHpAmountIndex
       ) {
-        const before = clause.split("恢复")[0];
-        const healed =
-          recipient(before) ||
-          (/^恢复友方全体|恢复友方全体/.test(clause)
-            ? "味方全体"
-            : /恢复自身/.test(clause)
-              ? "自身"
-              : /恢复附近友方/.test(clause)
-                ? "近くの味方"
-                : /恢复(?:场上)?友方/.test(clause)
-                  ? "味方"
-                  : /搭档/.test(previous)
-                    ? "パートナー"
-                    : "");
+        const healed = hpRecipient(clause, previousClause, skillId);
         const tag =
           healed === "自身"
             ? "自身HP回復"
@@ -368,33 +405,92 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
                 : "HP回復";
         const count =
           /恢复(至多|最多)?(\d+)次/.exec(clause) ??
-          /^(至多|最多)(\d+)次$/.exec(tail);
+          /^(至多|最多|共)(\d+)次$/.exec(tail);
         const recoveryNotes = clauses.slice(i + 1, i + 4);
         const amountNote = recoveryNotes.find((note) =>
           /^(?:每次恢复|恢复量为)/.test(note),
         );
         const frequencyNote = recoveryNotes.find((note) =>
-          /^每(?:隔)?\d+(?:\.\d+)?秒恢复/.test(note),
+          /^每(?:隔)?(?:\d+(?:\.\d+)?)?秒恢复/.test(note),
         );
-        const amount =
-          hpBasis(clause) || (amountNote ? hpBasis(amountNote) : "");
+        let amount = hpBasis(clause, clause.includes("使各自") ? "各自" : "");
+        if (!amount && amountNote) {
+          amount = hpBasis(amountNote);
+          if (amount)
+            foldedHpAmountIndex = i + 1 + recoveryNotes.indexOf(amountNote);
+        }
         const frequency =
           interval(clause) || (frequencyNote ? interval(frequencyNote) : "");
-        add(
-          tag,
-          "回復",
-          `${healed ? `${healed}の` : ""}HPを${frequency}回復${amount ? `（${amount}）` : ""}${count ? `・${count[1] ? "最大" : ""}${count[2]}回` : ""}`,
-          true,
+        const corrosion =
+          /每(?:有)?(\d+)层「腐蚀」/.exec(clause) ??
+          /自身与目标敌方每有(\d+)层「腐蚀」/.exec(previousClause);
+        const ends = /(?:演奏|持续时间)?结束时|持续时间结束后/.test(
+          previousClause,
         );
+        const duration =
+          /(?:在|同时)(\d+(?:\.\d+)?)秒内/.exec(clause)?.[1] ??
+          (frequency
+            ? /(?:持续(?:飞舞)?|演奏|在)(\d+(?:\.\d+)?)秒/.exec(
+                previousClause,
+              )?.[1]
+            : undefined);
+        const waterRing =
+          /水环/.test(previous) && /命中友方奇波时/.test(clause);
+        let recoveryCondition = condition;
+        if (waterRing)
+          recoveryCondition = previous.includes("消耗「湿润」")
+            ? "ダメージを与えた時に湿気を消費して水環を発生"
+            : "";
+        if (corrosion)
+          recoveryCondition = /自身与目标敌方/.test(previous)
+            ? `特殊スキルが敵に命中した時、自身とその敵の腐食${corrosion[1]}スタックにつき`
+            : `解除した腐食${corrosion[1]}スタックにつき`;
+        if (ends) recoveryCondition = "効果終了時";
+        const detail = [
+          waterRing ? "水環が命中した時" : "",
+          `${healed ? `${healed}の` : ""}HPを${frequency}回復${amount ? `（${amount}）` : ""}`,
+          count
+            ? `${count[1] === "共" ? "計" : count[1] ? "最大" : ""}${count[2]}回`
+            : recoveryRepeats
+              ? `計${recoveryRepeats}回`
+              : "",
+          duration ? `${duration}秒間` : "",
+        ]
+          .filter(Boolean)
+          .join("・");
+        add(tag, "回復", detail, true, recoveryCondition);
+        if (waterRing && tail === "自身恢复效果翻倍")
+          add(
+            "自身HP回復",
+            "回復",
+            `水環が自身に命中した時・自身のHPを回復（${amount}の2倍）`,
+            true,
+            recoveryCondition,
+          );
       }
-      const energy = /(?:恢复|与)(\d+(?:\.\d+)?)(点|%)?能量/.exec(clause);
-      if (energy)
+      const sustainedEnergy =
+        clause.includes("持续恢复能量") &&
+        /^每(?:隔)?(?:\d+(?:\.\d+)?)?秒恢复1次$/.test(tail);
+      const energy =
+        /(?:恢复|与)(\d+(?:\.\d+)?)(点|%)?能量/.exec(clause) ??
+        (sustainedEnergy
+          ? /^每次恢复(\d+(?:\.\d+)?)(点|%)$/.exec(clauses[i + 2] ?? "")
+          : null);
+      if (energy) {
+        const frequency =
+          interval(clause) ||
+          (sustainedEnergy
+            ? interval(tail)
+            : /^每(?:隔)?\d+(?:\.\d+)?秒$/.test(previousClause)
+              ? interval(previousClause)
+              : "");
         add(
           "エネルギー回復",
           "回復",
-          `${target ? `${target}の` : ""}エネルギーを${interval(clause) || (/^每(?:隔)?\d+(?:\.\d+)?秒$/.test(clauses[i - 1] ?? "") ? interval(clauses[i - 1]) : "")}${energy[1]}${energy[2] === "%" ? "%" : ""}回復`,
+          `${target ? `${target}の` : ""}エネルギーを${frequency}${energy[1]}${energy[2] === "%" ? "%" : ""}回復${recoveryRepeats ? `・計${recoveryRepeats}回` : ""}`,
           true,
         );
+      }
       const penetration = /附带(\d+(?:\.\d+)?)%防御穿透/.exec(clause);
       if (penetration)
         add(
@@ -431,13 +527,16 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
         const reduce =
           (direction || reverseDirection || leadingDirection) === "降低";
         const tag = stats[name] + (reduce ? "低下" : "上昇");
+        const statTarget =
+          target ||
+          (name === "获得的治疗效果" ? recipient(previousClause) : "");
         const harmful = name === "受到的伤害" ? !reduce : reduce;
         const next = /下次奇波特技/.test(clause) ? "次回の" : "";
-        const affinity = /^(?:若友方)(?:奇波)?为/.test(clauses[i - 1] ?? "");
+        const affinity = /^(?:若友方)(?:奇波)?为/.test(previousClause);
         add(
           tag,
           harmful ? "弱体・妨害" : "強化",
-          `${target ? `${target}の` : ""}${next}${stats[name]}が${amount || reverseAmount || leadingAmount}%${clause.includes("额外") || affinity ? "追加で" : ""}${reduce ? "低下" : "上昇"}`,
+          `${statTarget ? `${statTarget}の` : ""}${next}${stats[name]}が${amount || reverseAmount || leadingAmount}%${clause.includes("额外") || affinity ? "追加で" : ""}${reduce ? "低下" : "上昇"}`,
           true,
         );
       }
@@ -462,9 +561,9 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
       if (deployment) {
         const interval = /每隔(\d+)秒/.exec(previous + clause)?.[1];
         add(
-          "配置ポイント回復",
+          "配置コスト回復",
           "回復",
-          `${interval ? `${interval}秒ごとに` : ""}配置ポイントを${deployment[1]}回復`,
+          `${interval ? `${interval}秒ごとに` : ""}配置コストを${deployment[1]}回復`,
         );
       }
       const weather = /将天气变为「([^」]+)」/.exec(clause);
@@ -475,6 +574,31 @@ export function readSkillEffects(description: string): KiboSkillEffect[] {
           `天候を「${keywordName(weather[1])}」に変更`,
           true,
         );
+      if (weather?.[1] === "森息") {
+        const forest =
+          /「森息」[：:]使场上全体奇波[^。]*?每(\d+(?:\.\d+)?)秒恢复各自生命值上限(\d+(?:\.\d+)?)%/.exec(
+            description,
+          );
+        if (forest)
+          add(
+            "敵味方全体HP回復",
+            "回復",
+            `「森の息吹」で場にいる敵味方全員のHPを${forest[1]}秒ごとに回復（各自の最大HPの${forest[2]}%）`,
+            true,
+          );
+      }
+      if (/赋予其「盛宴」/.test(clause) && /敌方/.test(previous)) {
+        const feast =
+          /「盛宴」[：:]持有者重伤时，为最近的敌方奇波恢复其生命值上限(\d+(?:\.\d+)?)%/.exec(
+            description,
+          );
+        if (feast)
+          add(
+            "味方HP回復",
+            "回復",
+            `「盛宴」を付与された敵が瀕死になった時、その敵に最も近い味方のHPを回復（対象の最大HPの${feast[1]}%）`,
+          );
+      }
       const frost = /赋予[^\d「]*(\d+)层「寒冷」/.exec(clause);
       if (frost) {
         add("寒冷", "弱体・妨害", `寒冷を${frost[1]}層付与`, true);

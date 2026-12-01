@@ -1,18 +1,16 @@
 import "../styles/kibo-skill-results.css";
 import { cloneKiboIcon, element } from "./dom";
-import { formatKiboNumber } from "./kibo";
+import { type KiboHeading, kiboHeading } from "./kibo-heading";
 import {
   type KiboFilters,
   type KiboSkill,
   type KiboSkillEffect,
+  matchesSkillEffectTag,
   skillEffects,
 } from "./kibo-search";
 import { appendSkillFact } from "./kibo-skill-keywords";
 
-type KiboSkillResult = {
-  number: string;
-  name: string;
-  language: "ja" | "zh-CN";
+type KiboSkillResult = KiboHeading & {
   battleSkills: KiboSkill[];
   fightSkills: KiboSkill[];
 };
@@ -191,7 +189,9 @@ function skillRow(skill: KiboSkill, selectedTags: string[]) {
   row.append(heading);
   const matches = new Set(
     skillEffects(skill)
-      .filter(({ tag }) => selectedTags.includes(tag))
+      .filter(({ tag }) =>
+        selectedTags.some((selected) => matchesSkillEffectTag(tag, selected)),
+      )
       .map(effectText),
   );
   skillLevels(row, skill, energy === undefined, matches);
@@ -227,22 +227,15 @@ export function renderKiboSkillResults(
   }: Pick<KiboFilters, "battleEffects" | "fightEffects">,
 ): void {
   list.classList.add("kibo-skill-results");
-  const items = results.map(
-    ({ number, name, language, battleSkills, fightSkills }) => {
-      const item = element("li", "skill-result");
-      const heading = element("div", "skill-result-heading");
-      const title = element("h2", "skill-result-name", name);
-      title.lang = language;
-      heading.append(title);
-      if (number)
-        heading.append(element("span", "number", formatKiboNumber(number)));
-      item.append(heading);
-      if (battleEffects.values.length && battleSkills.length)
-        item.append(skillGroup("battle", battleSkills, battleEffects.values));
-      if (fightEffects.values.length && fightSkills.length)
-        item.append(skillGroup("fight", fightSkills, fightEffects.values));
-      return item;
-    },
-  );
+  const items = results.map((kibo) => {
+    const { battleSkills, fightSkills } = kibo;
+    const item = element("li", "skill-result");
+    item.append(kiboHeading(kibo));
+    if (battleEffects.values.length && battleSkills.length)
+      item.append(skillGroup("battle", battleSkills, battleEffects.values));
+    if (fightEffects.values.length && fightSkills.length)
+      item.append(skillGroup("fight", fightSkills, fightEffects.values));
+    return item;
+  });
   list.replaceChildren(...items);
 }

@@ -1,4 +1,12 @@
-import { matchesKiboName } from "./kibo.ts";
+import { kiboElements, kiboJobs, matchesKiboName } from "./kibo.ts";
+
+const jobOrder = Object.values(kiboJobs);
+
+const hpRecoveryFilters = new Map([
+  ["HP回復", ["HP回復", "味方HP回復", "自身HP回復", "敵味方全体HP回復"]],
+  ["味方HP回復", ["味方HP回復", "敵味方全体HP回復"]],
+  ["自身HP回復", ["自身HP回復", "敵味方全体HP回復"]],
+]);
 
 export type KiboSkillEffect = {
   tag: string;
@@ -30,19 +38,108 @@ export type KiboFilters = {
   rideable: string;
   starColor: string;
   type: string;
+  implementedOnly: boolean;
   battleEffects: KiboSelection;
   fightEffects: KiboSelection;
 };
 
-type SkillEffectOption = Pick<KiboSkillEffect, "tag" | "category">;
+type SkillEffectOption = { tag: string; label?: string; element?: string };
+type SkillEffectOptionGroup = { title?: string; options: SkillEffectOption[] };
+type SkillEffectOptionCategory = {
+  title: string;
+  groups: SkillEffectOptionGroup[];
+};
+
+function effectGroup(tags: string[]): SkillEffectOptionGroup {
+  return { options: tags.map((tag) => ({ tag })) };
+}
+
+function markGroup(title: "付与" | "消費"): SkillEffectOptionGroup {
+  return {
+    title,
+    options: kiboElements.map((element) => ({
+      tag: `${element}の刻印${title}`,
+      element,
+    })),
+  };
+}
+
+const effectLayout = new Map<string, SkillEffectOptionGroup[]>([
+  ["攻撃", [effectGroup(["ダメージ", "体勢ゲージダメージ"])]],
+  [
+    "回復",
+    [
+      {
+        options: [...hpRecoveryFilters.keys(), "敵HP回復"].map((tag) => ({
+          tag,
+          label: tag.replace(/HP回復$/u, "") || tag,
+        })),
+      },
+      effectGroup(["エネルギー回復", "配置コスト回復"]),
+    ],
+  ],
+  [
+    "強化",
+    [
+      effectGroup([
+        "攻撃力上昇",
+        "与ダメージ上昇",
+        "特殊スキルダメージ上昇",
+        "会心率上昇",
+        "会心ダメージ上昇",
+        "防御貫通上昇",
+        "ブレイク効率上昇",
+        "防御力上昇",
+        "被ダメージ低下",
+        "シールド付与",
+        "シールド効果上昇",
+        "最大HP上昇",
+        "回復効果上昇",
+        "被回復効果上昇",
+        "エネルギー回復量上昇",
+        "エネルギー回復効率上昇",
+        "移動速度上昇",
+        "スタック獲得",
+      ]),
+    ],
+  ],
+  [
+    "弱体・妨害",
+    [
+      effectGroup([
+        "攻撃力低下",
+        "防御力低下",
+        "アーマーブレイク",
+        "被ダメージ上昇",
+        "最大HP低下",
+        "移動速度低下",
+        "減速",
+        "引き寄せ",
+        "ノックバック",
+        "挑発",
+        "着火",
+        "燃焼",
+        "寒冷",
+        "凍結",
+        "凍傷",
+        "感電",
+        "毒",
+        "腐食",
+        "裂傷",
+      ]),
+    ],
+  ],
+  ["刻印", [markGroup("付与"), markGroup("消費")]],
+  ["その他", [effectGroup(["自傷", "天候変化"])]],
+]);
 
 export type KiboFilterOptions = {
   elements: string[];
   jobs: string[];
   growthStages: string[];
   types: string[];
-  battleEffects: SkillEffectOption[];
-  fightEffects: SkillEffectOption[];
+  battleEffects: SkillEffectOptionCategory[];
+  fightEffects: SkillEffectOptionCategory[];
 };
 
 export type KiboSearchEntry = {
@@ -53,6 +150,7 @@ export type KiboSearchEntry = {
   rideable: boolean | null;
   starColor: boolean | null;
   type: string | null;
+  implemented: boolean | null;
   battleSkills: KiboSkill[];
   fightSkills: KiboSkill[];
 };
@@ -65,13 +163,19 @@ export function emptyKiboFilters(): KiboFilters {
     rideable: "",
     starColor: "",
     type: "",
+    implementedOnly: false,
     battleEffects: { values: [], mode: "or" },
     fightEffects: { values: [], mode: "or" },
   };
 }
 
-function matchesSelection(values: string[], selection: KiboSelection) {
-  const includes = (value: string) => values.includes(value);
+function matchesSelection(
+  values: string[],
+  selection: KiboSelection,
+  matches = (value: string, selected: string) => value === selected,
+) {
+  const includes = (selected: string) =>
+    values.some((value) => matches(value, selected));
   return (
     selection.values.length === 0 ||
     (selection.mode === "and"
@@ -91,12 +195,20 @@ export function skillEffects(skill: KiboSkill) {
   );
 }
 
+export function matchesSkillEffectTag(effectTag: string, selectedTag: string) {
+  return (
+    hpRecoveryFilters.get(selectedTag)?.includes(effectTag) ??
+    effectTag === selectedTag
+  );
+}
+
 function matchesEffects(skills: KiboSkill[], selection: KiboSelection) {
   return (
     selection.values.length === 0 ||
     matchesSelection(
       skills.flatMap(skillEffects).map(({ tag }) => tag),
       selection,
+      matchesSkillEffectTag,
     )
   );
 }
@@ -115,25 +227,67 @@ export function matchesKibo(
     (!filters.starColor ||
       availability(kibo.starColor) === filters.starColor) &&
     (!filters.type || kibo.type === filters.type) &&
+    (!filters.implementedOnly || kibo.implemented === true) &&
     matchesEffects(kibo.battleSkills, filters.battleEffects) &&
     matchesEffects(kibo.fightSkills, filters.fightEffects)
   );
 }
 
-function effectOptions(skills: KiboSkill[]) {
-  const options = new Map<string, SkillEffectOption>();
+function sortedOptions(values: string[], order: Iterable<string>) {
+  const remaining = new Set(values);
+  return [
+    ...Array.from(order).filter((value) => remaining.delete(value)),
+    ...Array.from(remaining).sort((a, b) => a.localeCompare(b, "ja")),
+  ];
+}
+
+function effectOptions(skills: KiboSkill[]): SkillEffectOptionCategory[] {
+  const tagsByCategory = new Map<string, Set<string>>();
   for (const { tag, category } of skills.flatMap(skillEffects)) {
-    options.set(tag, { tag, category });
+    const tags = tagsByCategory.get(category) ?? new Set<string>();
+    tags.add(tag);
+    tagsByCategory.set(category, tags);
   }
-  return [...options.values()];
+  const categories = sortedOptions(
+    [...tagsByCategory.keys()].filter((category) => category !== "その他"),
+    effectLayout.keys(),
+  );
+  if (tagsByCategory.has("その他")) categories.push("その他");
+  return categories.map((title) => {
+    const tags = Array.from(tagsByCategory.get(title) ?? []);
+    const groups: SkillEffectOptionGroup[] = (effectLayout.get(title) ?? [])
+      .map(({ title, options }) => ({
+        title,
+        options: options.filter(({ tag }) =>
+          tags.some((value) => matchesSkillEffectTag(value, tag)),
+        ),
+      }))
+      .filter(({ options }) => options.length);
+    const shown = groups.flatMap(({ options }) => options);
+    const remaining = tags.filter(
+      (value) => !shown.some(({ tag }) => matchesSkillEffectTag(value, tag)),
+    );
+    if (remaining.length) {
+      groups.push(
+        effectGroup(remaining.sort((a, b) => a.localeCompare(b, "ja"))),
+      );
+    }
+    return { title, groups };
+  });
 }
 
 export function kiboFilterOptions(kibos: KiboSearchEntry[]): KiboFilterOptions {
   const types = new Set(kibos.map((kibo) => kibo.type));
   const stages = new Set(kibos.map((kibo) => kibo.growthStage));
   return {
-    elements: [...new Set(kibos.flatMap((kibo) => kibo.elements))],
-    jobs: [...new Set(kibos.flatMap((kibo) => kibo.jobs))],
+    elements: sortedOptions(
+      kibos.flatMap((kibo) => kibo.elements),
+      kiboElements,
+    ),
+    jobs: sortedOptions(
+      kibos.flatMap((kibo) => kibo.jobs),
+      jobOrder,
+    ),
     growthStages: ["幼体期", "成長期", "成熟期", "超限体"].filter((stage) =>
       stages.has(stage),
     ),

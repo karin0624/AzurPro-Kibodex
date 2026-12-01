@@ -126,7 +126,8 @@ function skills(items: unknown, japaneseNames: ReadonlyMap<string, string>) {
   return array(items).map((item) => {
     const skill = object(item);
     string(skill.title);
-    const titleJa = japaneseNames.get(string(skill.id));
+    const id = string(skill.id);
+    const titleJa = japaneseNames.get(id);
     return {
       ...select(skill, [
         "id",
@@ -143,7 +144,7 @@ function skills(items: unknown, japaneseNames: ReadonlyMap<string, string>) {
           const keywords = readSkillKeywords(description);
           return {
             ...select(level, ["level", "power"]),
-            effects: readSkillEffects(description),
+            effects: readSkillEffects(description, id),
             ...(Object.keys(keywords).length ? { keywords } : {}),
           };
         }),

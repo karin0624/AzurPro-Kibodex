@@ -3,7 +3,7 @@ import { BookOpen, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, 
 import KiboFilters from '../components/KiboFilters.astro'
 import '../styles/kibo.css'
 
-const elements = { 火: Flame, 水: Droplet, 風: Wind, 地: Mountain, 氷: Snowflake, 雷: Zap, 木: Sprout, 光: Sun, 闇: Moon }
+const elements = { 火: Flame, 風: Wind, 地: Mountain, 木: Sprout, 氷: Snowflake, 水: Droplet, 雷: Zap, 光: Sun, 闇: Moon }
 const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支援: HandHelping }
 ---
 <!doctype html>
@@ -45,12 +45,12 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
         <a href="https://promilia.wiki/pet" lang="zh-CN">星原档案室</a>
         <a href="https://github.com/KiboTL/text">KiboTL</a>
         <a href="https://wiki.biligame.com/ap/奇波一览">BWIKI</a>
+        <a href="https://www.bilibili.com/video/BV1UT14zHEt7/">正式版の入手ガイド</a>
       </footer>
     </main>
     <template id="portrait-source">画像を見る<ExternalLink size={12} aria-hidden="true" /></template>
     <template id="kibo-card">
       <li class="card">
-        <div class="card-heading"><h2>キボの名前</h2><span class="number"></span></div>
         <div class="portrait">
           <img alt="" loading="lazy" decoding="async" />
           <span class="no-image" hidden>
@@ -58,7 +58,6 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
             <span class="missing-label">画像なし</span>
           </span>
         </div>
-        <div class="traits"><div class="elements"></div><div class="kibo-type"></div></div>
       </li>
     </template>
     {Object.entries({...elements, ...kiboTypes, クールタイム: Clock, エネルギー: Zap, 未確認: CircleQuestionMark}).map(([name, Icon]) => (

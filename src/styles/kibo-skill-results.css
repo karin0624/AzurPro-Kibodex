@@ -14,7 +14,6 @@
   contain-intrinsic-block-size: auto 38rem;
 }
 
-.skill-result-heading,
 .skill-identity {
   display: flex;
   flex-wrap: wrap;
@@ -22,18 +21,14 @@
   gap: 0.25rem 0.65rem;
 }
 
-.skill-result-heading {
+.skill-result > .kibo-heading {
   padding-bottom: 0.7rem;
   border-bottom: 1px solid #c9c6af;
 }
 
-.skill-result-name {
+.skill-result .kibo-name {
   font-size: clamp(1.2rem, 2.5vw, 1.45rem);
   color: #173e40;
-}
-
-.skill-result-heading .number {
-  margin-left: auto;
 }
 
 .skill-group {

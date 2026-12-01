@@ -23,7 +23,7 @@ import '../styles/kibo-filters.css'
             <select name={`${key}Mode`} class="filter-mode" aria-label={`${title}の一致条件`}>
               {filterControls.modes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
             </select>
-            <div class:list={['filter-chips', { elements: key === 'elements' }]} id={`kibo-options-${key}`}></div>
+            <div class="filter-chips" id={`kibo-options-${key}`}></div>
           </fieldset>
         ))}
         <div class="filter-fields">
@@ -37,13 +37,17 @@ import '../styles/kibo-filters.css'
             </div>
           ))}
         </div>
+        <label class="filter-availability">
+          <input type="checkbox" name={filterControls.availability.key} />
+          {filterControls.availability.title}
+        </label>
         {filterControls.skills.map(({ key, title }) => (
           <details class="filter-skills">
             <summary>{title}</summary>
             <select name={`${key}Mode`} class="filter-mode" aria-label={`${title}の一致条件`}>
               {filterControls.modes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
             </select>
-            <div id={`kibo-options-${key}`}></div>
+            <div class="filter-effect-categories" id={`kibo-options-${key}`}></div>
           </details>
         ))}
       </div>

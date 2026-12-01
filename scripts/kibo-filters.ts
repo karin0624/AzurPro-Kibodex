@@ -1,4 +1,5 @@
 import { load } from "cheerio";
+import { kiboJobs } from "../src/lib/kibo.ts";
 
 const betaStarColorSource = "https://wiki.biligame.com/ap/奇波一览";
 
@@ -7,18 +8,6 @@ const stages = {
   成长期: "成長期",
   成熟期: "成熟期",
   超限体: "超限体",
-} as const;
-
-const jobs = {
-  "1": "点火",
-  "2": "手作業",
-  "3": "伐採",
-  "4": "元素",
-  "5": "畑仕事",
-  "6": "水やり",
-  "7": "採鉱",
-  "9": "世話",
-  "11": "鍛造",
 } as const;
 
 const rideTypes = new Set(["陆行", "游泳", "飞行", "滑翔伞"]);
@@ -64,7 +53,9 @@ export function deriveKiboFilters(
   const growthStage =
     rawStages.length === 1 ? (lookup(stages, rawStages[0]) ?? null) : null;
   const rawJobs: unknown[] = Array.isArray(facts.labor) ? facts.labor : [];
-  const jobNames = rawJobs.flatMap((job) => lookup(jobs, record(job).id) ?? []);
+  const jobNames = rawJobs.flatMap(
+    (job) => lookup(kiboJobs, record(job).id) ?? [],
+  );
   const rawRides = strings(classification.骑乘类型);
   const rideable = rawRides.includes("不可骑乘")
     ? rawRides.length === 1

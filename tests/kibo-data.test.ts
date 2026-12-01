@@ -9,6 +9,7 @@ import {
   parseGame8Index,
   parseGameTier,
 } from "../scripts/scrape-kibo.ts";
+import { kiboElements } from "../src/lib/kibo.ts";
 
 test("同じ記事にある同名の個体を画像情報で別々の図鑑番号に照合する", () => {
   const detailUrl = "https://game8.jp/azurpromilia/847709";
@@ -91,17 +92,7 @@ test("単一の図鑑に全個体と同名の別形態を収録し、出典も�
       .all();
     assert.ok(rows.length >= 215);
     assert.ok(rows.filter((row) => row.name !== null).length >= 183);
-    const elements = new Set([
-      "火",
-      "水",
-      "風",
-      "地",
-      "氷",
-      "雷",
-      "木",
-      "光",
-      "闇",
-    ]);
+    const elements = new Set<string>(kiboElements);
     const types = new Set(["攻撃", "一撃", "回復", "支援", null]);
     let multiElementCount = 0;
 
@@ -218,9 +209,20 @@ test("同じ図鑑に原語の名前・詳細・出典の版を収録する", ()
       },
     );
     const original = db
-      .prepare("SELECT name_ja, name_zh_cn FROM kibo WHERE number = '011A'")
+      .prepare(
+        "SELECT name_ja, name_zh_cn, implemented, implementation_source_url FROM kibo WHERE number = '011A'",
+      )
       .get();
-    assert.deepEqual({ ...original }, { name_ja: null, name_zh_cn: "糖啾啾" });
+    assert.deepEqual(
+      { ...original },
+      {
+        name_ja: null,
+        name_zh_cn: "糖啾啾",
+        implemented: 1,
+        implementation_source_url:
+          "https://www.bilibili.com/video/BV1UT14zHEt7/?p=4",
+      },
+    );
   } finally {
     db.close();
   }
