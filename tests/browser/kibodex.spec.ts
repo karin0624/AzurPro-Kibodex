@@ -462,6 +462,38 @@ test("スキル効果の一致条件を保持し、適用したチップを個�
   await expect(count).toHaveText("1件");
 });
 
+test("湿気解除でメイルジャークを絞り込み、追加ダメージの発動条件を読める", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  await page.getByRole("searchbox").fill("メイルジャーク");
+  await page.getByRole("button", { name: "絞り込み" }).click();
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  await dialog.getByText("キボファイトスキル", { exact: true }).click();
+  const wet = dialog.getByRole("group", { name: "湿気", exact: true });
+  await expect(wet.locator("label")).toHaveText(["付与", "消費", "解除"]);
+  await wet.getByRole("checkbox", { name: "湿気解除", exact: true }).check();
+  await dialog.getByRole("button", { name: "適用" }).click();
+
+  const results = page.getByRole("region", { name: "キボ一覧" });
+  await expect(results.getByRole("heading", { level: 4 })).toHaveText([
+    "メイルジャークの潜行",
+    "水弾",
+    "爆裂火球",
+    "特性",
+  ]);
+  await expect(results.getByText(/524%/)).toBeVisible();
+  const match = results.locator("mark");
+  await expect(match).toContainText(/(?:一定時間|しばらく).*湿気.*解除.*70%/);
+  await expect(results.getByText(/条件(?:成立|達成)時/)).toHaveCount(0);
+  await match
+    .getByRole("button", { name: "湿気", exact: true })
+    .first()
+    .hover();
+  await expect(results.getByRole("tooltip")).toContainText("水属性");
+});
+
 async function findFifiWeather(page: Page) {
   await page.goto("./");
   await page

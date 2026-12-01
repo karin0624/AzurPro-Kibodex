@@ -129,7 +129,19 @@ const effectLayout = new Map<string, SkillEffectOptionGroup[]>([
     ],
   ],
   ["刻印", [markGroup("付与"), markGroup("消費")]],
-  ["その他", [effectGroup(["自傷", "天候変化"])]],
+  [
+    "その他",
+    [
+      {
+        title: "湿気",
+        options: ["付与", "消費", "解除"].map((label) => ({
+          tag: `湿気${label}`,
+          label,
+        })),
+      },
+      effectGroup(["自傷", "天候変化"]),
+    ],
+  ],
 ]);
 
 export type KiboFilterOptions = {

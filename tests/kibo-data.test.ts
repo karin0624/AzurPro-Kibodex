@@ -275,3 +275,28 @@ test("ガルティガーの戦闘とファイトにゲーム内の日本語ス�
     db.close();
   }
 });
+
+test("公開用のスキル効果に未解釈の発動条件を含めない", () => {
+  const db = new DatabaseSync(
+    fileURLToPath(new URL("../public/kibo.sqlite", import.meta.url)),
+    { readOnly: true },
+  );
+  try {
+    const unresolved = db
+      .prepare(`
+      SELECT number, value AS detail
+      FROM kibo, json_tree(kibo.facts_json)
+      WHERE key = 'detail'
+        AND (value LIKE '%条件成立時%' OR value LIKE '%条件達成時%')
+      LIMIT 1
+    `)
+      .get();
+    assert.equal(
+      unresolved,
+      undefined,
+      `発動条件を確認してください ${JSON.stringify(unresolved)}`,
+    );
+  } finally {
+    db.close();
+  }
+});
