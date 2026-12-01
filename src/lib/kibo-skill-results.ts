@@ -1,7 +1,8 @@
 import "../styles/kibo-skill-results.css";
-import type { KiboSkill } from "./kibo-search";
+import { cloneKiboIcon } from "./dom";
+import { type KiboSkill, skillEffects } from "./kibo-search";
 
-export type KiboSkillResult = {
+type KiboSkillResult = {
   number: string;
   name: string;
   language: "ja" | "zh-CN";
@@ -83,6 +84,16 @@ function skillDetails(skill: KiboSkill, showEnergy: boolean) {
   return details;
 }
 
+function skillStat(label: string, value: string) {
+  const stat = element("span", "skill-stat");
+  stat.title = label;
+  stat.append(element("span", "sr-only", `${label} `));
+  const icon = cloneKiboIcon(label);
+  if (icon) stat.append(icon);
+  stat.append(value);
+  return stat;
+}
+
 function skillRow(skill: KiboSkill) {
   const row = element("li", "skill-row");
   const heading = element("div", "skill-row-heading");
@@ -98,13 +109,7 @@ function skillRow(skill: KiboSkill) {
     heading.append(category);
   }
   if (skill.cooldownSeconds !== undefined) {
-    heading.append(
-      element(
-        "span",
-        "skill-cooldown",
-        `クールタイム ${skill.cooldownSeconds}秒`,
-      ),
-    );
+    heading.append(skillStat("クールタイム", `${skill.cooldownSeconds}秒`));
   }
   const energies = new Set(
     skill.variants.flatMap(({ levels }) => levels.map(({ power }) => power)),
@@ -112,17 +117,14 @@ function skillRow(skill: KiboSkill) {
   const energy =
     energies.size === 1 ? energies.values().next().value : undefined;
   if (energy !== undefined) {
-    heading.append(element("span", "skill-energy", `エネルギー ${energy}`));
+    heading.append(skillStat("エネルギー", String(energy)));
   }
   row.append(heading);
-  const tags = new Set<string>();
-  for (const { levels } of skill.variants) {
-    for (const { effects } of levels) {
-      for (const { tag } of effects ?? []) {
-        if (tag) tags.add(tag);
-      }
-    }
-  }
+  const tags = new Set(
+    skillEffects(skill)
+      .map(({ tag }) => tag)
+      .filter(Boolean),
+  );
   if (tags.size) {
     const effects = element("ul", "skill-tags");
     effects.setAttribute("aria-label", "効果");
@@ -134,11 +136,14 @@ function skillRow(skill: KiboSkill) {
   return row;
 }
 
-function skillGroup(label: string, skills: KiboSkill[]) {
+function skillGroup(label: string, skills: KiboSkill[], showHeading: boolean) {
   const group = element("div", "skill-group");
   const rows = element("ul", "skill-rows");
   rows.append(...skills.map(skillRow));
-  group.append(element("h3", "skill-mode", label), rows);
+  group.append(
+    element("h3", showHeading ? "skill-mode" : "sr-only", label),
+    rows,
+  );
   return group;
 }
 
@@ -154,13 +159,24 @@ export function renderKiboSkillResults(
       const title = element("h2", "skill-result-name", name);
       title.lang = language;
       heading.append(title);
-      if (number)
-        heading.append(element("span", "number", `図鑑番号 ${number}`));
+      if (number) {
+        const badge = element("span", "number");
+        badge.append(element("span", "sr-only", "図鑑番号 "), number);
+        heading.append(badge);
+      }
       item.append(heading);
       if (battleSkills.length)
-        item.append(skillGroup("キボ戦闘スキル", battleSkills));
+        item.append(
+          skillGroup("キボ戦闘スキル", battleSkills, fightSkills.length > 0),
+        );
       if (fightSkills.length)
-        item.append(skillGroup("キボファイトスキル", fightSkills));
+        item.append(
+          skillGroup(
+            "キボファイトスキル",
+            fightSkills,
+            battleSkills.length > 0,
+          ),
+        );
       return item;
     },
   );

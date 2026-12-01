@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { parse as parseAstro } from "@astrojs/compiler";
 import { parse } from "@babel/parser";
@@ -100,7 +100,7 @@ const files = execFileSync(
 
 for (const file of files) {
   const check = checks.get(extname(file));
-  if (!check) continue;
+  if (!check || (!staged && !existsSync(file))) continue;
   const source = staged
     ? execFileSync("git", ["show", `:${file}`], { encoding: "utf8" })
     : readFileSync(file, "utf8");

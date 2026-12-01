@@ -1,22 +1,45 @@
+import { cloneKiboIcon, requireElement } from "./dom";
 import {
   emptyKiboFilters,
   type KiboFilterOptions,
   type KiboFilters,
-  type KiboSelection,
 } from "./kibo-search";
 
-const groups = {
-  elements: "属性",
-  jobs: "職種",
-  battleEffects: "キボ戦闘スキル",
-  fightEffects: "キボファイトスキル",
-};
-const fields = {
-  growthStage: "成長段階",
-  rideable: "騎乗可否",
-  starColor: "星彩",
-  type: "タイプ",
-};
+export const filterControls = {
+  groups: [
+    { key: "elements", title: "属性" },
+    { key: "jobs", title: "職種" },
+  ],
+  skills: [
+    { key: "battleEffects", title: "キボ戦闘スキル" },
+    { key: "fightEffects", title: "キボファイトスキル" },
+  ],
+  fields: [
+    { key: "growthStage", title: "成長段階", options: "growthStages" },
+    {
+      key: "rideable",
+      title: "騎乗可否",
+      choices: [
+        ["yes", "可"],
+        ["no", "不可"],
+        ["unknown", "未確認"],
+      ],
+    },
+    {
+      key: "starColor",
+      title: "星彩",
+      choices: [
+        ["yes", "あり"],
+        ["no", "なし"],
+        ["unknown", "未確認"],
+      ],
+    },
+    { key: "type", title: "タイプ", options: "types" },
+  ],
+  modes: ["or", "and"],
+} as const;
+
+const selections = [...filterControls.groups, ...filterControls.skills];
 
 function chip(name: string, value: string) {
   const label = document.createElement("label");
@@ -24,7 +47,13 @@ function chip(name: string, value: string) {
   checkbox.type = "checkbox";
   checkbox.name = name;
   checkbox.value = value;
-  label.append(checkbox, value);
+  label.append(checkbox);
+  if (name === "elements") {
+    label.dataset.trait = value;
+    const icon = cloneKiboIcon(value);
+    if (icon) label.append(icon);
+  }
+  label.append(value);
   return label;
 }
 
@@ -32,26 +61,22 @@ export function setupKiboFilters(
   options: KiboFilterOptions,
   onApply: (filters: KiboFilters) => void,
 ) {
-  function element<T extends HTMLElement>(selector: string) {
-    const node = document.querySelector<T>(selector);
-    if (!node)
-      throw new Error(`絞り込みフォームに要素がありません: ${selector}`);
-    return node;
-  }
-  const dialog = element<HTMLDialogElement>("#kibo-filter-dialog");
-  const open = element<HTMLButtonElement>("#kibo-filters-open");
-  const form = element<HTMLFormElement>("#kibo-filter-form");
-  const summary = element<HTMLDivElement>("#kibo-filter-summary");
-  const activeList = element<HTMLUListElement>("#kibo-filter-summary ul");
+  const dialog = requireElement<HTMLDialogElement>("#kibo-filter-dialog");
+  const open = requireElement<HTMLButtonElement>("#kibo-filters-open");
+  const form = requireElement<HTMLFormElement>("#kibo-filter-form");
+  const summary = requireElement<HTMLDivElement>("#kibo-filter-summary");
+  const activeList = requireElement<HTMLUListElement>(
+    "#kibo-filter-summary ul",
+  );
   let applied = emptyKiboFilters();
 
-  for (const key of ["elements", "jobs"] as const) {
-    element(`#kibo-options-${key}`).replaceChildren(
+  for (const { key } of filterControls.groups) {
+    requireElement(`#kibo-options-${key}`).replaceChildren(
       ...options[key].map((value) => chip(key, value)),
     );
   }
-  for (const key of ["battleEffects", "fightEffects"] as const) {
-    const container = element(`#kibo-options-${key}`);
+  for (const { key } of filterControls.skills) {
+    const container = requireElement(`#kibo-options-${key}`);
     const categories = new Map<string, HTMLElement>();
     for (const { tag, category } of options[key]) {
       let chips = categories.get(category);
@@ -67,8 +92,10 @@ export function setupKiboFilters(
       }
       chips.append(chip(key, tag));
     }
-    const search = element<HTMLInputElement>(`[data-tag-search="${key}"]`);
-    const empty = element(`[data-tag-empty="${key}"]`);
+    const search = requireElement<HTMLInputElement>(
+      `[data-tag-search="${key}"]`,
+    );
+    const empty = requireElement(`[data-tag-empty="${key}"]`);
     function findTags() {
       const query = search.value.trim().normalize("NFKC").toLowerCase();
       let any = false;
@@ -92,47 +119,48 @@ export function setupKiboFilters(
     });
     form.addEventListener("reset", () => queueMicrotask(findTags));
   }
-  for (const [key, values] of [
-    ["growthStage", options.growthStages],
-    ["type", options.types],
-  ] as const) {
-    element<HTMLSelectElement>(`#kibo-filter-${key}`).append(
-      ...values.map((value) => new Option(value, value)),
-    );
+  for (const field of filterControls.fields) {
+    if ("options" in field) {
+      requireElement<HTMLSelectElement>(`#kibo-filter-${field.key}`).append(
+        ...options[field.options].map((value) => new Option(value, value)),
+      );
+    }
   }
 
   function syncForm(filters: KiboFilters) {
     form.reset();
-    for (const key of Object.keys(groups) as (keyof typeof groups)[]) {
+    for (const { key } of selections) {
       for (const checkbox of form.querySelectorAll<HTMLInputElement>(
         `input[name="${key}"]`,
       )) {
         checkbox.checked = filters[key].values.includes(checkbox.value);
       }
-      element<HTMLSelectElement>(`select[name="${key}Mode"]`).value =
+      requireElement<HTMLSelectElement>(`select[name="${key}Mode"]`).value =
         filters[key].mode;
     }
-    for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
-      element<HTMLSelectElement>(`#kibo-filter-${key}`).value = filters[key];
+    for (const { key } of filterControls.fields) {
+      requireElement<HTMLSelectElement>(`#kibo-filter-${key}`).value =
+        filters[key];
     }
   }
   function apply(filters: KiboFilters) {
     applied = filters;
     const selected: string[] = [];
-    for (const key of Object.keys(groups) as (keyof typeof groups)[]) {
+    for (const { key, title } of selections) {
       const { values, mode } = filters[key];
-      if (values.length)
-        selected.push(
-          `${groups[key]} ${values.join(mode === "or" ? " または " : "・")}`,
-        );
+      if (!values.length) continue;
+      const value = values.join(` ${mode.toUpperCase()} `);
+      selected.push(
+        key === "elements" || key === "jobs" ? value : `${title} ${value}`,
+      );
     }
-    for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
-      if (filters[key]) {
-        const select = element<HTMLSelectElement>(`#kibo-filter-${key}`);
-        selected.push(
-          `${fields[key]} ${select.selectedOptions[0]?.textContent}`,
-        );
-      }
+    for (const field of filterControls.fields) {
+      const value = filters[field.key];
+      if (!value) continue;
+      const choice =
+        "choices" in field && field.choices.find(([key]) => key === value);
+      const title = field.key === "rideable" ? "騎乗" : field.title;
+      selected.push(choice ? `${title}${choice[1]}` : value);
     }
     activeList.replaceChildren(
       ...selected.map((value) => {
@@ -149,25 +177,29 @@ export function setupKiboFilters(
     syncForm(applied);
     dialog.showModal();
   });
-  element("[data-cancel]").addEventListener("click", () => dialog.close());
+  requireElement("[data-cancel]").addEventListener("click", () =>
+    dialog.close(),
+  );
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const values = new FormData(form);
     const filters = emptyKiboFilters();
-    for (const key of Object.keys(groups) as (keyof typeof groups)[]) {
-      const mode: KiboSelection["mode"] =
-        values.get(`${key}Mode`) === "and" ? "and" : "or";
+    for (const { key } of selections) {
+      const mode = values.get(`${key}Mode`) === "and" ? "and" : "or";
       filters[key] = { values: values.getAll(key).map(String), mode };
     }
-    for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
+    for (const { key } of filterControls.fields) {
       filters[key] = String(values.get(key) ?? "");
     }
     apply(filters);
     dialog.close();
-    element("#count").focus();
+    requireElement("#count").focus();
   });
-  element("#kibo-filter-summary button").addEventListener("click", () => {
-    apply(emptyKiboFilters());
-    open.focus();
-  });
+  requireElement("#kibo-filter-summary button").addEventListener(
+    "click",
+    () => {
+      apply(emptyKiboFilters());
+      open.focus();
+    },
+  );
 }

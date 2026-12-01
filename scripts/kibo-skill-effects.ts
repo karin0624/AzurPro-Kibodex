@@ -1,4 +1,4 @@
-import type { KiboSkillEffect } from "../src/lib/kibo-skill-effects.ts";
+import type { KiboSkillEffect } from "../src/lib/kibo-search.ts";
 
 const elements: Record<string, string> = {
   火: "火",

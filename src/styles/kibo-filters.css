@@ -163,6 +163,9 @@
   cursor: pointer;
   font-size: 0.87rem;
 }
+.filter-chips label[data-trait] {
+  gap: 0.3rem;
+}
 .filter-chips label[hidden] {
   display: none;
 }
@@ -195,11 +198,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem 1rem;
   margin: 1.1rem 0 1.5rem;
-}
-.filter-fields small {
-  display: block;
-  color: #536b65;
-  margin-top: 0.3rem;
 }
 .filter-skills {
   border-top: 1px solid #cfd9ce;

@@ -95,6 +95,18 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   await expect(count).toHaveText("2件");
 
   await open.click();
+  for (const label of [
+    "属性の一致条件",
+    "職種の一致条件",
+    "キボ戦闘スキルの一致条件",
+    "キボファイトスキルの一致条件",
+  ]) {
+    await expect(dialog.getByLabel(label).locator("option")).toHaveText([
+      "OR",
+      "AND",
+    ]);
+  }
+  await expect(dialog.getByText("テスト版", { exact: false })).toHaveCount(0);
   await dialog.getByText("木", { exact: true }).click();
   await dialog.getByText("水", { exact: true }).click();
   await dialog.getByLabel("成長段階", { exact: true }).selectOption("幼体期");
@@ -102,6 +114,7 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   await dialog.getByLabel("タイプ", { exact: true }).selectOption("攻撃");
   await dialog.getByRole("button", { name: "適用" }).click();
   await expect(count).toHaveText("2件");
+  await expect(page.getByText("木 OR 水", { exact: true })).toBeVisible();
 
   await open.click();
   await dialog.getByLabel("属性の一致条件").selectOption("and");
@@ -116,9 +129,7 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   await dialog.getByLabel("星彩", { exact: true }).selectOption("yes");
   await dialog.getByRole("button", { name: "適用" }).click();
   await expect(count).toHaveText("1件");
-  await expect(
-    page.getByText("星彩の判定にテスト版の参考値を含みます"),
-  ).toBeVisible();
+  await expect(page.getByText("星彩にテスト版の参考値を含む")).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "キボ戦闘スキル" }),
   ).toHaveCount(0);

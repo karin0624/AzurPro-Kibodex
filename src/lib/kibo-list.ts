@@ -1,5 +1,6 @@
 import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
+import { cloneKiboIcon, requireElement } from "./dom";
 import { setupKiboFilters } from "./kibo-filters";
 import {
   emptyKiboFilters,
@@ -16,17 +17,8 @@ type Kibo = KiboSearchEntry & {
   language: "ja" | "zh-CN";
   imageUrl: string;
   sourceUrl: string;
-  starColorBasis: SqlValue;
+  starColorFromBeta: boolean;
 };
-
-function requireElement<T extends HTMLElement = HTMLElement>(
-  selector: string,
-  root: ParentNode = document,
-) {
-  const element = root.querySelector<T>(selector);
-  if (!element) throw new Error(`要素が見つかりません: ${selector}`);
-  return element;
-}
 
 const search = requireElement<HTMLInputElement>("#kibo-search");
 const clear = requireElement<HTMLButtonElement>("#clear");
@@ -37,12 +29,6 @@ const starColorNote = requireElement("#star-color-note");
 const message = requireElement("#message");
 const template = requireElement<HTMLTemplateElement>("#kibo-card");
 const sourceTemplate = requireElement<HTMLTemplateElement>("#portrait-source");
-const icons = new Map(
-  Array.from(
-    document.querySelectorAll<HTMLTemplateElement>("template[data-icon]"),
-    (icon) => [icon.dataset.icon, icon],
-  ),
-);
 const baseUrl = new URL(
   import.meta.env.BASE_URL.replace(/\/?$/, "/"),
   location.origin,
@@ -58,8 +44,8 @@ function trait(name: string, label: string) {
   caption.className = "sr-only";
   caption.textContent = label;
   chip.append(caption);
-  const icon = icons.get(name) ?? icons.get("未確認");
-  if (icon) chip.append(icon.content.cloneNode(true));
+  const icon = cloneKiboIcon(name) ?? cloneKiboIcon("未確認");
+  if (icon) chip.append(icon);
   chip.append(name);
   return chip;
 }
@@ -154,8 +140,7 @@ function filterKibo() {
   }
   count.textContent = `${matches.length}件`;
   starColorNote.hidden =
-    !filters.starColor ||
-    !matches.some((kibo) => kibo.starColorBasis === "beta");
+    !filters.starColor || !matches.some((kibo) => kibo.starColorFromBeta);
   message.hidden = matches.length > 0;
   message.textContent = "該当するキボはいません";
 }
@@ -194,7 +179,7 @@ function kiboFromRow([
     jobs: JSON.parse(String(jobs)),
     rideable: rideable === null ? null : rideable === 1,
     starColor: starColor === null ? null : starColor === 1,
-    starColorBasis,
+    starColorFromBeta: starColorBasis === "beta",
     battleSkills: JSON.parse(String(battleSkills ?? "[]")),
     fightSkills: JSON.parse(String(fightSkills ?? "[]")),
   };

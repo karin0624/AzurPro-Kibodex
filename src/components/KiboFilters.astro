@@ -1,21 +1,7 @@
 ---
 import { SlidersHorizontal } from '@lucide/astro'
+import { filterControls } from '../lib/kibo-filters'
 import '../styles/kibo-filters.css'
-
-const groups = [
-  { key: 'elements', title: '属性' },
-  { key: 'jobs', title: '職種' },
-]
-const skills = [
-  { key: 'battleEffects', title: 'キボ戦闘スキル' },
-  { key: 'fightEffects', title: 'キボファイトスキル' },
-]
-const fields = [
-  { key: 'growthStage', title: '成長段階', choices: [] },
-  { key: 'rideable', title: '騎乗可否', choices: [['yes', '可'], ['no', '不可'], ['unknown', '未確認']] },
-  { key: 'starColor', title: '星彩', choices: [['yes', 'あり'], ['no', 'なし'], ['unknown', '未確認']] },
-  { key: 'type', title: 'タイプ', choices: [] },
-]
 ---
 <div class="kibo-filters">
   <button id="kibo-filters-open" class="filter-button" type="button" aria-haspopup="dialog" disabled><SlidersHorizontal size={18} aria-hidden="true" />絞り込み</button>
@@ -27,38 +13,37 @@ const fields = [
     <form id="kibo-filter-form">
       <h2 id="kibo-filter-title">絞り込み</h2>
       <div class="filter-body">
-        {groups.map(({ key, title }) => (
+        {filterControls.groups.map(({ key, title }) => (
           <fieldset class="filter-group">
             <legend>{title}</legend>
             <select name={`${key}Mode`} class="filter-mode" aria-label={`${title}の一致条件`}>
-              <option value="or">いずれか（OR）</option><option value="and">すべて（AND）</option>
+              {filterControls.modes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
             </select>
-            <div class="filter-chips" id={`kibo-options-${key}`}></div>
+            <div class:list={['filter-chips', { elements: key === 'elements' }]} id={`kibo-options-${key}`}></div>
           </fieldset>
         ))}
         <div class="filter-fields">
-          {fields.map(({ key, title, choices }) => (
+          {filterControls.fields.map((field) => (
             <div>
-              <label for={`kibo-filter-${key}`}>{title}</label>
-              <select id={`kibo-filter-${key}`} name={key} aria-describedby={key === 'starColor' ? 'star-color-source' : undefined}>
+              <label for={`kibo-filter-${field.key}`}>{field.title}</label>
+              <select id={`kibo-filter-${field.key}`} name={field.key}>
                 <option value="">指定なし</option>
-                {choices.map(([value, label]) => <option value={value}>{label}</option>)}
+                {'choices' in field && field.choices.map(([value, label]) => <option value={value}>{label}</option>)}
               </select>
-              {key === 'starColor' && <small id="star-color-source">テスト版の参考値を含む</small>}
             </div>
           ))}
         </div>
-        {skills.map(({ key, title }) => (
+        {filterControls.skills.map(({ key, title }) => (
           <details class="filter-skills">
             <summary>{title}</summary>
             <div class="filter-skill-controls">
-              <input type="search" data-tag-search={key} aria-label={`${title}のタグ名で検索`} placeholder="タグ名で検索" />
+              <input type="search" data-tag-search={key} aria-label={`${title}のタグ名で検索`} placeholder="タグ検索" />
               <select name={`${key}Mode`} class="filter-mode" aria-label={`${title}の一致条件`}>
-                <option value="or">いずれか（OR）</option><option value="and">すべて（AND）</option>
+                {filterControls.modes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
               </select>
             </div>
             <div id={`kibo-options-${key}`}></div>
-            <p data-tag-empty={key} hidden>該当するタグはありません</p>
+            <p data-tag-empty={key} hidden>該当なし</p>
           </details>
         ))}
       </div>

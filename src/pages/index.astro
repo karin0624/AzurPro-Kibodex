@@ -1,5 +1,5 @@
 ---
-import { BookOpen, CircleQuestionMark, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, ImageOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
+import { BookOpen, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, ImageOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Sword, Swords, Wind, X, Zap } from '@lucide/astro'
 import KiboFilters from '../components/KiboFilters.astro'
 import '../styles/kibo.css'
 
@@ -30,7 +30,7 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
       </div>
       <section aria-label="キボ一覧">
         <div id="count" role="status" aria-live="polite" tabindex="-1"></div>
-        <p id="star-color-note" hidden>星彩の判定にテスト版の参考値を含みます</p>
+        <p id="star-color-note" hidden>星彩にテスト版の参考値を含む</p>
         <ul id="kibo-list"></ul>
         <div class="message" id="message">読み込み中…</div>
         <button id="retry" type="button" hidden>再読み込み</button>
@@ -60,7 +60,7 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
         <div class="traits"><div class="elements"></div><div class="kibo-type"></div></div>
       </li>
     </template>
-    {Object.entries({...elements, ...kiboTypes, 未確認: CircleQuestionMark}).map(([name, Icon]) => (
+    {Object.entries({...elements, ...kiboTypes, クールタイム: Clock, エネルギー: Sword, 未確認: CircleQuestionMark}).map(([name, Icon]) => (
       <template data-icon={name}><Icon size={16} stroke-width={2.3} aria-hidden="true" /></template>
     ))}
     <script>

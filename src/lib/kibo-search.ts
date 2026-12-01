@@ -1,8 +1,12 @@
 import { matchesKiboName } from "./kibo.ts";
-import type { KiboSkillEffect } from "./kibo-skill-effects";
+
+export type KiboSkillEffect = {
+  tag: string;
+  category: "攻撃" | "回復" | "強化" | "弱体・妨害" | "刻印" | "その他";
+  detail: string;
+};
 
 export type KiboSkill = {
-  id: string;
   title: string;
   category?: string;
   cooldownSeconds?: number;
@@ -75,7 +79,7 @@ function availability(value: boolean | null) {
   return value ? "yes" : "no";
 }
 
-function skillEffects(skill: KiboSkill) {
+export function skillEffects(skill: KiboSkill) {
   return skill.variants.flatMap(({ levels }) =>
     levels.flatMap(({ effects }) => effects ?? []),
   );
