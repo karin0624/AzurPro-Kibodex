@@ -1,9 +1,4 @@
-import {
-  kiboElements,
-  kiboJobs,
-  kiboSkillModes,
-  matchesKiboName,
-} from "./kibo.ts";
+import { kiboElements, kiboJobs, matchesKiboName } from "./kibo.ts";
 
 const jobOrder = Object.values(kiboJobs);
 
@@ -183,6 +178,10 @@ export function emptyKiboFilters(): KiboFilters {
   };
 }
 
+export function sameFilterValues(a: string[], b: string[]) {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
 function matchesSelection(
   values: string[],
   selection: KiboSelection,
@@ -198,7 +197,7 @@ function matchesSelection(
   );
 }
 
-export function availability(value: boolean | null) {
+function availability(value: boolean | null) {
   if (value === null) return "unknown";
   return value ? "yes" : "no";
 }
@@ -241,9 +240,8 @@ export function matchesKibo(
     (!filters.starColor ||
       availability(kibo.starColor) === filters.starColor) &&
     (!filters.type || kibo.type === filters.type) &&
-    kiboSkillModes.every(({ key, skills }) =>
-      matchesEffects(kibo[skills], filters[key]),
-    )
+    matchesEffects(kibo.battleSkills, filters.battleEffects) &&
+    matchesEffects(kibo.fightSkills, filters.fightEffects)
   );
 }
 
@@ -255,8 +253,8 @@ function sortedOptions(values: string[], order: Iterable<string>) {
   ];
 }
 
-export function sortedKiboJobs(jobs: string[]) {
-  return sortedOptions(jobs, jobOrder);
+export function sortedKiboJobs(values: string[]) {
+  return sortedOptions(values, jobOrder);
 }
 
 function effectOptions(skills: KiboSkill[]): SkillEffectOptionCategory[] {

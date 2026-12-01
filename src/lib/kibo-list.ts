@@ -1,13 +1,26 @@
 import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import { requireElement } from "./dom";
-import { createKiboCard, type Kibo } from "./kibo-card";
-import { setupKiboFilters } from "./kibo-filters";
+import { element, requireElement } from "./dom";
+import { formatKiboNumber } from "./kibo";
+import { filterControls, setupKiboFilters } from "./kibo-filters";
+import { type KiboHeading, kiboHeading } from "./kibo-heading";
 import {
   emptyKiboFilters,
+  type KiboFilters,
+  type KiboSearchEntry,
   kiboFilterOptions,
   matchesKibo,
+  sameFilterValues,
+  sortedKiboJobs,
 } from "./kibo-search";
+import { setupKiboSkills } from "./kibo-skill-results";
+
+type Kibo = KiboSearchEntry &
+  KiboHeading & {
+    imageUrl: string;
+    sourceUrl: string;
+    starColorFromBeta: boolean;
+  };
 
 const search = requireElement<HTMLInputElement>("#kibo-search");
 const clear = requireElement<HTMLButtonElement>("#clear");
@@ -15,28 +28,133 @@ const retry = requireElement<HTMLButtonElement>("#retry");
 const list = requireElement<HTMLUListElement>("#kibo-list");
 const count = requireElement("#count");
 const message = requireElement("#message");
+const template = requireElement<HTMLTemplateElement>("#kibo-card");
 const baseUrl = new URL(
   import.meta.env.BASE_URL.replace(/\/?$/, "/"),
   location.origin,
 );
-let kibos: (Kibo & ReturnType<typeof createKiboCard>)[] | undefined;
+let kibos: (Kibo & ReturnType<typeof createCard>)[] | undefined;
 let filters = emptyKiboFilters();
+let filterRevision = 0;
+
+function setPortrait(
+  card: HTMLLIElement,
+  { number, name, language, sourceUrl, imageUrl }: Kibo,
+) {
+  const label = requireElement(".portrait-label", card);
+  const articleUrl = URL.parse(sourceUrl);
+  let portrait: HTMLElement;
+  if (articleUrl?.protocol === "https:") {
+    const link = element("a", "portrait");
+    const prefix =
+      language === "ja"
+        ? `${name}の`
+        : number
+          ? `${formatKiboNumber(number)} の`
+          : "";
+    link.href = articleUrl.href;
+    link.setAttribute("aria-label", `${prefix}画像を出典で見る`);
+    portrait = link;
+  } else {
+    portrait = element("div", "portrait");
+    label.replaceChildren("画像なし");
+  }
+  label.replaceWith(portrait);
+  portrait.append(label);
+  if (language === "zh-CN") {
+    const silhouette = element("span", "kibo-silhouette");
+    silhouette.setAttribute("aria-hidden", "true");
+    label.querySelector("svg")?.remove();
+    label.prepend(silhouette);
+  }
+
+  const portraitUrl = imageUrl && URL.parse(imageUrl, baseUrl);
+  if (
+    portraitUrl &&
+    (portraitUrl.protocol === "https:" ||
+      portraitUrl.origin === location.origin)
+  ) {
+    const image = element("img");
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.addEventListener("error", () => image.remove(), { once: true });
+    portrait.prepend(image);
+    image.src = portraitUrl.href;
+  }
+}
+
+function availability(value: boolean | null, yes: string, no: string) {
+  return value === null ? "未確認" : value ? yes : no;
+}
+
+function createCard(kibo: Kibo, index: number) {
+  const card = requireElement<HTMLLIElement>(
+    "li",
+    template.content.cloneNode(true) as DocumentFragment,
+  );
+  card.prepend(kiboHeading(kibo));
+  setPortrait(card, kibo);
+  const basic = requireElement<HTMLDetailsElement>(".kibo-basic", card);
+  const facts = requireElement("dl", basic);
+  for (const [label, value] of [
+    ["成長段階", kibo.growthStage ?? "未確認"],
+    ["職種", kibo.jobs.join("・") || "未確認"],
+    ["騎乗可否", availability(kibo.rideable, "可", "不可")],
+    ["星彩", availability(kibo.starColor, "あり", "なし")],
+  ]) {
+    const description = element("dd", undefined, value);
+    if (label === "星彩" && kibo.starColorFromBeta) {
+      description.append(element("small", undefined, "テスト版の参考値"));
+    }
+    facts.append(element("dt", undefined, label), description);
+  }
+  const applySkillFilters = setupKiboSkills(
+    requireElement<HTMLDetailsElement>(".kibo-skills", card),
+    kibo,
+    index,
+  );
+  let lastFilterRevision = filterRevision;
+  function applyFilters(hasBasicFilters: boolean) {
+    if (lastFilterRevision === filterRevision) return;
+    lastFilterRevision = filterRevision;
+    basic.open = hasBasicFilters;
+    applySkillFilters(filters);
+  }
+  return { card, applyFilters };
+}
 
 function filterKibo() {
   clear.hidden = search.value.length === 0;
   if (!kibos) return;
-  let countMatches = 0;
+  const hasBasicFilters =
+    filterControls.groups.some(({ key }) => filters[key].values.length > 0) ||
+    filterControls.fields.some(({ key }) => filters[key] !== "");
+  let matches = 0;
   for (const kibo of kibos) {
-    const matches = matchesKibo(kibo, search.value, filters);
-    kibo.card.hidden = !matches;
-    if (matches) {
-      kibo.applyFilters(filters);
-      countMatches++;
+    const visible = matchesKibo(kibo, search.value, filters);
+    kibo.card.hidden = !visible;
+    if (visible) {
+      kibo.applyFilters(hasBasicFilters);
+      matches++;
     }
   }
-  count.textContent = `${countMatches}件`;
-  message.hidden = countMatches > 0;
+  count.textContent = `${matches}件`;
+  message.hidden = matches > 0;
   message.textContent = "該当するキボはいません";
+}
+
+function criteriaChanged(next: KiboFilters) {
+  return (
+    [...filterControls.groups, ...filterControls.skills].some(({ key }) => {
+      const previous = filters[key];
+      const criterion = next[key];
+      return (
+        !sameFilterValues(previous.values, criterion.values) ||
+        (criterion.values.length > 1 && previous.mode !== criterion.mode)
+      );
+    }) || filterControls.fields.some(({ key }) => next[key] !== filters[key])
+  );
 }
 
 function kiboFromRow([
@@ -70,7 +188,7 @@ function kiboFromRow([
     imageUrl: String(imageUrl ?? ""),
     sourceUrl: String(sourceUrl ?? ""),
     growthStage: growthStage === null ? null : String(growthStage),
-    jobs: JSON.parse(String(jobs)),
+    jobs: sortedKiboJobs(JSON.parse(String(jobs))),
     rideable: rideable === null ? null : rideable === 1,
     starColor: starColor === null ? null : starColor === 1,
     starColorFromBeta: starColorBasis === "beta",
@@ -102,15 +220,15 @@ async function loadKibo() {
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel')
           FROM kibo ORDER BY number IS NULL, number, COALESCE(name_ja, name_zh_cn)`,
       );
-      kibos = (result?.values ?? []).map(kiboFromRow).map((kibo, index) => ({
-        ...kibo,
-        ...createKiboCard(kibo, index, baseUrl),
-      }));
+      kibos = (result?.values ?? [])
+        .map(kiboFromRow)
+        .map((kibo, index) => ({ ...kibo, ...createCard(kibo, index) }));
     } finally {
       db.close();
     }
     list.replaceChildren(...kibos.map(({ card }) => card));
     setupKiboFilters(kiboFilterOptions(kibos), (next) => {
+      if (criteriaChanged(next)) filterRevision++;
       filters = next;
       filterKibo();
     });

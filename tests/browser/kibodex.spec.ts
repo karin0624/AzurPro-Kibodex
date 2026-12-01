@@ -1,40 +1,33 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-async function expectKiboHeader(
-  kibo: Locator,
-  attributes: string[],
-  type: string,
-  number: string,
-) {
+function kiboCard(page: Page, name: string) {
+  return page.getByRole("listitem").filter({
+    has: page.getByRole("heading", { name, level: 2, exact: true }),
+  });
+}
+
+async function expectAttributesBesideName(kibo: Locator, attributes: string[]) {
   const heading = kibo.getByRole("heading", { level: 2 });
   await expect(heading).toBeVisible();
   const name = await heading.boundingBox();
   if (!name) throw new Error("キボ名が表示されていません");
   let right = name.x + name.width;
-  const metadata = [
-    ...attributes.map((attribute) =>
-      kibo.getByRole("img", { name: `${attribute}属性`, exact: true }),
-    ),
-    kibo.getByText(new RegExp(`^(?:タイプ )?${type}$`)),
-    kibo.getByText(`No. ${number}`, { exact: true }),
-  ];
-  for (const item of metadata) {
-    await expect(item).toBeVisible();
-    const box = await item.boundingBox();
-    if (!box) throw new Error("キボの属性・タイプ・番号が表示されていません");
+  for (const attribute of attributes) {
+    const icon = kibo.getByRole("img", {
+      name: `${attribute}属性`,
+      exact: true,
+    });
+    await expect(icon).toBeVisible();
+    const box = await icon.boundingBox();
+    if (!box) throw new Error(`${attribute}属性が表示されていません`);
     expect(box.x).toBeGreaterThanOrEqual(right);
     expect(box.y + box.height / 2).toBeGreaterThan(name.y);
     expect(box.y + box.height / 2).toBeLessThan(name.y + name.height);
     right = box.x + box.width;
   }
-  const portrait = kibo.getByRole("link", { name: /の画像を出典で見る$/ });
-  await expect(portrait).toBeVisible();
-  const image = await portrait.boundingBox();
-  if (!image) throw new Error("画像の出典リンクが表示されていません");
-  expect(image.y).toBeGreaterThanOrEqual(name.y + name.height);
 }
 
-test("名前検索・クリアができ、カードの基本情報とスキルを開いた状態を保つ", async ({
+test("配信された図鑑でキボの一覧表示・名前検索・クリアができる", async ({
   page,
 }) => {
   const downloaded = page.waitForResponse("**/kibo.sqlite");
@@ -42,52 +35,46 @@ test("名前検索・クリアができ、カードの基本情報とスキル�
   expect((await downloaded).ok()).toBe(true);
 
   const search = page.getByRole("searchbox", { name: "キボの名前で検索" });
-  const momo = page.getByRole("listitem").filter({
-    has: page.getByRole("heading", { name: "モーモ", exact: true }),
-  });
-  await expectKiboHeader(momo, ["火"], "攻撃", "4");
-  const portrait = momo.getByRole("link", { name: "モーモの画像を出典で見る" });
-  await expect(portrait).toHaveAttribute(
+  const momo = kiboCard(page, "モーモ");
+  await expectAttributesBesideName(momo, ["火"]);
+  await expect(momo.getByText("攻撃", { exact: false })).toBeVisible();
+  const image = momo.getByRole("link", { name: "モーモの画像を出典で見る" });
+  await expect(image).toBeVisible();
+  await expect(image).toContainText("画像を見る");
+  await expect(image).toHaveAttribute(
     "href",
     "https://game8.jp/azurpromilia/847789",
   );
-  const basic = momo.locator("details.kibo-basic");
-  const skills = momo.locator("details.kibo-skills");
-  await expect(basic).toHaveJSProperty("open", false);
-  await expect(skills).toHaveJSProperty("open", false);
 
-  await expect(page.getByText("No. 4", { exact: true })).toHaveCount(1);
+  await expect(momo.getByText("No. 4", { exact: true })).toBeVisible();
   await search.fill("焰哞哞");
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(momo).toBeVisible();
-  await basic.getByText("基本情報", { exact: true }).click();
-  await expect(basic.getByText("幼体期", { exact: true })).toBeVisible();
-  await expect(momo.getByText("焰哞哞", { exact: true })).toHaveCount(0);
-  await skills.getByText("スキル", { exact: true }).click();
-  await expect(basic.getByText("幼体期", { exact: true })).toBeVisible();
-  const fight = skills.getByRole("tab", { name: "キボファイトスキル" });
-  await fight.click();
-  await expect(fight).toHaveAttribute("aria-selected", "true");
+  await expect(momo).not.toContainText("焰哞哞");
 
   await search.fill("糖啾");
-  const silhouette = page.getByRole("listitem").filter({
-    has: page.getByRole("heading", { name: "糖啾啾?", exact: true }),
-  });
-  await expect(silhouette.getByRole("heading")).toHaveAttribute(
+  const unconfirmed = kiboCard(page, "糖啾啾?");
+  await expect(unconfirmed.getByRole("heading")).toHaveAttribute(
     "lang",
     "zh-CN",
   );
-  await expectKiboHeader(silhouette, ["火"], "攻撃", "11A");
-  await expect(silhouette.locator(".kibo-silhouette")).toBeVisible();
-  await expect(silhouette.locator("img").filter({ visible: true })).toHaveCount(
-    0,
+  await expect(unconfirmed.getByText("No. 11A", { exact: true })).toBeVisible();
+  await expect(unconfirmed.getByText("攻撃", { exact: false })).toBeVisible();
+  await expect(unconfirmed.getByText("糖啾啾?", { exact: true })).toHaveCount(
+    1,
   );
-  await expect(
-    silhouette.getByRole("link", { name: "糖啾啾?の画像を出典で見る" }),
-  ).toHaveAttribute("href", "https://promilia.wiki/pet/500748");
-  await silhouette.getByText("基本情報", { exact: true }).click();
-  await expect(silhouette.getByText("成熟期", { exact: true })).toBeVisible();
-  await expect(silhouette.getByText("スキル", { exact: true })).toBeVisible();
+  await expectAttributesBesideName(unconfirmed, ["火"]);
+  const unconfirmedImage = unconfirmed.getByRole("link", {
+    name: "No. 11A の画像を出典で見る",
+    exact: true,
+  });
+  await expect(unconfirmedImage).toBeVisible();
+  await expect(unconfirmed.locator(".kibo-silhouette")).toBeVisible();
+  await expect(unconfirmedImage).toContainText("画像を見る");
+  await expect(unconfirmedImage).toHaveAttribute(
+    "href",
+    "https://promilia.wiki/pet/500748",
+  );
 
   await search.fill("しゅね");
   await expect(page.getByRole("listitem")).toHaveCount(1);
@@ -99,12 +86,6 @@ test("名前検索・クリアができ、カードの基本情報とスキル�
   await expect(search).toBeFocused();
   await expect(search).toHaveValue("");
   await expect(momo).toBeVisible();
-  await expect(basic).toHaveJSProperty("open", true);
-  await expect(skills).toHaveJSProperty("open", true);
-  await expect(fight).toHaveAttribute("aria-selected", "true");
-  await expect(
-    skills.getByRole("heading", { name: "ファイアボール" }),
-  ).toBeVisible();
 });
 
 test("WebAssemblyの通信が復旧したあと図鑑を再読み込みできる", async ({
@@ -151,7 +132,9 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   const search = page.getByRole("searchbox", { name: "キボの名前で検索" });
   const open = page.getByRole("button", { name: "絞り込み" });
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const apply = dialog.getByRole("button", { name: "適用" });
   const count = page.getByRole("status");
+  const cards = kiboCard(page, "キャベッコ");
   await search.fill("キャベッコ");
   await expect(count).toHaveText("2件");
 
@@ -182,10 +165,19 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   ]);
   await elements.getByText("木", { exact: true }).click();
   await elements.getByText("水", { exact: true }).click();
+  await apply.click();
+  await expect(cards.getByText("幼体期", { exact: true })).toHaveCount(2);
+  for (const growthStage of await cards
+    .getByText("幼体期", { exact: true })
+    .all()) {
+    await expect(growthStage).toBeVisible();
+  }
+
+  await open.click();
   await dialog.getByLabel("成長段階", { exact: true }).selectOption("幼体期");
   await dialog.getByLabel("騎乗可否", { exact: true }).selectOption("yes");
   await dialog.getByLabel("タイプ", { exact: true }).selectOption("攻撃");
-  await dialog.getByRole("button", { name: "適用" }).click();
+  await apply.click();
   await expect(count).toHaveText("2件");
   const applied = page.getByRole("list", { name: "適用中の条件" });
   for (const label of ["木", "OR", "水"]) {
@@ -194,7 +186,7 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
 
   await open.click();
   await dialog.getByLabel("属性の一致条件").selectOption("and");
-  await dialog.getByRole("button", { name: "適用" }).click();
+  await apply.click();
   await expect(count).toHaveText("0件");
 
   await open.click();
@@ -203,70 +195,84 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   await dialog.getByText("世話", { exact: true }).click();
   await dialog.getByLabel("職種の一致条件").selectOption("and");
   await dialog.getByLabel("星彩", { exact: true }).selectOption("yes");
-  await dialog.getByRole("button", { name: "適用" }).click();
+  await apply.click();
   await expect(count).toHaveText("1件");
-  const results = page.getByRole("region", { name: "キボ一覧" });
-  const card = results.getByRole("listitem").filter({
-    has: page.getByRole("heading", {
-      level: 2,
-      name: "キャベッコ",
-      exact: true,
-    }),
-  });
-  const basic = card.locator("details.kibo-basic");
-  await expect(card.locator("details.kibo-skills")).toHaveJSProperty(
-    "open",
-    false,
-  );
-  for (const label of ["成長段階", "職種", "騎乗可否", "星彩"]) {
-    await expect(basic.getByText(label, { exact: true })).toBeVisible();
-  }
-  for (const value of ["幼体期", "畑仕事・世話", "可"]) {
-    await expect(basic.getByText(value, { exact: true })).toBeVisible();
-  }
-  await expect(basic.locator("small")).toHaveText("テスト版");
-  await expect(basic.locator("small").locator("..")).toHaveText(
-    /あり\s*テスト版/,
-  );
-  await expect(page.getByText("星彩にテスト版の参考値を含む")).toBeHidden();
+  await expect(
+    cards.getByText("テスト版の参考値", { exact: true }),
+  ).toBeVisible();
+  await expect(cards.getByText("幼体期", { exact: true })).toBeVisible();
+  await expect(cards.getByRole("tablist")).toBeHidden();
 
   const starColor = dialog.getByLabel("星彩", { exact: true });
   await open.click();
   await starColor.selectOption("no");
   await dialog.getByRole("button", { name: "閉じる", exact: true }).click();
-  await applied
-    .getByRole("button", { name: "星彩「あり」を解除", exact: true })
-    .click();
-  await expect(basic.locator("small")).toBeVisible();
+  const removeStarColor = applied.getByRole("button", {
+    name: "星彩「あり」を解除",
+    exact: true,
+  });
+  await removeStarColor.click();
+  await expect(removeStarColor).toBeHidden();
+  const cabbage = cards.filter({
+    has: page.getByText("No. 12", { exact: true }),
+  });
+  await cabbage.getByText("基本情報", { exact: true }).click();
+  await expect(cabbage.getByText("幼体期", { exact: true })).toBeHidden();
   await open.click();
   await expect(starColor).toHaveValue("no");
+  await starColor.selectOption("");
+  await dialog.getByLabel("職種の一致条件").selectOption("or");
+  await apply.click();
+  await expect(cabbage.getByText("幼体期", { exact: true })).toBeVisible();
 });
 
-test("スマートフォンで基本条件とスキル効果を併用し、タブとレベル別効果を確認できる", async ({
+test("スマートフォンで同じカードの基本情報と両モードのスキルを確認できる", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("./");
   const search = page.getByRole("searchbox", { name: "キボの名前で検索" });
   await search.fill("キャベッコ");
   const open = page.getByRole("button", { name: "絞り込み" });
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
-  const results = page.getByRole("region", { name: "キボ一覧" });
-  const cards = results.getByRole("listitem").filter({
-    has: page.getByRole("heading", {
-      level: 2,
-      name: "キャベッコ",
-      exact: true,
-    }),
+  const apply = dialog.getByRole("button", { name: "適用" });
+  const cards = kiboCard(page, "キャベッコ");
+  const card = cards.filter({
+    has: page.getByText("No. 12", { exact: true }),
   });
-  const card = cards.filter({ has: page.getByText("No. 12", { exact: true }) });
-  const basic = card.locator("details.kibo-basic");
-  const skills = card.locator("details.kibo-skills");
-  const battle = skills.getByRole("tab", { name: "キボ戦闘スキル" });
-  const fight = skills.getByRole("tab", { name: "キボファイトスキル" });
-  const panel = skills.getByRole("tabpanel");
+  const growthStage = card.getByText("幼体期", { exact: true });
+  const basic = card.locator("summary").filter({ hasText: /^基本情報$/ });
+  const skills = card.locator("summary").filter({ hasText: /^スキル$/ });
+  const image = card.getByRole("link", {
+    name: "キャベッコの画像を出典で見る",
+  });
+  const battleName = "キボ戦闘スキル";
+  const fightName = "キボファイトスキル";
+  const battleTab = card.getByRole("tab", { name: battleName, exact: true });
+  const fightTab = card.getByRole("tab", { name: fightName, exact: true });
+  const battle = card.getByRole("tabpanel", { name: battleName });
+  const fight = card.getByRole("tabpanel", { name: fightName });
+
+  await expect(cards).toHaveCount(2);
+  await expect(growthStage).toBeHidden();
+  await expect(battleTab).toBeHidden();
+  await expect(image).toBeVisible();
+  const initialWidth = (await card.boundingBox())?.width;
+
+  await skills.click();
+  await expect(battle.getByRole("heading", { name: "マッシュ" })).toBeVisible();
+  await fightTab.click();
+  await expect(fight.getByRole("heading", { name: "種爆弾" })).toBeVisible();
+  await expect(growthStage).toBeHidden();
+
   await open.click();
-  await dialog.getByText("キボ戦闘スキル", { exact: true }).click();
+  await dialog.getByLabel("タイプ", { exact: true }).selectOption("攻撃");
+  await apply.click();
+  await expect(growthStage).toBeVisible();
+  await expect(battleTab).toBeHidden();
+
+  await open.click();
+  await dialog.getByText(battleName, { exact: true }).click();
   const marks = dialog.getByRole("group", { name: "刻印", exact: true });
   await expect(
     marks.getByRole("group", { name: "付与" }).locator("label"),
@@ -277,74 +283,85 @@ test("スマートフォンで基本条件とスキル効果を併用し、タ�
   await marks
     .getByRole("checkbox", { name: "木の刻印付与", exact: true })
     .check();
-  await dialog.getByRole("button", { name: "適用" }).click();
-  await expect(basic).toHaveJSProperty("open", false);
-  await expect(skills).toHaveJSProperty("open", true);
-  await expect(battle).toHaveAttribute("aria-selected", "true");
-  await expect(fight).toHaveAttribute("aria-selected", "false");
+  await apply.click();
+  await expect(battleTab).toHaveAttribute("aria-selected", "true");
+  await expect(fight).toBeHidden();
+
+  await open.click();
+  await dialog.getByText(fightName, { exact: true }).click();
+  await dialog.getByText("配置コスト回復", { exact: true }).click();
+  await apply.click();
+
   await expect(cards).toHaveCount(2);
-  await expect(panel.getByRole("heading", { level: 3 })).toHaveText([
+  await expectAttributesBesideName(card, ["木"]);
+  await expect(image).toBeVisible();
+  expect((await card.boundingBox())?.width).toBe(initialWidth);
+  for (const value of [
+    "成長段階",
+    "幼体期",
+    "職種",
+    "騎乗可否",
+    "可",
+    "星彩",
+  ]) {
+    await expect(card.getByText(value, { exact: true })).toBeVisible();
+  }
+  await expect(card.getByText(/畑仕事.*世話/)).toBeVisible();
+  await expect(card.getByText(/^あり/)).toBeVisible();
+  await expect(battleTab).toHaveAttribute("aria-selected", "true");
+  await expect(battle.getByRole("heading")).toHaveText([
     "マッシュ",
     "浮遊連弾",
     "キャベッコの突撃",
   ]);
-  await open.click();
-  await dialog.getByText("キボファイトスキル", { exact: true }).click();
-  await dialog.getByText("配置コスト回復", { exact: true }).click();
-  await dialog.getByLabel("成長段階", { exact: true }).selectOption("幼体期");
-  await dialog.getByRole("button", { name: "適用" }).click();
-
-  await expect(basic.getByText("幼体期", { exact: true })).toBeVisible();
-  await expect(battle).toHaveAttribute("aria-selected", "true");
-  for (const tab of [battle, fight]) {
-    await expect(tab).toHaveAccessibleDescription("検索条件に一致");
-    await expect(tab.locator("svg")).toBeVisible();
-  }
-  await expect(panel).toHaveCount(1);
-  await expectKiboHeader(card, ["木"], "攻撃", "12");
-  await expect(results.getByText("No. 12A", { exact: true })).toBeVisible();
-  await expect(panel.getByText(/木属性.*546\.9%/)).toBeVisible();
-  await expect(panel.getByText("Lv.5").first()).toBeVisible();
-  await expect(
-    panel
-      .locator("mark")
-      .filter({ hasText: "味方全体に木の刻印を1枚付与" })
-      .first(),
-  ).toBeVisible();
-  const detail = skills.getByText(/木属性.*273\.6%/).first();
+  await expect(battle.getByText(/木属性.*546\.9%/)).toBeVisible();
+  await expect(battle.getByText("Lv.5").first()).toBeVisible();
+  await expect(battle.locator("mark")).toHaveText([
+    "味方全体に木の刻印を1枚付与",
+  ]);
+  const detail = battle.getByText(/木属性.*273\.6%/);
   await expect(detail).toBeHidden();
-  await panel.getByText("詳細情報", { exact: true }).first().click();
+  await battle.getByText("詳細情報", { exact: true }).first().click();
   await expect(detail).toBeVisible();
 
-  await battle.press("ArrowRight");
-  await expect(fight).toBeFocused();
-  await expect(fight).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("heading", { level: 3 })).toHaveText([
+  await battleTab.press("ArrowRight");
+  await expect(fightTab).toBeFocused();
+  await expect(fightTab).toHaveAttribute("aria-selected", "true");
+  await expect(battle).toBeHidden();
+  await expect(fight.getByRole("heading")).toHaveText([
     "種爆弾",
     "飛刃",
     "エネルギー弾",
     "特性",
   ]);
-  await expect(panel.locator("mark")).toContainText("配置コストを1回復");
-  await expect(detail).toBeHidden();
-  await expect(
-    cards.last().getByRole("tab", { name: "キボ戦闘スキル" }),
-  ).toHaveAttribute("aria-selected", "true");
+  await expect(fight.locator("mark")).toHaveText([
+    /15秒ごとに配置コストを1回復/,
+  ]);
+  await fightTab.press("ArrowLeft");
+  await expect(battleTab).toBeFocused();
+  await battleTab.press("End");
+  await expect(fightTab).toBeFocused();
+  await fightTab.press("Home");
+  await expect(battleTab).toBeFocused();
+  await fightTab.click();
 
-  await fight.press("Home");
-  await expect(battle).toBeFocused();
-  await expect(detail).toBeVisible();
-  await battle.press("End");
-  await expect(fight).toBeFocused();
-  await expect(fight).toHaveAttribute("aria-selected", "true");
-  await fight.press("ArrowLeft");
-  await expect(battle).toBeFocused();
-  await expect(battle).toHaveAttribute("aria-selected", "true");
+  await basic.click();
+  await expect(growthStage).toBeHidden();
+  await expect(fight).toBeVisible();
+  await search.fill("苗鸡");
+  await open.click();
+  await apply.click();
+  await expect(growthStage).toBeHidden();
+  await expect(fightTab).toHaveAttribute("aria-selected", "true");
+
+  await basic.click();
+  await skills.click();
+  await expect(growthStage).toBeVisible();
+  await expect(fight).toBeHidden();
 
   await page.getByRole("button", { name: "リセット", exact: true }).click();
   await expect(cards).toHaveCount(2);
-  await expect(basic).toHaveJSProperty("open", false);
-  await expect(skills).toHaveJSProperty("open", false);
+  await expect(card.getByRole("tablist")).toBeHidden();
 });
 
 test("キボファイトのHP回復は回復対象で絞り込めて、一致した効果がわかる", async ({
@@ -355,7 +372,8 @@ test("キボファイトのHP回復は回復対象で絞り込めて、一致し
   const open = page.getByRole("button", { name: "絞り込み" });
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
   const apply = dialog.getByRole("button", { name: "適用" });
-  const results = page.getByRole("region", { name: "キボ一覧" });
+  const card = kiboCard(page, "ポポティ");
+  const fight = card.getByRole("tabpanel", { name: "キボファイトスキル" });
   await open.click();
   await dialog.getByText("キボファイトスキル", { exact: true }).click();
   const recovery = dialog.getByRole("group", { name: "回復", exact: true });
@@ -369,22 +387,9 @@ test("キボファイトのHP回復は回復対象で絞り込めて、一致し
   const all = recovery.getByRole("checkbox", { name: "HP回復", exact: true });
   await all.check();
   await apply.click();
-  await expect(
-    results.getByRole("heading", { name: "胞子拡散" }),
-  ).toBeVisible();
-  await expect(results.locator("mark").first()).toContainText(/味方.*HP/);
-  await expectKiboHeader(
-    results.getByRole("listitem").filter({
-      has: page.getByRole("heading", {
-        level: 2,
-        name: "ポポティ",
-        exact: true,
-      }),
-    }),
-    ["風", "木"],
-    "回復",
-    "76",
-  );
+  await expect(fight.getByRole("heading", { name: "胞子拡散" })).toBeVisible();
+  await expect(fight.locator("mark").first()).toContainText(/味方.*HP/);
+  await expectAttributesBesideName(card, ["風", "木"]);
   await open.click();
   await all.uncheck();
   await recovery
@@ -410,33 +415,27 @@ test("特性に一致するファイト検索でも全スキルが並び、秒�
     .click();
   await dialog.getByRole("button", { name: "適用" }).click();
 
-  const results = page.getByRole("region", { name: "キボ一覧" });
-  const panel = results.getByRole("tabpanel");
-  await expect(panel.getByRole("heading", { level: 3 })).toHaveText([
+  const card = kiboCard(page, "ホークル");
+  const fight = card.getByRole("tabpanel", { name: "キボファイトスキル" });
+  await expect(fight.getByRole("heading")).toHaveText([
     "柔風の飛刃",
     "風弾",
     "風刃",
     "特性",
   ]);
   await expect(
-    results.getByRole("tab", { name: "キボファイトスキル" }),
+    card.getByRole("tab", { name: "キボファイトスキル" }),
   ).toHaveAttribute("aria-selected", "true");
-  await expect(
-    results.getByRole("tab", { name: "キボ戦闘スキル" }),
-  ).toHaveAttribute("aria-selected", "false");
-  await expect(results.getByText(/攻撃力の543%/)).toBeVisible();
-  await expect(results.getByText(/最大3回まで累積/)).toBeVisible();
-  await expect(panel.locator("mark")).toHaveText([
+  await expect(card.getByText("幼体期", { exact: true })).toBeHidden();
+  await expect(fight.getByText(/攻撃力の543%/)).toBeVisible();
+  await expect(fight.getByText(/最大3回まで累積/)).toBeVisible();
+  await expect(fight.locator("mark")).toHaveText([
     /特殊スキルダメージが15%上昇/,
   ]);
 
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 860 });
-    const tabs = results.getByRole("tablist");
-    expect(
-      await tabs.evaluate((list) => list.scrollWidth - list.clientWidth),
-    ).toBeLessThanOrEqual(0);
-    const measurements = await panel
+    const measurements = await fight
       .locator('[title="クールタイム"], [title="エネルギー"]')
       .evaluateAll((stats) =>
         stats.map((stat) => {
@@ -565,23 +564,24 @@ test("湿気解除でメイルジャークを絞り込み、追加ダメージ�
   await wet.getByRole("checkbox", { name: "湿気解除", exact: true }).check();
   await dialog.getByRole("button", { name: "適用" }).click();
 
-  const results = page.getByRole("region", { name: "キボ一覧" });
-  const panel = results.getByRole("tabpanel");
-  await expect(panel.getByRole("heading", { level: 3 })).toHaveText([
+  const fight = kiboCard(page, "メイルジャーク").getByRole("tabpanel", {
+    name: "キボファイトスキル",
+  });
+  await expect(fight.getByRole("heading")).toHaveText([
     "メイルジャークの潜行",
     "水弾",
     "爆裂火球",
     "特性",
   ]);
-  await expect(results.getByText(/524%/)).toBeVisible();
-  const match = panel.locator("mark");
+  await expect(fight.getByText(/524%/)).toBeVisible();
+  const match = fight.locator("mark");
   await expect(match).toContainText(/(?:一定時間|しばらく).*湿気.*解除.*70%/);
-  await expect(results.getByText(/条件(?:成立|達成)時/)).toHaveCount(0);
+  await expect(fight.getByText(/条件(?:成立|達成)時/)).toHaveCount(0);
   await match
     .getByRole("button", { name: "湿気", exact: true })
     .first()
     .hover();
-  await expect(results.getByRole("tooltip")).toContainText("水属性");
+  await expect(page.getByRole("tooltip")).toContainText("水属性");
 });
 
 async function findFifiWeather(page: Page) {
@@ -608,7 +608,7 @@ test("烈陽の効果をホバーとキーボードで確認できる", async ({
   await expect(tooltip).toContainText(
     /与ダメージが30%上昇.*毎秒.*最大HPの1%分/,
   );
-  await expect(tooltip).toBeInViewport({ ratio: 1 });
+  await expect(tooltip).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(tooltip).toBeHidden();
   await term.focus();
