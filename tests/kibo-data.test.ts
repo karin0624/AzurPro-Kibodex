@@ -209,18 +209,13 @@ test("同じ図鑑に原語の名前・詳細・出典の版を収録する", ()
       },
     );
     const original = db
-      .prepare(
-        "SELECT name_ja, name_zh_cn, implemented, implementation_source_url FROM kibo WHERE number = '011A'",
-      )
+      .prepare("SELECT name_ja, name_zh_cn FROM kibo WHERE number = '011A'")
       .get();
     assert.deepEqual(
       { ...original },
       {
         name_ja: null,
         name_zh_cn: "糖啾啾",
-        implemented: 1,
-        implementation_source_url:
-          "https://www.bilibili.com/video/BV1UT14zHEt7/?p=4",
       },
     );
   } finally {

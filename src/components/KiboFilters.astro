@@ -37,10 +37,6 @@ import '../styles/kibo-filters.css'
             </div>
           ))}
         </div>
-        <label class="filter-availability">
-          <input type="checkbox" name={filterControls.availability.key} />
-          {filterControls.availability.title}
-        </label>
         {filterControls.skills.map(({ key, title }) => (
           <details class="filter-skills">
             <summary>{title}</summary>

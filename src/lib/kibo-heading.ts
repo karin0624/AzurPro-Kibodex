@@ -6,23 +6,14 @@ export type KiboHeading = {
   name: string;
   language: "ja" | "zh-CN";
   elements: string[];
-  implemented: boolean | null;
 };
 
-export function kiboHeading({
-  number,
-  name,
-  language,
-  elements,
-  implemented,
-}: KiboHeading) {
+export function kiboHeading({ number, name, language, elements }: KiboHeading) {
   const heading = element("div", "kibo-heading");
   const identity = element("div", "kibo-identity");
   const title = element("h2", "kibo-name", name);
   title.lang = language;
   identity.append(title);
-  if (implemented === false)
-    identity.append(element("span", "kibo-unimplemented", "未実装"));
 
   const icons = element("div", "kibo-elements");
   for (const value of elements.length ? elements : ["未確認"]) {

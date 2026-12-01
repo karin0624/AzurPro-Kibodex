@@ -37,7 +37,6 @@ export const filterControls = {
     },
     { key: "type", title: "タイプ", options: "types" },
   ],
-  availability: { key: "implementedOnly", title: "実装済みのみ表示" },
   modes: ["or", "and"],
 } as const;
 
@@ -45,7 +44,6 @@ const selections = [...filterControls.groups, ...filterControls.skills];
 const summaryOrder = [
   ...filterControls.groups,
   ...filterControls.fields,
-  filterControls.availability,
   ...filterControls.skills,
 ];
 
@@ -81,14 +79,12 @@ function summaryGroup(
   mode?: KiboSelection["mode"],
 ) {
   const group = element("li", "filter-summary-group");
-  if (title) {
-    const label = element("span", "filter-summary-label");
-    label.append(element("span", undefined, title));
-    if (values.length > 1 && mode) {
-      label.append(element("span", "filter-summary-mode", mode.toUpperCase()));
-    }
-    group.append(label);
+  const label = element("span", "filter-summary-label");
+  label.append(element("span", undefined, title));
+  if (values.length > 1 && mode) {
+    label.append(element("span", "filter-summary-mode", mode.toUpperCase()));
   }
+  group.append(label);
   const chips = element("ul");
   for (const value of values) {
     const chip = element("li", "filter-summary-chip", value);
@@ -170,14 +166,7 @@ export function setupKiboFilters(
       trigger,
     );
     const criterion = applied[key];
-    if (typeof criterion === "boolean") {
-      const checkbox = requireElement<HTMLInputElement>(
-        `input[name="${key}"]`,
-        form,
-      );
-      checkbox.checked = false;
-      apply({ ...applied, [key]: false });
-    } else if (typeof criterion === "string") {
+    if (typeof criterion === "string") {
       const select = requireElement<HTMLSelectElement>(
         `#kibo-filter-${key}`,
         form,
@@ -207,15 +196,7 @@ export function setupKiboFilters(
     for (const control of summaryOrder) {
       const { key, title } = control;
       const criterion = filters[key];
-      if (typeof criterion === "boolean") {
-        if (criterion) {
-          groups.push(
-            summaryGroup("", [title], (_, button) =>
-              removeCriterion(key, title, button),
-            ),
-          );
-        }
-      } else if (typeof criterion === "string") {
+      if (typeof criterion === "string") {
         if (!criterion) continue;
         const choice =
           "choices" in control &&
@@ -273,9 +254,6 @@ export function setupKiboFilters(
     for (const { key } of filterControls.fields) {
       filters[key] = String(values.get(key) ?? "");
     }
-    filters[filterControls.availability.key] = values.has(
-      filterControls.availability.key,
-    );
     apply(filters);
     dialog.close();
     requireElement("#count").focus();

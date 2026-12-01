@@ -45,13 +45,13 @@ function kiboType(name: string) {
 }
 
 function createCard(kibo: Kibo) {
-  const { name, language, implemented, type, imageUrl, sourceUrl } = kibo;
+  const { name, language, type, imageUrl, sourceUrl } = kibo;
   const card = requireElement<HTMLLIElement>(
     "li",
     template.content.cloneNode(true) as DocumentFragment,
   );
   card.prepend(kiboHeading(kibo));
-  if (implemented === false || language === "zh-CN") {
+  if (language === "zh-CN") {
     const silhouette = element("div", "kibo-silhouette");
     silhouette.setAttribute("aria-hidden", "true");
     requireElement(".portrait", card).replaceWith(silhouette);
@@ -125,7 +125,6 @@ function kiboFromRow([
   rideable,
   starColor,
   starColorBasis,
-  implemented,
   battleSkills,
   fightSkills,
 ]: SqlValue[]): Kibo {
@@ -137,7 +136,7 @@ function kiboFromRow([
   return {
     number: String(number ?? ""),
     names,
-    name: nameJa === null || implemented === 0 ? `${name}?` : name,
+    name: nameJa === null ? `${name}?` : name,
     language: nameJa === null ? "zh-CN" : "ja",
     elements: JSON.parse(String(elements)),
     type: type === null ? null : String(type),
@@ -148,7 +147,6 @@ function kiboFromRow([
     rideable: rideable === null ? null : rideable === 1,
     starColor: starColor === null ? null : starColor === 1,
     starColorFromBeta: starColorBasis === "beta",
-    implemented: implemented === null ? null : implemented === 1,
     battleSkills: JSON.parse(String(battleSkills ?? "[]")),
     fightSkills: JSON.parse(String(fightSkills ?? "[]")),
   };
@@ -173,7 +171,7 @@ async function loadKibo() {
     try {
       const [result] = db.exec(
         `SELECT number, name_ja, name_zh_cn, elements, type, image_url, source_url,
-          growth_stage, jobs, rideable, star_color, star_color_basis, implemented,
+          growth_stage, jobs, rideable, star_color, star_color_basis,
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel')
           FROM kibo ORDER BY number IS NULL, number, COALESCE(name_ja, name_zh_cn)`,
       );

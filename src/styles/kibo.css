@@ -149,16 +149,6 @@ main > section {
   flex: none;
   gap: 0.2rem;
 }
-.kibo-unimplemented {
-  flex: none;
-  padding: 0.13rem 0.36rem;
-  border-radius: 0.35rem;
-  background: #ece7dd;
-  color: #615b51;
-  font-size: 0.72rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
 h2 {
   margin: 0;
   font-size: clamp(1.03rem, 2.5vw, 1.3rem);

@@ -38,7 +38,6 @@ export type KiboFilters = {
   rideable: string;
   starColor: string;
   type: string;
-  implementedOnly: boolean;
   battleEffects: KiboSelection;
   fightEffects: KiboSelection;
 };
@@ -150,7 +149,6 @@ export type KiboSearchEntry = {
   rideable: boolean | null;
   starColor: boolean | null;
   type: string | null;
-  implemented: boolean | null;
   battleSkills: KiboSkill[];
   fightSkills: KiboSkill[];
 };
@@ -163,7 +161,6 @@ export function emptyKiboFilters(): KiboFilters {
     rideable: "",
     starColor: "",
     type: "",
-    implementedOnly: false,
     battleEffects: { values: [], mode: "or" },
     fightEffects: { values: [], mode: "or" },
   };
@@ -227,7 +224,6 @@ export function matchesKibo(
     (!filters.starColor ||
       availability(kibo.starColor) === filters.starColor) &&
     (!filters.type || kibo.type === filters.type) &&
-    (!filters.implementedOnly || kibo.implemented === true) &&
     matchesEffects(kibo.battleSkills, filters.battleEffects) &&
     matchesEffects(kibo.fightSkills, filters.fightEffects)
   );

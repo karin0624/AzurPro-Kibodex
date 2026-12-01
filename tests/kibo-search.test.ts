@@ -33,7 +33,6 @@ const kibo: KiboSearchEntry = {
   rideable: true,
   starColor: null,
   type: "攻撃",
-  implemented: true,
   battleSkills: [],
   fightSkills: [],
 };
@@ -63,19 +62,6 @@ test("成長段階・騎乗・星彩・タイプを併用し、未確認の星�
     false,
   );
   assert.equal(matchesKibo(kibo, "苗鸡", { ...filters, type: "回復" }), false);
-});
-
-test("実装済みのみに絞ると未実装と確認できていないキボは表示しない", () => {
-  const filters = emptyKiboFilters();
-  const unreleased = { ...kibo, implemented: false };
-  const unknown = { ...kibo, implemented: null };
-  assert.equal(matchesKibo(unreleased, "キャベ", filters), true);
-  assert.equal(matchesKibo(unknown, "キャベ", filters), true);
-  filters.implementedOnly = true;
-  assert.equal(matchesKibo(kibo, "キャベ", filters), true);
-  assert.equal(matchesKibo(unreleased, "キャベ", filters), false);
-  assert.equal(matchesKibo(unknown, "キャベ", filters), false);
-  assert.equal(matchesKibo(kibo, "モーモ", filters), false);
 });
 
 test("複数の戦闘スキルでANDを満たし、ファイトの効果は別に照合する", () => {

@@ -1,6 +1,4 @@
-import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import initSqlJs from "sql.js";
 
 async function expectAttributesBesideName(kibo: Locator, attributes: string[]) {
   const heading = kibo.getByRole("heading", { level: 2 });
@@ -56,7 +54,6 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   await expect(silhouette.getByText("No. 11A", { exact: true })).toBeVisible();
   await expectAttributesBesideName(silhouette, ["火"]);
   await expect(silhouette.locator(".kibo-silhouette")).toBeVisible();
-  await expect(silhouette.getByText("未実装", { exact: true })).toHaveCount(0);
   await expect(silhouette.locator("img, a")).toHaveCount(0);
 
   await search.fill("しゅね");
@@ -69,60 +66,6 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   await expect(search).toBeFocused();
   await expect(search).toHaveValue("");
   await expect(momo).toBeVisible();
-});
-
-test("未実装のキボはチップで示し、実装済みのみの条件で除外できる", async ({
-  page,
-}) => {
-  const sql = await initSqlJs();
-  const db = new sql.Database(
-    await readFile(new URL("../../public/kibo.sqlite", import.meta.url)),
-  );
-  try {
-    db.run("UPDATE kibo SET implemented = 0 WHERE number = '004'");
-    const body = Buffer.from(db.export());
-    await page.route("**/kibo.sqlite", (route) => route.fulfill({ body }));
-  } finally {
-    db.close();
-  }
-
-  await page.goto("./");
-  await page.getByRole("searchbox").fill("モーモ");
-  const kibo = page
-    .getByRole("region", { name: "キボ一覧" })
-    .getByRole("listitem")
-    .filter({
-      has: page.getByRole("heading", { name: "モーモ?", exact: true }),
-    });
-  await expect(kibo.getByText("未実装", { exact: true })).toBeVisible();
-  await expectAttributesBesideName(kibo, ["火"]);
-  const open = page.getByRole("button", { name: "絞り込み" });
-  const dialog = page.getByRole("dialog", { name: "絞り込み" });
-  const implementedOnly = dialog.getByRole("checkbox", {
-    name: "実装済みのみ表示",
-  });
-  await open.click();
-  await implementedOnly.check();
-  await dialog.getByRole("button", { name: "閉じる" }).click();
-  await expect(kibo).toBeVisible();
-  await open.click();
-  await expect(implementedOnly).toBeChecked();
-  await dialog.getByRole("button", { name: "適用" }).click();
-  await expect(page.getByRole("status")).toHaveText("0件");
-  await page
-    .getByRole("button", { name: "「実装済みのみ表示」を解除" })
-    .click();
-  await expect(kibo).toBeVisible();
-  await open.click();
-  await expect(implementedOnly).not.toBeChecked();
-  await dialog.getByText("キボファイトスキル", { exact: true }).click();
-  await dialog.getByRole("checkbox", { name: "ダメージ", exact: true }).check();
-  await dialog.getByRole("button", { name: "適用" }).click();
-  await expect(
-    kibo.getByRole("heading", { name: "キボファイトスキル" }),
-  ).toBeVisible();
-  await expect(kibo.getByText("未実装", { exact: true })).toBeVisible();
-  await expectAttributesBesideName(kibo, ["火"]);
 });
 
 test("WebAssemblyの通信が復旧したあと図鑑を再読み込みできる", async ({
