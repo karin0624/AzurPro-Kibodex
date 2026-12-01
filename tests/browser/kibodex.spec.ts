@@ -135,7 +135,7 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   ).toHaveCount(0);
 });
 
-test("スマートフォンで戦闘とファイトの効果を検索し、一致したスキルの詳細を展開できる", async ({
+test("スマートフォンで両方のスキル効果を検索し、最大レベルと下位レベルを確認できる", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -161,9 +161,12 @@ test("スマートフォンで戦闘とファイトの効果を検索し、一�
   await expect(
     results.getByRole("heading", { name: "キボファイトスキル" }).first(),
   ).toBeVisible();
-  const detail = results
-    .getByText("味方全体に木の刻印を1枚付与", { exact: true })
-    .first();
+  await expect(results.getByText(/木属性.*546\.9%/).first()).toBeVisible();
+  await expect(results.getByText("Lv.5").first()).toBeVisible();
+  await expect(
+    results.getByText("味方全体に木の刻印を1枚付与", { exact: true }).first(),
+  ).toBeVisible();
+  const detail = results.getByText(/木属性.*273\.6%/).first();
   await expect(detail).toBeHidden();
   await results.getByText("詳細情報", { exact: true }).first().click();
   await expect(detail).toBeVisible();
@@ -175,4 +178,53 @@ test("スマートフォンで戦闘とファイトの効果を検索し、一�
   await expect(
     results.getByRole("heading", { name: "キボ戦闘スキル" }),
   ).toHaveCount(0);
+});
+
+test("ファイト効果の検索で特殊スキル・スキル・特性が並び、秒数とエネルギーが揃う", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page
+    .getByRole("searchbox", { name: "キボの名前で検索" })
+    .fill("シュネルフ");
+  await page.getByRole("button", { name: "絞り込み" }).click();
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  await dialog.getByText("キボファイトスキル", { exact: true }).click();
+  await dialog
+    .getByText("ダメージ", { exact: true })
+    .filter({ visible: true })
+    .click();
+  await dialog.getByRole("button", { name: "適用" }).click();
+
+  const results = page.getByRole("region", { name: "キボ一覧" });
+  await expect(results.getByRole("heading", { level: 4 })).toHaveText([
+    "瞬風の刃",
+    "風弾",
+    "風刃",
+    "特性",
+  ]);
+  await expect(results.getByText(/0\.5秒ごとに攻撃力の53%/)).toBeVisible();
+  await expect(results.getByText(/最大3回まで累積/)).toBeVisible();
+
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 860 });
+    const measurements = await results
+      .locator('[title="クールタイム"], [title="エネルギー"]')
+      .evaluateAll((stats) =>
+        stats.map((stat) => {
+          const { left, top, height } = stat.getBoundingClientRect();
+          return { left, center: top + height / 2 };
+        }),
+      );
+    expect(measurements).toHaveLength(6);
+    const [time, energy] = measurements;
+    for (const [index, { left, center }] of measurements.entries()) {
+      expect(left).toBeCloseTo(index % 2 === 0 ? time.left : energy.left);
+      if (index % 2 === 1)
+        expect(center).toBeCloseTo(measurements[index - 1].center);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
 });

@@ -8,6 +8,7 @@ export type KiboSkillEffect = {
 
 export type KiboSkill = {
   title: string;
+  titleJa?: string;
   category?: string;
   cooldownSeconds?: number;
   variants: {

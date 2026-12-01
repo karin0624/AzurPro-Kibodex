@@ -1,5 +1,5 @@
 ---
-import { BookOpen, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, ImageOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Sword, Swords, Wind, X, Zap } from '@lucide/astro'
+import { BookOpen, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, ImageOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
 import KiboFilters from '../components/KiboFilters.astro'
 import '../styles/kibo.css'
 
@@ -43,6 +43,7 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
         <a href="https://azurpromiliadb.com/ja/kibo">Azur Promilia Database</a>
         <a href="https://redfreshet.com/azur-promilia-farm-kibo-production/">RedFreshet</a>
         <a href="https://promilia.wiki/pet" lang="zh-CN">星原档案室</a>
+        <a href="https://github.com/KiboTL/text">KiboTL</a>
         <a href="https://wiki.biligame.com/ap/奇波一览">BWIKI</a>
       </footer>
     </main>
@@ -60,7 +61,7 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
         <div class="traits"><div class="elements"></div><div class="kibo-type"></div></div>
       </li>
     </template>
-    {Object.entries({...elements, ...kiboTypes, クールタイム: Clock, エネルギー: Sword, 未確認: CircleQuestionMark}).map(([name, Icon]) => (
+    {Object.entries({...elements, ...kiboTypes, クールタイム: Clock, エネルギー: Zap, 未確認: CircleQuestionMark}).map(([name, Icon]) => (
       <template data-icon={name}><Icon size={16} stroke-width={2.3} aria-hidden="true" /></template>
     ))}
     <script>
