@@ -112,9 +112,6 @@ function basicInformation(kibo: Kibo) {
       data.append(element("small", "kibo-fact-basis", "テスト版"));
   }
   addFact("職種", sortedKiboJobs(kibo.jobs).join("・") || "未確認", true);
-  const chineseName = kibo.names[1];
-  if (chineseName && chineseName !== kibo.name)
-    addFact("中国語名", chineseName, true).lang = "zh-CN";
   return facts;
 }
 

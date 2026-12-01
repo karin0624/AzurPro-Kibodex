@@ -61,9 +61,10 @@ test("名前検索・クリアができ、カードの基本情報とスキル�
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(momo).toBeVisible();
   await basic.getByText("基本情報", { exact: true }).click();
-  await expect(basic.getByText("焰哞哞", { exact: true })).toBeVisible();
+  await expect(basic.getByText("幼体期", { exact: true })).toBeVisible();
+  await expect(momo.getByText("焰哞哞", { exact: true })).toHaveCount(0);
   await skills.getByText("スキル", { exact: true }).click();
-  await expect(basic.getByText("焰哞哞", { exact: true })).toBeVisible();
+  await expect(basic.getByText("幼体期", { exact: true })).toBeVisible();
   const fight = skills.getByRole("tab", { name: "キボファイトスキル" });
   await fight.click();
   await expect(fight).toHaveAttribute("aria-selected", "true");
@@ -217,10 +218,10 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
     "open",
     false,
   );
-  for (const label of ["成長段階", "職種", "騎乗可否", "星彩", "中国語名"]) {
+  for (const label of ["成長段階", "職種", "騎乗可否", "星彩"]) {
     await expect(basic.getByText(label, { exact: true })).toBeVisible();
   }
-  for (const value of ["幼体期", "畑仕事・世話", "可", "苗鸡"]) {
+  for (const value of ["幼体期", "畑仕事・世話", "可"]) {
     await expect(basic.getByText(value, { exact: true })).toBeVisible();
   }
   await expect(basic.locator("small")).toHaveText("テスト版");
