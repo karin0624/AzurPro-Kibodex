@@ -1,0 +1,23 @@
+{
+  "name": "azurpro-kibodex",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "simple-git-hooks",
+    "check:comments": "node scripts/check-comments.mjs"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npm run --silent check:comments -- --staged"
+  },
+  "devDependencies": {
+    "@astrojs/compiler": "^4.0.0",
+    "@babel/parser": "^7.29.15",
+    "@csstools/css-tokenizer": "^4.0.3",
+    "simple-git-hooks": "^2.14.0",
+    "yaml": "^2.9.1"
+  }
+}
