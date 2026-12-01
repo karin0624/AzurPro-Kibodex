@@ -4,6 +4,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   matchNumber,
+  mergeCatalog,
   parseGame8Detail,
   parseGame8Index,
   parseGameTier,
@@ -73,7 +74,7 @@ test("照合先の資料から図鑑番号・属性・タイプを取得でき�
   });
 });
 
-test("配信するデータベースに日本版の個体と同名の別形態が収録されている", () => {
+test("単一の図鑑に全個体と同名の別形態を収録し、出典も保持する", () => {
   const db = new DatabaseSync(
     fileURLToPath(new URL("../public/kibo.sqlite", import.meta.url)),
     { readOnly: true },
@@ -84,9 +85,12 @@ test("配信するデータベースに日本版の個体と同名の別形態�
       "ok",
     );
     const rows = db
-      .prepare("SELECT number, name, elements, type FROM kibo ORDER BY number")
+      .prepare(
+        "SELECT number, name_ja AS name, elements, type FROM kibo ORDER BY number",
+      )
       .all();
-    assert.ok(rows.length > 150);
+    assert.ok(rows.length >= 215);
+    assert.ok(rows.filter((row) => row.name !== null).length >= 183);
     const elements = new Set([
       "火",
       "水",
@@ -104,7 +108,8 @@ test("配信するデータベースに日本版の個体と同名の別形態�
     for (const row of rows) {
       if (row.number !== null)
         assert.match(String(row.number), /^\d{3}[A-Z]?$/u);
-      assert.ok(typeof row.name === "string" && row.name.trim());
+      if (row.name !== null)
+        assert.ok(typeof row.name === "string" && row.name.trim());
       assert.ok(types.has(row.type as string | null));
       const values: string[] = JSON.parse(String(row.elements));
       assert.ok(
@@ -144,16 +149,13 @@ test("配信するデータベースに日本版の個体と同名の別形態�
       elements: '["水","木"]',
       type: "一撃",
     });
-    const unknownNumber = rows.find((row) => row.name === "大狼ウル");
-    assert.deepEqual(
-      { ...unknownNumber },
-      {
-        number: null,
-        name: "大狼ウル",
-        elements: '["氷"]',
-        type: "攻撃",
-      },
-    );
+    assert.deepEqual(records["083B"], {
+      number: "083B",
+      name: "大狼ウル",
+      elements: '["氷"]',
+      type: "攻撃",
+    });
+    assert.equal(rows.filter((row) => row.name === "大狼ウル").length, 1);
     const sourceLinks = db
       .prepare(
         "SELECT number, source_url FROM kibo WHERE source_url IS NOT NULL",
@@ -181,20 +183,68 @@ test("配信するデータベースに日本版の個体と同名の別形態�
   }
 });
 
-test("中国版データベースを別ファイルに収録する", () => {
+test("同じ図鑑に原語の名前・詳細・出典の版を収録する", () => {
   const db = new DatabaseSync(
-    fileURLToPath(new URL("../public/kibo-zh-cn.sqlite", import.meta.url)),
+    fileURLToPath(new URL("../public/kibo.sqlite", import.meta.url)),
     { readOnly: true },
   );
   try {
     const result = db
       .prepare(
-        "SELECT count(*) AS total, count(DISTINCT source_build) AS builds FROM kibo_zh_cn",
+        "SELECT count(facts_json) AS total, count(DISTINCT source_build) AS builds FROM kibo",
       )
       .get();
-    assert.ok(Number(result?.total) >= 200);
+    assert.ok(Number(result?.total) >= 215);
     assert.equal(result?.builds, 1);
+    const momo = db
+      .prepare(
+        "SELECT name_ja, name_zh_cn, game_id, details_source_url FROM kibo WHERE number = '004'",
+      )
+      .get();
+    assert.deepEqual(
+      { ...momo },
+      {
+        name_ja: "モーモ",
+        name_zh_cn: "焰哞哞",
+        game_id: "500244",
+        details_source_url: "https://promilia.wiki/pet/500244",
+      },
+    );
+    const original = db
+      .prepare("SELECT name_ja, name_zh_cn FROM kibo WHERE number = '011A'")
+      .get();
+    assert.deepEqual({ ...original }, { name_ja: null, name_zh_cn: "糖啾啾" });
   } finally {
     db.close();
   }
+});
+
+test("図鑑番号が同じでも属性が異なる資料を統合しない", () => {
+  assert.throws(
+    () =>
+      mergeCatalog(
+        [
+          {
+            number: "004",
+            name: "モーモ",
+            elements: ["火"],
+            type: "攻撃",
+            sourceUrl: null,
+            nameSourceUrl: "https://game8.jp/azurpromilia/847789",
+          },
+        ],
+        [
+          {
+            gameId: "500244",
+            number: "004",
+            name: "焰哞哞",
+            sourceUrl: "https://promilia.wiki/pet/500244",
+            hasPortrait: true,
+            build: "3217420",
+            facts: { classification: { 元素: ["水"], 战斗定位: ["输出"] } },
+          },
+        ],
+      ),
+    /一致しません/u,
+  );
 });

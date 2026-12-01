@@ -29,7 +29,7 @@ const baseUrl = new URL(
   import.meta.env.BASE_URL.replace(/\/?$/, "/"),
   location.origin,
 );
-let kiboCards: { name: string; card: HTMLLIElement }[] | undefined;
+let kiboCards: { names: string[]; card: HTMLLIElement }[] | undefined;
 
 function trait(name: string, label: string) {
   const chip = document.createElement("span");
@@ -47,7 +47,8 @@ function trait(name: string, label: string) {
 
 function createCard(
   number: string,
-  name: string,
+  nameJa: string | null,
+  nameZhCn: string | null,
   elements: string[],
   kiboType: string,
   imageUrl: string,
@@ -57,8 +58,21 @@ function createCard(
     "li",
     template.content.cloneNode(true) as DocumentFragment,
   );
-  requireElement("h2", card).textContent = name;
+  const name = nameJa ?? nameZhCn;
+  if (!name) throw new Error("キボの名前がありません");
+  const heading = requireElement("h2", card);
   requireElement(".number", card).textContent = number;
+  if (nameJa === null) {
+    heading.lang = "zh-CN";
+    heading.textContent = `${name}?`;
+    const silhouette = document.createElement("div");
+    silhouette.className = "kibo-silhouette";
+    silhouette.setAttribute("aria-hidden", "true");
+    requireElement(".portrait", card).replaceWith(silhouette);
+    requireElement(".traits", card).remove();
+    return { card, names: [name] };
+  }
+  heading.textContent = nameJa;
   const image = requireElement<HTMLImageElement>("img", card);
   const articleUrl = URL.parse(sourceUrl);
   if (articleUrl?.protocol === "https:") {
@@ -90,15 +104,15 @@ function createCard(
   requireElement(".kibo-type", card).append(
     trait(kiboType || "未確認", "タイプ "),
   );
-  return { card, name };
+  return { card, names: nameZhCn ? [nameJa, nameZhCn] : [nameJa] };
 }
 
 function filterKibo() {
   clear.hidden = search.value.length === 0;
   if (!kiboCards) return;
   let matches = 0;
-  for (const { card, name } of kiboCards) {
-    card.hidden = !matchesKiboName(name, search.value);
+  for (const { card, names } of kiboCards) {
+    card.hidden = !names.some((name) => matchesKiboName(name, search.value));
     if (!card.hidden) matches++;
   }
   count.textContent = `${matches}件`;
@@ -114,21 +128,24 @@ async function loadKibo() {
   try {
     const [SQL, data] = await Promise.all([
       initSqlJs({ locateFile: () => wasmUrl }),
-      fetch(new URL("kibo.sqlite", baseUrl)).then((response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        return response.arrayBuffer();
-      }),
+      fetch(new URL("kibo.sqlite", baseUrl), { cache: "no-cache" }).then(
+        (response) => {
+          if (!response.ok) throw new Error(String(response.status));
+          return response.arrayBuffer();
+        },
+      ),
     ]);
     const db = new SQL.Database(new Uint8Array(data));
     try {
       const [result] = db.exec(
-        "SELECT number, name, elements, type, image_url, source_url FROM kibo ORDER BY number IS NULL, number, name",
+        "SELECT number, name_ja, name_zh_cn, elements, type, image_url, source_url FROM kibo ORDER BY number IS NULL, number, COALESCE(name_ja, name_zh_cn)",
       );
       kiboCards = (result?.values ?? []).map(
-        ([number, name, elements, kiboType, imageUrl, sourceUrl]) =>
+        ([number, nameJa, nameZhCn, elements, kiboType, imageUrl, sourceUrl]) =>
           createCard(
             String(number ?? ""),
-            String(name),
+            nameJa === null ? null : String(nameJa),
+            nameZhCn === null ? null : String(nameZhCn),
             JSON.parse(String(elements)),
             String(kiboType ?? ""),
             String(imageUrl ?? ""),

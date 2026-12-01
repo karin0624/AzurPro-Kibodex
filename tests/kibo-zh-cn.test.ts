@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import {
   parseZhCnCatalog,
   parseZhCnDetail,
-  writeKiboZhCn,
 } from "../scripts/scrape-kibo-zh-cn.ts";
 
 function catalog(
@@ -23,7 +21,7 @@ function catalog(
   return `<script>self.__next_f.push(${JSON.stringify([1, `6:${JSON.stringify(["$", "list", null, { dataVersion: version, count, children: [["$", "table", null, { initialItems }]] }])}`])})</script>`;
 }
 
-test("中国正式版の通常個体と同名の特殊個体を番号で区別する", () => {
+test("星原档案室の通常個体と同名の特殊個体を番号で区別する", () => {
   const { entries, build } = parseZhCnCatalog(catalog(["12", "12A"]));
   assert.equal(build, "3217420");
   assert.deepEqual(
@@ -201,31 +199,4 @@ test("戦闘・進化・育成の事実と版つき給餌情報を取り込み�
   assert.throws(() =>
     parseZhCnDetail({ ...source, petSkills: {} }, entries[0], build),
   );
-});
-
-test("書き込みの途中で失敗しても前回の中国語図鑑を保持する", () => {
-  const db = new DatabaseSync(":memory:");
-  try {
-    const row = {
-      number: "012",
-      name: "苗鸡",
-      sourceUrl: "https://promilia.wiki/pet/500023",
-      build: "3217420",
-      facts: {},
-    };
-    writeKiboZhCn(db, [row]);
-    assert.throws(() =>
-      writeKiboZhCn(db, [
-        { ...row, number: "012A" },
-        { ...row, number: "012A" },
-      ]),
-    );
-    assert.throws(() => writeKiboZhCn(db, []));
-    assert.equal(
-      db.prepare("SELECT number FROM kibo_zh_cn").get()?.number,
-      "012",
-    );
-  } finally {
-    db.close();
-  }
 });

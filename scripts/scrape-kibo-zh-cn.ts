@@ -1,4 +1,3 @@
-import type { DatabaseSync } from "node:sqlite";
 import { gunzipSync } from "node:zlib";
 import { load } from "cheerio";
 
@@ -10,11 +9,14 @@ type CatalogEntry = {
   number: string;
   detailUrl: string;
   facets: Fields;
+  hasPortrait: boolean;
 };
 export type ZhCnKibo = {
+  gameId: string;
   number: string;
   name: string;
   sourceUrl: string;
+  hasPortrait: boolean;
   build: string;
   facts: Fields;
 };
@@ -73,6 +75,8 @@ export function parseZhCnCatalog(html: string) {
         name: string(row.title),
         detailUrl: origin + row.detailUrl,
         facets: object(row.facets),
+        hasPortrait:
+          row.image != null && typeof object(row.image).url === "string",
       };
     });
     if (
@@ -206,7 +210,6 @@ export function parseZhCnDetail(
   const factors = object(detail.petFactors);
   const mount = ecology.mount == null ? null : object(ecology.mount);
   const facts: Fields = {
-    id: entry.id,
     classification: select(entry.facets, [
       "元素",
       "种族",
@@ -286,9 +289,11 @@ export function parseZhCnDetail(
     },
   };
   return {
+    gameId: entry.id,
     number: entry.number,
     name: entry.name,
     sourceUrl: `${origin}/pet/${entry.id}`,
+    hasPortrait: entry.hasPortrait,
     build,
     facts,
   };
@@ -326,32 +331,4 @@ export async function scrapeKiboZhCn(): Promise<ZhCnKibo[]> {
     result.push(...batch);
   }
   return result;
-}
-
-export function writeKiboZhCn(db: DatabaseSync, rows: ZhCnKibo[]): void {
-  if (!rows.length || new Set(rows.map((r) => r.build)).size !== 1)
-    throw new Error("中国語データの版または件数が不正です");
-  db.exec("SAVEPOINT refresh_zh_cn");
-  try {
-    db.exec(
-      "CREATE TABLE IF NOT EXISTS kibo_zh_cn (number TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, source_url TEXT NOT NULL, source_build TEXT NOT NULL, facts_json TEXT NOT NULL CHECK(json_valid(facts_json))) STRICT",
-    );
-    db.exec("DELETE FROM kibo_zh_cn");
-    const insert = db.prepare(
-      "INSERT INTO kibo_zh_cn(number,name,source_url,source_build,facts_json) VALUES(?,?,?,?,?)",
-    );
-    for (const row of rows)
-      insert.run(
-        row.number,
-        row.name,
-        row.sourceUrl,
-        row.build,
-        JSON.stringify(row.facts),
-      );
-    db.exec("RELEASE refresh_zh_cn");
-  } catch (error) {
-    db.exec("ROLLBACK TO refresh_zh_cn");
-    db.exec("RELEASE refresh_zh_cn");
-    throw error;
-  }
 }

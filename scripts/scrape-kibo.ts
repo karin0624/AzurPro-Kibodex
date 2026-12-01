@@ -3,11 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { load } from "cheerio";
-import {
-  scrapeKiboZhCn,
-  writeKiboZhCn,
-  type ZhCnKibo,
-} from "./scrape-kibo-zh-cn.ts";
+import { scrapeKiboZhCn, type ZhCnKibo } from "./scrape-kibo-zh-cn.ts";
 
 const game8Index = "https://game8.jp/azurpromilia/844653";
 const gameTierIndex = "https://game-tier.com/azurpromilia/azupro-kibo/";
@@ -35,6 +31,7 @@ const supplementalNumbers = new Map([
       source: "https://redfreshet.com/azur-promilia-farm-kibo-production/",
     },
   ],
+  ["大狼ウル", { number: "083B", source: "https://promilia.wiki/pet/500356" }],
   ["スターミィ", { number: "116", source: azurPromiliaDatabase }],
   ["小黒小白", { number: "122", source: azurPromiliaDatabase }],
   ["モフリーネ", { number: "200", source: azurPromiliaDatabase }],
@@ -77,12 +74,24 @@ type SupplementalEntry = {
   type: string | null;
 };
 
-type Kibo = {
+type JapaneseKibo = {
   number: string | null;
   name: string;
   elements: string[];
   type: string | null;
   sourceUrl: string | null;
+  nameSourceUrl: string;
+};
+
+type Kibo = {
+  number: string | null;
+  nameJa: string | null;
+  nameZhCn: string | null;
+  elements: string[];
+  type: string | null;
+  sourceUrl: string | null;
+  nameJaSourceUrl: string | null;
+  details: ZhCnKibo | null;
 };
 
 function parseNumber(text: string) {
@@ -259,7 +268,7 @@ function mergeSources(
   alternate: Map<string, SupplementalEntry>,
 ) {
   const nameCounts = new Map<string, number>();
-  const entries: Kibo[] = [];
+  const entries: JapaneseKibo[] = [];
   const numbered = new Map<string, string>();
   const unmatched: string[] = [];
   const sources = new Set([game8Index, gameTierIndex]);
@@ -323,6 +332,7 @@ function mergeSources(
       elements,
       type: entry.type ?? secondary?.type ?? null,
       sourceUrl,
+      nameSourceUrl: entry.detailUrl ?? game8Index,
     });
   }
 
@@ -335,66 +345,77 @@ function mergeSources(
   };
 }
 
-function writeKiboJa(db: DatabaseSync, entries: Kibo[]) {
+function writeKibo(db: DatabaseSync, entries: Kibo[]) {
   db.exec(`
         BEGIN;
         CREATE TABLE kibo (
           number TEXT UNIQUE,
-          name TEXT NOT NULL,
-          elements TEXT NOT NULL,
+          name_ja TEXT,
+          name_zh_cn TEXT,
+          elements TEXT NOT NULL CHECK (json_valid(elements)),
           type TEXT CHECK (type IN ('攻撃', '一撃', '回復', '支援')),
           image_url TEXT,
-          source_url TEXT
+          source_url TEXT,
+          name_ja_source_url TEXT,
+          game_id TEXT UNIQUE,
+          facts_json TEXT CHECK (json_valid(facts_json)),
+          details_source_url TEXT,
+          source_build TEXT,
+          CHECK (name_ja IS NOT NULL OR name_zh_cn IS NOT NULL)
         ) STRICT;
       `);
 
   const insert = db.prepare(
-    "INSERT INTO kibo (number, name, elements, type, source_url) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO kibo (number, name_ja, name_zh_cn, elements, type, source_url, name_ja_source_url, game_id, facts_json, details_source_url, source_build) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   );
   for (const entry of entries) {
     insert.run(
       entry.number,
-      entry.name,
+      entry.nameJa,
+      entry.nameZhCn,
       JSON.stringify(entry.elements),
       entry.type,
       entry.sourceUrl,
+      entry.nameJaSourceUrl,
+      entry.details?.gameId ?? null,
+      entry.details ? JSON.stringify(entry.details.facts) : null,
+      entry.details?.sourceUrl ?? null,
+      entry.details?.build ?? null,
     );
   }
   db.exec("COMMIT");
 }
 
-type CatalogTable = "kibo" | "kibo_zh_cn";
-
-function coverage(db: DatabaseSync, table: CatalogTable) {
+function coverage(db: DatabaseSync) {
   const row = db
-    .prepare(`SELECT count(*) AS rows, count(number) AS numbered FROM ${table}`)
+    .prepare(
+      "SELECT count(*) AS rows, count(number) AS numbered, count(name_ja) AS japanese_names, count(facts_json) AS details FROM kibo",
+    )
     .get();
-  return { rows: Number(row?.rows), numbered: Number(row?.numbered) };
+  return {
+    rows: Number(row?.rows),
+    numbered: Number(row?.numbered),
+    japaneseNames: Number(row?.japanese_names),
+    details: Number(row?.details),
+  };
 }
 
-function writeDatabase(
-  path: string,
-  table: CatalogTable,
-  write: (db: DatabaseSync) => void,
-) {
+function writeDatabase(path: string, entries: Kibo[]) {
   const db = new DatabaseSync(path);
   try {
-    write(db);
+    writeKibo(db, entries);
     if (db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok")
-      throw new Error(`${table} の SQLite 整合性検査に失敗しました。`);
-    const result = coverage(db, table);
-    if (result.rows === 0) throw new Error(`${table} の収録件数が 0 件です。`);
+      throw new Error("キボ図鑑の SQLite 整合性検査に失敗しました。");
+    const result = coverage(db);
+    if (!result.rows || !result.japaneseNames || !result.details)
+      throw new Error("キボ図鑑の収録結果に空の資料があります。");
     return result;
   } finally {
     db.close();
   }
 }
 
-async function verifyCoverage(
-  path: string,
-  table: CatalogTable,
-  next: ReturnType<typeof coverage>,
-) {
+async function verifyCoverage(path: string, next: ReturnType<typeof coverage>) {
   try {
     await stat(path);
   } catch (error) {
@@ -404,10 +425,15 @@ async function verifyCoverage(
 
   const db = new DatabaseSync(path, { readOnly: true });
   try {
-    const previous = coverage(db, table);
-    if (next.rows < previous.rows || next.numbered < previous.numbered) {
+    const previous = coverage(db);
+    if (
+      next.rows < previous.rows ||
+      next.numbered < previous.numbered ||
+      next.japaneseNames < previous.japaneseNames ||
+      next.details < previous.details
+    ) {
       throw new Error(
-        `${table} の収録件数または番号照合件数が減っています（収録 ${previous.rows} → ${next.rows}、番号照合 ${previous.numbered} → ${next.numbered}）。`,
+        `キボ図鑑で収録件数が減っています（全体 ${previous.rows} → ${next.rows}、番号 ${previous.numbered} → ${next.numbered}、日本語名 ${previous.japaneseNames} → ${next.japaneseNames}、詳細 ${previous.details} → ${next.details}）。`,
       );
     }
   } finally {
@@ -430,20 +456,19 @@ async function scrapeKiboJa() {
   return { ...result, indexEntries: index.length };
 }
 
-function supplementKiboJa(ja: Kibo[], zhCn: ZhCnKibo[]) {
-  const numbers = new Set(ja.map(({ number }) => number));
-  const names = new Set(ja.map(({ name }) => name));
-  return zhCn.flatMap(({ number, facts, sourceUrl }) => {
-    const japanese = japaneseKiboNames.get(String(facts.id));
-    if (
-      !japanese ||
-      number !== japanese.number ||
-      numbers.has(number) ||
-      names.has(japanese.name)
-    )
-      return [];
-
-    const classification = facts.classification as Record<string, string[]>;
+export function mergeCatalog(ja: JapaneseKibo[], zhCn: ZhCnKibo[]) {
+  const japaneseByNumber = new Map(ja.map((entry) => [entry.number, entry]));
+  const paired = new Set<JapaneseKibo>();
+  const entries: Kibo[] = zhCn.map((details) => {
+    const { number } = details;
+    const japanese = japaneseByNumber.get(number);
+    const nameEvidence = japaneseKiboNames.get(details.gameId);
+    const knownName =
+      nameEvidence?.number === number ? nameEvidence.name : null;
+    const classification = details.facts.classification as Record<
+      string,
+      string[]
+    >;
     const elements = parseElements(
       (classification.元素 ?? [])
         .join("")
@@ -452,48 +477,63 @@ function supplementKiboJa(ja: Kibo[], zhCn: ZhCnKibo[]) {
         .replaceAll("暗", "闇"),
     );
     if (!elements.length)
-      throw new Error(`${japanese.name} の属性を照合できません。`);
+      throw new Error(`${number} ${details.name} の属性を照合できません。`);
     const type =
       chineseKiboTypes.get(classification.战斗定位?.[0] ?? "") ?? null;
-    return [
-      {
-        number,
-        name: japanese.name,
-        elements,
-        type,
-        sourceUrl,
-      },
-    ];
+    if (japanese) {
+      const elementsMatch =
+        japanese.elements.length === elements.length &&
+        elements.every((element) => japanese.elements.includes(element));
+      if (!elementsMatch || (japanese.type && type && japanese.type !== type))
+        throw new Error(
+          `${number} ${japanese.name} の属性またはタイプが資料間で一致しません。`,
+        );
+      paired.add(japanese);
+    }
+
+    return {
+      number,
+      nameJa: japanese?.name ?? knownName,
+      nameZhCn: details.name,
+      elements: japanese?.elements ?? elements,
+      type: japanese?.type ?? type,
+      sourceUrl:
+        japanese?.sourceUrl ?? (details.hasPortrait ? details.sourceUrl : null),
+      nameJaSourceUrl:
+        japanese?.nameSourceUrl ?? (knownName ? azurPromiliaDatabase : null),
+      details,
+    };
   });
+
+  for (const entry of ja) {
+    if (paired.has(entry)) continue;
+    entries.push({
+      number: entry.number,
+      nameJa: entry.name,
+      nameZhCn: null,
+      elements: entry.elements,
+      type: entry.type,
+      sourceUrl: entry.sourceUrl,
+      nameJaSourceUrl: entry.nameSourceUrl,
+      details: null,
+    });
+  }
+  return entries;
 }
 
 async function main() {
   const [ja, zhCn] = await Promise.all([scrapeKiboJa(), scrapeKiboZhCn()]);
-  const supplements = supplementKiboJa(ja.entries, zhCn);
-  const japaneseKibo = ja.entries.concat(supplements);
+  const entries = mergeCatalog(ja.entries, zhCn);
   const destination = fileURLToPath(new URL("../public/", import.meta.url));
-  const catalogs = [
-    [
-      "kibo.sqlite",
-      "kibo",
-      (db: DatabaseSync) => writeKiboJa(db, japaneseKibo),
-    ],
-    [
-      "kibo-zh-cn.sqlite",
-      "kibo_zh_cn",
-      (db: DatabaseSync) => writeKiboZhCn(db, zhCn),
-    ],
-  ] as const;
+  const path = join(destination, "kibo.sqlite");
 
   await mkdir(destination, { recursive: true });
   const staging = await mkdtemp(join(destination, ".kibo-"));
   try {
-    for (const [name, table, write] of catalogs) {
-      const next = writeDatabase(join(staging, name), table, write);
-      await verifyCoverage(join(destination, name), table, next);
-    }
-    for (const [name] of catalogs)
-      await rename(join(staging, name), join(destination, name));
+    const candidate = join(staging, "kibo.sqlite");
+    const next = writeDatabase(candidate, entries);
+    await verifyCoverage(path, next);
+    await rename(candidate, path);
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
@@ -501,24 +541,24 @@ async function main() {
   console.log(
     JSON.stringify(
       {
-        ja: {
-          publishedEntries: japaneseKibo.length,
-          indexEntries: ja.indexEntries,
-          supplementedFromChina: supplements.length,
-          verifiedWithGameTier: ja.checked,
-          missingType: japaneseKibo.filter((entry) => !entry.type).length,
-          missingImage: japaneseKibo.length,
-          missingSource: japaneseKibo.filter((entry) => !entry.sourceUrl)
-            .length,
-          missingNumber: ja.unmatched,
-          conflicts: ja.conflicts,
-          sources: ja.sources,
-        },
-        zhCn: {
-          publishedEntries: zhCn.length,
-          build: zhCn[0]?.build,
-          source: "https://promilia.wiki/pet",
-        },
+        publishedEntries: entries.length,
+        entriesWithJapaneseName: entries.filter((entry) => entry.nameJa).length,
+        entriesWithDetails: zhCn.length,
+        japaneseIndexEntries: ja.indexEntries,
+        verifiedWithGameTier: ja.checked,
+        missingType: entries.filter((entry) => !entry.type).length,
+        missingImage: entries.length,
+        missingSource: entries.filter((entry) => !entry.sourceUrl).length,
+        missingNumber: ja.unmatched,
+        conflicts: ja.conflicts,
+        sources: [
+          ...new Set([
+            ...ja.sources,
+            azurPromiliaDatabase,
+            "https://promilia.wiki/pet",
+          ]),
+        ],
+        sourceBuild: zhCn[0]?.build,
       },
       null,
       2,

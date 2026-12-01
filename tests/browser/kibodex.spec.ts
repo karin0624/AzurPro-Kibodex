@@ -17,6 +17,23 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
     momo.getByRole("link", { name: "モーモの画像を出典で見る" }),
   ).toHaveAttribute("href", "https://game8.jp/azurpromilia/847789");
 
+  await expect(page.getByText("004", { exact: true })).toHaveCount(1);
+  await search.fill("焰哞哞");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(momo).toBeVisible();
+
+  await search.fill("糖啾");
+  const silhouette = page.getByRole("listitem").filter({
+    has: page.getByRole("heading", { name: "糖啾啾?", exact: true }),
+  });
+  await expect(silhouette.getByRole("heading")).toHaveAttribute(
+    "lang",
+    "zh-CN",
+  );
+  await expect(silhouette.getByText("011A")).toBeVisible();
+  await expect(silhouette.locator(".kibo-silhouette")).toBeVisible();
+  await expect(silhouette.locator("img, a, .traits")).toHaveCount(0);
+
   await search.fill("しゅね");
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "シュネルフ" })).toBeVisible();
