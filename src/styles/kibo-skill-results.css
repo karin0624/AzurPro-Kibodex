@@ -63,9 +63,9 @@
   display: inline-block;
   max-width: 100%;
   padding-inline: 0.35em;
-  border-inline-start: 2px solid var(--mode-accent);
-  background: var(--mode-surface);
-  color: var(--mode-ink);
+  border-inline-start: 2px solid #8254a3;
+  background: #eee5f7;
+  color: #4e3562;
 }
 
 .skill-rows,
