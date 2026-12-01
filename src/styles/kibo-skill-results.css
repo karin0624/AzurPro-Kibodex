@@ -10,6 +10,8 @@
   border-radius: 1rem;
   background: #fffcf3;
   overflow-wrap: anywhere;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 38rem;
 }
 
 .skill-result-heading,
@@ -34,10 +36,36 @@
   margin-left: auto;
 }
 
+.skill-group {
+  --mode-ink: #315e58;
+  --mode-accent: #578578;
+  --mode-surface: #eaf1e8;
+  margin-top: 1rem;
+}
+
+.skill-group[data-mode="fight"] {
+  --mode-ink: #705037;
+  --mode-accent: #a17b56;
+  --mode-surface: #f3ecdf;
+}
+
 .skill-mode {
-  color: #396a66;
-  font-size: 0.83rem;
-  margin: 1rem 0 0.25rem;
+  margin: 0;
+  padding: 0.4rem 0.65rem;
+  border-inline-start: 3px solid var(--mode-accent);
+  border-radius: 0 0.25rem 0.25rem 0;
+  background: var(--mode-surface);
+  color: var(--mode-ink);
+  font-size: 0.84rem;
+}
+
+.skill-match {
+  display: inline-block;
+  max-width: 100%;
+  padding-inline: 0.35em;
+  border-inline-start: 2px solid var(--mode-accent);
+  background: var(--mode-surface);
+  color: var(--mode-ink);
 }
 
 .skill-rows,
@@ -105,7 +133,7 @@
 .skill-effects,
 .skill-level {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 0.55rem;
 }
 
@@ -115,6 +143,7 @@
 
 .skill-level-label {
   flex: none;
+  margin-top: 0.16rem;
   color: #43685f;
   font-size: 0.75rem;
   font-weight: bold;

@@ -11,3 +11,7 @@ export function normalizeKiboName(name: string): string {
 export function matchesKiboName(name: string, query: string): boolean {
   return normalizeKiboName(name).includes(normalizeKiboName(query));
 }
+
+export function formatKiboNumber(number: string): string {
+  return number ? `No. ${number.replace(/^0+(?=\d)/u, "")}` : "";
+}

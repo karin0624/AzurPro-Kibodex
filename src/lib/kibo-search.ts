@@ -12,7 +12,12 @@ export type KiboSkill = {
   category?: string;
   cooldownSeconds?: number;
   variants: {
-    levels: { level?: number; power?: number; effects?: KiboSkillEffect[] }[];
+    levels: {
+      level?: number;
+      power?: number;
+      effects?: KiboSkillEffect[];
+      keywords?: Record<string, string>;
+    }[];
   }[];
 };
 
@@ -93,15 +98,6 @@ function matchesEffects(skills: KiboSkill[], selection: KiboSelection) {
       skills.flatMap(skillEffects).map(({ tag }) => tag),
       selection,
     )
-  );
-}
-
-export function matchingKiboSkills(
-  skills: KiboSkill[],
-  selection: KiboSelection,
-) {
-  return skills.filter((skill) =>
-    skillEffects(skill).some(({ tag }) => selection.values.includes(tag)),
   );
 }
 

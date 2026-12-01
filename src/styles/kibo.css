@@ -142,10 +142,17 @@ h2 {
   overflow-wrap: anywhere;
 }
 .number {
-  color: #6f6856;
-  font-size: 0.74rem;
-  letter-spacing: 0.07em;
+  padding: 0.12rem 0.42rem;
+  border-radius: 0.4rem;
+  color: #594c32;
+  background: #eee8d9;
+  font-size: 0.78rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.number:empty {
+  display: none;
 }
 .kibo-silhouette {
   display: grid;

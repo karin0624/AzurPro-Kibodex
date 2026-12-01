@@ -1,6 +1,13 @@
 import "../styles/kibo-skill-results.css";
-import { cloneKiboIcon } from "./dom";
-import type { KiboSkill } from "./kibo-search";
+import { cloneKiboIcon, element } from "./dom";
+import { formatKiboNumber } from "./kibo";
+import {
+  type KiboFilters,
+  type KiboSkill,
+  type KiboSkillEffect,
+  skillEffects,
+} from "./kibo-search";
+import { appendSkillFact } from "./kibo-skill-keywords";
 
 type KiboSkillResult = {
   number: string;
@@ -17,54 +24,42 @@ const categoryNames: Record<string, string> = {
   特性: "特性",
 };
 
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-) {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 type SkillLevel = KiboSkill["variants"][number]["levels"][number];
+
+function effectText({ tag, detail }: KiboSkillEffect) {
+  if (tag === "ダメージ" && detail && !detail.includes("ダメージ"))
+    return detail.includes("%分")
+      ? detail.replace("%分", "%分のダメージ")
+      : `${tag}（${detail}）`;
+  return detail || tag;
+}
 
 function levelFacts(level: SkillLevel, includeEnergy: boolean) {
   const facts = new Set<string>();
   if (includeEnergy && level.power !== undefined)
     facts.add(`エネルギー ${level.power}`);
-  for (const { tag, detail } of level.effects ?? []) {
-    if (tag === "ダメージ" && detail && !detail.includes("ダメージ")) {
-      facts.add(
-        detail.includes("%分")
-          ? detail.replace("%分", "%分のダメージ")
-          : `${tag}（${detail}）`,
-      );
-    } else if (detail || tag) {
-      facts.add(detail || tag);
-    }
+  for (const effect of level.effects ?? []) {
+    const text = effectText(effect);
+    if (text) facts.add(text);
   }
   return [...facts];
 }
 
-function levelGroup(label: string, facts: string[], primary: boolean) {
+function levelGroup(
+  label: string,
+  facts: string[],
+  primary: boolean,
+  matches: Set<string>,
+  keywords?: SkillLevel["keywords"],
+) {
   const row = element("div", primary ? "skill-effects" : "skill-level");
   if (label) row.append(element("span", "skill-level-label", label));
   const values = element("ul", "skill-level-facts");
   for (const fact of facts) {
     const item = element("li", "skill-fact");
-    if (primary) {
-      for (const part of fact.split(
-        /(\d+(?:\.\d+)?(?:%|秒|回(?!復)|枚|層)?)/u,
-      )) {
-        item.append(
-          /^\d/u.test(part) ? element("strong", "skill-amount", part) : part,
-        );
-      }
-    } else {
-      item.textContent = fact;
-    }
+    const content = matches.has(fact) ? element("mark", "skill-match") : item;
+    appendSkillFact(content, fact, primary, keywords);
+    if (content !== item) item.append(content);
     values.append(item);
   }
   row.append(values);
@@ -75,11 +70,21 @@ function skillLevels(
   row: HTMLElement,
   skill: KiboSkill,
   includeEnergy: boolean,
+  matches: Set<string>,
 ) {
-  const details = element("details", "skill-details");
+  const history: {
+    label: string;
+    facts: string[];
+    keywords?: SkillLevel["keywords"];
+  }[] = [];
   const variants = new Set<string>();
   for (const { levels } of skill.variants) {
-    const groups: { first?: number; last?: number; facts: string[] }[] = [];
+    const groups: {
+      first?: number;
+      last?: number;
+      facts: string[];
+      keywords?: SkillLevel["keywords"];
+    }[] = [];
     for (const level of levels.toSorted(
       (a, b) => (a.level ?? -1) - (b.level ?? -1),
     )) {
@@ -88,12 +93,18 @@ function skillLevels(
       if (
         previous?.last !== undefined &&
         previous.last + 1 === level.level &&
+        JSON.stringify(previous.keywords) === JSON.stringify(level.keywords) &&
         facts.length === previous.facts.length &&
         facts.every((fact, i) => previous.facts[i] === fact)
       ) {
         previous.last = level.level;
       } else {
-        groups.push({ first: level.level, last: level.level, facts });
+        groups.push({
+          first: level.level,
+          last: level.level,
+          facts,
+          keywords: level.keywords,
+        });
       }
     }
     const key = JSON.stringify(groups);
@@ -107,12 +118,14 @@ function skillLevels(
           highest.last === undefined ? "" : `Lv.${highest.last}`,
           highest.facts,
           true,
+          matches,
+          highest.keywords,
         ),
       );
     }
     if (highest.first === highest.last) groups.pop();
     else if (highest.last !== undefined) highest.last--;
-    for (const { first, last, facts } of groups) {
+    for (const { first, last, facts, keywords } of groups) {
       if (!facts.length) continue;
       const label =
         first === undefined
@@ -120,11 +133,18 @@ function skillLevels(
           : first === last
             ? `Lv.${first}`
             : `Lv.${first}〜${last}`;
-      details.append(levelGroup(label, facts, false));
+      history.push({ label, facts, keywords });
     }
   }
-  if (details.childElementCount) {
-    details.prepend(element("summary", "skill-details-toggle", "詳細情報"));
+  if (history.length) {
+    const details = element("details", "skill-details");
+    details.append(element("summary", "skill-details-toggle", "詳細情報"));
+    details.addEventListener("toggle", function showHistory() {
+      if (!details.open) return;
+      for (const { label, facts, keywords } of history)
+        details.append(levelGroup(label, facts, false, matches, keywords));
+      details.removeEventListener("toggle", showHistory);
+    });
     row.append(details);
   }
 }
@@ -140,7 +160,7 @@ function skillStat(label: string, value: string) {
   return stat;
 }
 
-function skillRow(skill: KiboSkill) {
+function skillRow(skill: KiboSkill, selectedTags: string[]) {
   const row = element("li", "skill-row");
   const heading = element("div", "skill-row-heading");
   const name = skill.titleJa || skill.title;
@@ -169,16 +189,30 @@ function skillRow(skill: KiboSkill) {
     heading.append(skillStat("エネルギー", String(energy)));
   }
   row.append(heading);
-  skillLevels(row, skill, energy === undefined);
+  const matches = new Set(
+    skillEffects(skill)
+      .filter(({ tag }) => selectedTags.includes(tag))
+      .map(effectText),
+  );
+  skillLevels(row, skill, energy === undefined, matches);
   return row;
 }
 
-function skillGroup(label: string, skills: KiboSkill[], showHeading: boolean) {
+function skillGroup(
+  mode: "battle" | "fight",
+  skills: KiboSkill[],
+  selectedTags: string[],
+) {
   const group = element("div", "skill-group");
+  group.dataset.mode = mode;
   const rows = element("ul", "skill-rows");
-  rows.append(...skills.map(skillRow));
+  rows.append(...skills.map((skill) => skillRow(skill, selectedTags)));
   group.append(
-    element("h3", showHeading ? "skill-mode" : "sr-only", label),
+    element(
+      "h3",
+      "skill-mode",
+      mode === "battle" ? "キボ戦闘スキル" : "キボファイトスキル",
+    ),
     rows,
   );
   return group;
@@ -187,6 +221,10 @@ function skillGroup(label: string, skills: KiboSkill[], showHeading: boolean) {
 export function renderKiboSkillResults(
   list: HTMLUListElement,
   results: KiboSkillResult[],
+  {
+    battleEffects,
+    fightEffects,
+  }: Pick<KiboFilters, "battleEffects" | "fightEffects">,
 ): void {
   list.classList.add("kibo-skill-results");
   const items = results.map(
@@ -196,24 +234,13 @@ export function renderKiboSkillResults(
       const title = element("h2", "skill-result-name", name);
       title.lang = language;
       heading.append(title);
-      if (number) {
-        const badge = element("span", "number");
-        badge.append(element("span", "sr-only", "図鑑番号 "), number);
-        heading.append(badge);
-      }
+      if (number)
+        heading.append(element("span", "number", formatKiboNumber(number)));
       item.append(heading);
-      if (battleSkills.length)
-        item.append(
-          skillGroup("キボ戦闘スキル", battleSkills, fightSkills.length > 0),
-        );
-      if (fightSkills.length)
-        item.append(
-          skillGroup(
-            "キボファイトスキル",
-            fightSkills,
-            battleSkills.length > 0,
-          ),
-        );
+      if (battleEffects.values.length && battleSkills.length)
+        item.append(skillGroup("battle", battleSkills, battleEffects.values));
+      if (fightEffects.values.length && fightSkills.length)
+        item.append(skillGroup("fight", fightSkills, fightEffects.values));
       return item;
     },
   );

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 test("配信された図鑑でキボの一覧表示・名前検索・クリアができる", async ({
   page,
@@ -17,7 +17,7 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
     momo.getByRole("link", { name: "モーモの画像を出典で見る" }),
   ).toHaveAttribute("href", "https://game8.jp/azurpromilia/847789");
 
-  await expect(page.getByText("004", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("No. 4", { exact: true })).toHaveCount(1);
   await search.fill("焰哞哞");
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(momo).toBeVisible();
@@ -30,7 +30,7 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
     "lang",
     "zh-CN",
   );
-  await expect(silhouette.getByText("011A")).toBeVisible();
+  await expect(silhouette.getByText("No. 11A", { exact: true })).toBeVisible();
   await expect(silhouette.locator(".kibo-silhouette")).toBeVisible();
   await expect(silhouette.locator("img, a, .traits")).toHaveCount(0);
 
@@ -114,7 +114,10 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   await dialog.getByLabel("タイプ", { exact: true }).selectOption("攻撃");
   await dialog.getByRole("button", { name: "適用" }).click();
   await expect(count).toHaveText("2件");
-  await expect(page.getByText("木 OR 水", { exact: true })).toBeVisible();
+  const applied = page.getByRole("list", { name: "適用中の条件" });
+  for (const label of ["木", "OR", "水"]) {
+    await expect(applied.getByText(label, { exact: true })).toBeVisible();
+  }
 
   await open.click();
   await dialog.getByLabel("属性の一致条件").selectOption("and");
@@ -135,7 +138,7 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   ).toHaveCount(0);
 });
 
-test("スマートフォンで両方のスキル効果を検索し、最大レベルと下位レベルを確認できる", async ({
+test("スマートフォンで対象モードの全スキルとレベル別の効果を確認できる", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -151,6 +154,20 @@ test("スマートフォンで両方のスキル効果を検索し、最大レ�
     .getByRole("searchbox", { name: "キボ戦闘スキルのタグ名で検索" })
     .fill("木の刻印");
   await dialog.getByText("木の刻印付与", { exact: true }).click();
+  await dialog.getByRole("button", { name: "適用" }).click();
+  await expect(results.getByRole("heading", { level: 4 })).toHaveText([
+    "マッシュ",
+    "浮遊連弾",
+    "キャベッコの突撃",
+    "マッシュ",
+    "浮遊連弾",
+    "キャベッコの突撃",
+  ]);
+  await expect(
+    results.getByRole("heading", { name: "キボファイトスキル" }),
+  ).toHaveCount(0);
+
+  await open.click();
   await dialog.getByText("キボファイトスキル", { exact: true }).click();
   await dialog.getByText("配置ポイント回復", { exact: true }).click();
   await dialog.getByRole("button", { name: "適用" }).click();
@@ -161,6 +178,10 @@ test("スマートフォンで両方のスキル効果を検索し、最大レ�
   await expect(
     results.getByRole("heading", { name: "キボファイトスキル" }).first(),
   ).toBeVisible();
+  await expect(
+    results.getByRole("heading", { name: "飛刃", exact: true }),
+  ).toHaveCount(2);
+  await expect(results.getByText("No. 12A", { exact: true })).toBeVisible();
   await expect(results.getByText(/木属性.*546\.9%/).first()).toBeVisible();
   await expect(results.getByText("Lv.5").first()).toBeVisible();
   await expect(
@@ -180,31 +201,40 @@ test("スマートフォンで両方のスキル効果を検索し、最大レ�
   ).toHaveCount(0);
 });
 
-test("ファイト効果の検索で特殊スキル・スキル・特性が並び、秒数とエネルギーが揃う", async ({
+test("特性に一致するファイト検索でも全スキルが並び、秒数とエネルギーが揃う", async ({
   page,
 }) => {
   await page.goto("./");
   await page
     .getByRole("searchbox", { name: "キボの名前で検索" })
-    .fill("シュネルフ");
+    .fill("ホークル");
   await page.getByRole("button", { name: "絞り込み" }).click();
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
   await dialog.getByText("キボファイトスキル", { exact: true }).click();
   await dialog
-    .getByText("ダメージ", { exact: true })
+    .getByText("特殊スキルダメージ上昇", { exact: true })
     .filter({ visible: true })
     .click();
   await dialog.getByRole("button", { name: "適用" }).click();
 
   const results = page.getByRole("region", { name: "キボ一覧" });
   await expect(results.getByRole("heading", { level: 4 })).toHaveText([
-    "瞬風の刃",
+    "柔風の飛刃",
     "風弾",
     "風刃",
     "特性",
   ]);
-  await expect(results.getByText(/0\.5秒ごとに攻撃力の53%/)).toBeVisible();
+  await expect(
+    results.getByRole("heading", { name: "キボファイトスキル" }),
+  ).toBeVisible();
+  await expect(
+    results.getByRole("heading", { name: "キボ戦闘スキル" }),
+  ).toHaveCount(0);
+  await expect(results.getByText(/攻撃力の543%/)).toBeVisible();
   await expect(results.getByText(/最大3回まで累積/)).toBeVisible();
+  await expect(results.locator("mark")).toHaveText([
+    /特殊スキルダメージが15%上昇/,
+  ]);
 
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 860 });
@@ -227,4 +257,109 @@ test("ファイト効果の検索で特殊スキル・スキル・特性が並�
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
   }
+});
+
+test("絞り込みを閉じても入力が残り、適用した効果が個別のチップになる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  const open = page.getByRole("button", { name: "絞り込み" });
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const applied = page.getByRole("list", { name: "適用中の条件" });
+  const search = dialog.getByRole("searchbox", {
+    name: "キボファイトスキルのタグ名で検索",
+  });
+  const mode = dialog.getByLabel("キボファイトスキルの一致条件");
+  const tags = ["特殊スキルダメージ上昇", "攻撃力上昇", "被回復効果上昇"];
+  await open.click();
+  await expect(
+    dialog.getByRole("button", { name: "取消", exact: true }),
+  ).toHaveCount(0);
+  await dialog.getByText("キボファイトスキル", { exact: true }).click();
+  await search.fill("上昇");
+  for (const tag of tags) {
+    await dialog
+      .getByText(tag, { exact: true })
+      .filter({ visible: true })
+      .click();
+  }
+  await mode.selectOption("and");
+  await dialog.getByRole("button", { name: "閉じる", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(applied).toBeHidden();
+
+  await open.click();
+  await expect(search).toHaveValue("上昇");
+  await page.mouse.click(4, 4);
+  await expect(dialog).toBeHidden();
+  await expect(applied).toBeHidden();
+
+  await open.click();
+  await expect(search).toHaveValue("上昇");
+  await expect(mode).toHaveValue("and");
+  for (const tag of tags) {
+    await expect(
+      dialog.getByRole("checkbox", { name: tag, exact: true }),
+    ).toBeChecked();
+  }
+  await mode.selectOption("or");
+  await dialog.getByRole("button", { name: "適用" }).click();
+  await expect(
+    applied.getByText("キボファイトスキル", { exact: true }),
+  ).toBeVisible();
+  await expect(applied.getByText("OR", { exact: true })).toHaveCount(1);
+  for (const tag of tags) {
+    await expect(applied.getByText(tag, { exact: true })).toBeVisible();
+  }
+});
+
+async function findFifiWeather(page: Page) {
+  await page.goto("./");
+  await page
+    .getByRole("searchbox", { name: "キボの名前で検索" })
+    .fill("フィフィ");
+  await page.getByRole("button", { name: "絞り込み" }).click();
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  await dialog.getByText("キボファイトスキル", { exact: true }).click();
+  await dialog
+    .getByText("天候変化", { exact: true })
+    .filter({ visible: true })
+    .click();
+  await dialog.getByRole("button", { name: "適用" }).click();
+}
+
+test("烈陽の効果をホバーとキーボードで確認できる", async ({ page }) => {
+  await findFifiWeather(page);
+  const term = page.getByRole("button", { name: "烈陽", exact: true });
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toBeHidden();
+  await term.hover();
+  await expect(tooltip).toContainText(
+    /与ダメージが30%上昇.*毎秒.*最大HPの1%分/,
+  );
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
+  await term.focus();
+  await expect(tooltip).toBeVisible();
+});
+
+test.describe("タッチ操作", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 800 } });
+
+  test("烈陽の用語説明をタップで開き、外側のタップで閉じられる", async ({
+    page,
+  }) => {
+    await findFifiWeather(page);
+    await page.getByRole("button", { name: "烈陽", exact: true }).tap();
+    const tooltip = page.getByRole("tooltip");
+    await expect(tooltip).toBeVisible();
+    const rect = await tooltip.boundingBox();
+    expect(rect).not.toBeNull();
+    expect(rect?.x).toBeGreaterThanOrEqual(0);
+    expect((rect?.x ?? 0) + (rect?.width ?? 0)).toBeLessThanOrEqual(320);
+    await page.touchscreen.tap(4, 4);
+    await expect(tooltip).toBeHidden();
+  });
 });

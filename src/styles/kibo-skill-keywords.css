@@ -1,0 +1,38 @@
+.skill-keyword {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #155e64;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.skill-keyword:focus-visible {
+  outline: 2px solid #387b7f;
+  outline-offset: 2px;
+}
+
+.skill-keyword-tooltip {
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: min(20rem, calc(100vw - 1.5rem));
+  padding: 0.65rem 0.8rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #243e43;
+  color: #fbfcf4;
+  box-shadow: 0 3px 14px #1d36354d;
+  font-size: 0.84rem;
+  font-weight: 400;
+  line-height: 1.65;
+}
+
+@supports (position-area: block-start) {
+  .skill-keyword-tooltip {
+    inset: auto;
+    margin: 0;
+    position-area: block-start;
+    position-try-fallbacks: flip-block;
+  }
+}

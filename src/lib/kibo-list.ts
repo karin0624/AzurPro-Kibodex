@@ -1,13 +1,13 @@
 import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { cloneKiboIcon, requireElement } from "./dom";
+import { formatKiboNumber } from "./kibo";
 import { setupKiboFilters } from "./kibo-filters";
 import {
   emptyKiboFilters,
   type KiboSearchEntry,
   kiboFilterOptions,
   matchesKibo,
-  matchingKiboSkills,
 } from "./kibo-search";
 import { renderKiboSkillResults } from "./kibo-skill-results";
 
@@ -64,7 +64,7 @@ function createCard({
     template.content.cloneNode(true) as DocumentFragment,
   );
   const heading = requireElement("h2", card);
-  requireElement(".number", card).textContent = number;
+  requireElement(".number", card).textContent = formatKiboNumber(number);
   heading.textContent = name;
   if (language === "zh-CN") {
     heading.lang = "zh-CN";
@@ -117,19 +117,7 @@ function filterKibo() {
     filters.battleEffects.values.length ||
     filters.fightEffects.values.length
   ) {
-    renderKiboSkillResults(
-      list,
-      matches.map((kibo) => ({
-        number: kibo.number,
-        name: kibo.name,
-        language: kibo.language,
-        battleSkills: matchingKiboSkills(
-          kibo.battleSkills,
-          filters.battleEffects,
-        ),
-        fightSkills: matchingKiboSkills(kibo.fightSkills, filters.fightEffects),
-      })),
-    );
+    renderKiboSkillResults(list, matches, filters);
   } else {
     if (list.classList.contains("kibo-skill-results")) {
       list.classList.remove("kibo-skill-results");

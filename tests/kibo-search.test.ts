@@ -5,7 +5,6 @@ import {
   emptyKiboFilters,
   type KiboSearchEntry,
   matchesKibo,
-  matchingKiboSkills,
 } from "../src/lib/kibo-search.ts";
 
 test("名前の一部と一致するキボを検索できる", () => {
@@ -111,10 +110,6 @@ test("複数の戦闘スキルでANDを満たし、ファイトの効果は別�
     fightSkills: [damage],
   };
   assert.equal(matchesKibo(sameKibo, "", filters), true);
-  assert.deepEqual(
-    matchingKiboSkills(sameKibo.battleSkills, filters.battleEffects),
-    [damage, mark],
-  );
   filters.fightEffects.values = ["木の刻印付与"];
   assert.equal(matchesKibo(sameKibo, "", filters), false);
 });

@@ -9,5 +9,6 @@ flowchart LR
     Pages --> Browser[ブラウザの SQL.js と WebAssembly]
     Browser --> Search[名前・属性・職種・スキル効果などの絞り込み]
     Search --> Kibodex[キボ一覧]
-    Search --> Skills[効果検索に一致したスキル]
+    Search --> Skills[該当キボのモード別スキル]
+    Skills --> Keywords[効果の用語説明]
 ```

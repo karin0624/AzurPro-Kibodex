@@ -1,5 +1,5 @@
 ---
-import { SlidersHorizontal } from '@lucide/astro'
+import { SlidersHorizontal, X } from '@lucide/astro'
 import { filterControls } from '../lib/kibo-filters'
 import '../styles/kibo-filters.css'
 ---
@@ -9,9 +9,12 @@ import '../styles/kibo-filters.css'
     <ul aria-label="適用中の条件"></ul>
     <button class="filter-text-button" type="button">解除</button>
   </div>
-  <dialog id="kibo-filter-dialog" aria-labelledby="kibo-filter-title">
+  <dialog id="kibo-filter-dialog" aria-labelledby="kibo-filter-title" closedby="any">
     <form id="kibo-filter-form">
-      <h2 id="kibo-filter-title">絞り込み</h2>
+      <header class="filter-header">
+        <h2 id="kibo-filter-title">絞り込み</h2>
+        <button class="filter-text-button filter-close" type="button" aria-label="閉じる"><X size={22} aria-hidden="true" /></button>
+      </header>
       <div class="filter-body">
         {filterControls.groups.map(({ key, title }) => (
           <fieldset class="filter-group">
@@ -49,7 +52,6 @@ import '../styles/kibo-filters.css'
       </div>
       <div class="filter-actions">
         <button class="filter-text-button" type="reset">すべて解除</button>
-        <button class="filter-text-button" type="button" data-cancel>取消</button>
         <button class="filter-apply" type="submit">適用</button>
       </div>
     </form>

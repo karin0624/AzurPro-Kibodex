@@ -1,8 +1,9 @@
-import { cloneKiboIcon, requireElement } from "./dom";
+import { cloneKiboIcon, element, requireElement } from "./dom";
 import {
   emptyKiboFilters,
   type KiboFilterOptions,
   type KiboFilters,
+  type KiboSelection,
 } from "./kibo-search";
 
 export const filterControls = {
@@ -57,6 +58,25 @@ function chip(name: string, value: string) {
   return label;
 }
 
+function summaryGroup(
+  title: string,
+  values: string[],
+  mode?: KiboSelection["mode"],
+) {
+  const group = element("li", "filter-summary-group");
+  const label = element("span", "filter-summary-label");
+  label.append(element("span", undefined, title));
+  if (values.length > 1 && mode) {
+    label.append(element("span", "filter-summary-mode", mode.toUpperCase()));
+  }
+  const chips = element("ul");
+  chips.append(
+    ...values.map((value) => element("li", "filter-summary-chip", value)),
+  );
+  group.append(label, chips);
+  return group;
+}
+
 export function setupKiboFilters(
   options: KiboFilterOptions,
   onApply: (filters: KiboFilters) => void,
@@ -66,9 +86,8 @@ export function setupKiboFilters(
   const form = requireElement<HTMLFormElement>("#kibo-filter-form");
   const summary = requireElement<HTMLDivElement>("#kibo-filter-summary");
   const activeList = requireElement<HTMLUListElement>(
-    "#kibo-filter-summary ul",
+    "#kibo-filter-summary > ul",
   );
-  let applied = emptyKiboFilters();
 
   for (const { key } of filterControls.groups) {
     requireElement(`#kibo-options-${key}`).replaceChildren(
@@ -116,6 +135,10 @@ export function setupKiboFilters(
     search.addEventListener("input", findTags);
     search.addEventListener("keydown", (event) => {
       if (event.key === "Enter") event.preventDefault();
+      if (event.key === "Escape" && !event.isComposing) {
+        event.preventDefault();
+        dialog.close();
+      }
     });
     form.addEventListener("reset", () => queueMicrotask(findTags));
   }
@@ -127,59 +150,45 @@ export function setupKiboFilters(
     }
   }
 
-  function syncForm(filters: KiboFilters) {
-    form.reset();
-    for (const { key } of selections) {
-      for (const checkbox of form.querySelectorAll<HTMLInputElement>(
-        `input[name="${key}"]`,
-      )) {
-        checkbox.checked = filters[key].values.includes(checkbox.value);
-      }
-      requireElement<HTMLSelectElement>(`select[name="${key}Mode"]`).value =
-        filters[key].mode;
-    }
-    for (const { key } of filterControls.fields) {
-      requireElement<HTMLSelectElement>(`#kibo-filter-${key}`).value =
-        filters[key];
-    }
-  }
   function apply(filters: KiboFilters) {
-    applied = filters;
-    const selected: string[] = [];
+    const groups: HTMLLIElement[] = [];
     for (const { key, title } of selections) {
       const { values, mode } = filters[key];
-      if (!values.length) continue;
-      const value = values.join(` ${mode.toUpperCase()} `);
-      selected.push(
-        key === "elements" || key === "jobs" ? value : `${title} ${value}`,
-      );
+      if (values.length) groups.push(summaryGroup(title, values, mode));
     }
     for (const field of filterControls.fields) {
       const value = filters[field.key];
       if (!value) continue;
       const choice =
         "choices" in field && field.choices.find(([key]) => key === value);
-      const title = field.key === "rideable" ? "騎乗" : field.title;
-      selected.push(choice ? `${title}${choice[1]}` : value);
+      groups.push(summaryGroup(field.title, [choice ? choice[1] : value]));
     }
-    activeList.replaceChildren(
-      ...selected.map((value) => {
-        const item = document.createElement("li");
-        item.textContent = value;
-        return item;
-      }),
-    );
-    summary.hidden = selected.length === 0;
+    activeList.replaceChildren(...groups);
+    summary.hidden = groups.length === 0;
     onApply(filters);
   }
-  open.disabled = false;
-  open.addEventListener("click", () => {
-    syncForm(applied);
-    dialog.showModal();
-  });
-  requireElement("[data-cancel]").addEventListener("click", () =>
+  open.addEventListener("click", () => dialog.showModal());
+  requireElement(".filter-close", dialog).addEventListener("click", () =>
     dialog.close(),
   );
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    let backdropPointer: number | undefined;
+    function isOutside({ clientX, clientY }: PointerEvent) {
+      const { left, top, right, bottom } = dialog.getBoundingClientRect();
+      return (
+        clientX < left || clientX > right || clientY < top || clientY > bottom
+      );
+    }
+    dialog.addEventListener("pointerdown", (event) => {
+      backdropPointer =
+        event.button === 0 && isOutside(event) ? event.pointerId : undefined;
+    });
+    dialog.addEventListener("pointerup", (event) => {
+      if (event.pointerId === backdropPointer && isOutside(event)) {
+        dialog.close();
+      }
+    });
+  }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const values = new FormData(form);
@@ -198,8 +207,10 @@ export function setupKiboFilters(
   requireElement("#kibo-filter-summary button").addEventListener(
     "click",
     () => {
+      form.reset();
       apply(emptyKiboFilters());
       open.focus();
     },
   );
+  open.disabled = false;
 }

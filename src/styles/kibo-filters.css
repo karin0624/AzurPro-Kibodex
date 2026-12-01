@@ -53,17 +53,41 @@
 #kibo-filter-summary ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  list-style: none;
+  gap: 0.3rem;
   margin: 0;
   padding: 0;
+  min-width: 0;
 }
-#kibo-filter-summary li {
-  border-radius: 0.55rem;
-  background: #d5e6de;
+#kibo-filter-summary > ul {
+  gap: 0.4rem 0.85rem;
+}
+.filter-summary-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.55rem;
+  max-width: 100%;
+  border-inline-start: 2px solid #9bb9aa;
+  padding: 0.2rem 0 0.2rem 0.5rem;
   color: #305250;
-  padding: 0.35rem 0.6rem;
   font-size: 0.8rem;
+}
+.filter-summary-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  font-weight: 700;
+}
+.filter-summary-mode {
+  color: #48685f;
+  font-size: 0.7rem;
+}
+.filter-summary-chip {
+  display: block;
+  border-radius: 0.4rem;
+  background: #d5e6de;
+  padding: 0.18rem 0.48rem;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 #kibo-filter-summary[hidden] {
@@ -76,23 +100,39 @@
   border: 1px solid #a4b8ad;
   border-radius: 1.5rem;
   overflow: hidden;
+  overscroll-behavior: contain;
   color: #223e49;
   background: #fafbf5;
   box-shadow: 0 12px 50px #10272440;
 }
 #kibo-filter-dialog::backdrop {
   background: #122e32a8;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 #kibo-filter-form {
   display: flex;
   flex-direction: column;
   max-height: min(84dvh, 51rem);
 }
+.filter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.8rem 1.2rem 0.8rem 1.6rem;
+  border-bottom: 1px solid #d7e0d8;
+}
 #kibo-filter-title {
-  padding: 1.3rem 1.6rem 1rem;
   margin: 0;
   font-size: 1.5rem;
-  border-bottom: 1px solid #d7e0d8;
+}
+.filter-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
 }
 .filter-body {
   overflow-y: auto;
@@ -230,26 +270,18 @@
   margin-right: auto;
 }
 @media (max-width: 38rem) {
-  #kibo-filter-dialog {
-    inset: 0;
-    width: 100%;
-    height: 100dvh;
-    max-height: none;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
+  #kibo-filter-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
   }
   #kibo-filter-form {
-    height: 100%;
-    max-height: none;
+    max-height: min(90dvh, calc(100dvh - 2rem));
   }
-  #kibo-filter-title,
+  .filter-header,
   .filter-body {
     padding-left: 1rem;
     padding-right: 1rem;
-  }
-  .filter-body {
-    flex: 1;
   }
   .filter-actions {
     padding: 0.65rem 0.8rem max(0.65rem, env(safe-area-inset-bottom));
