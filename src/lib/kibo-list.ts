@@ -19,7 +19,6 @@ type Kibo = KiboSearchEntry &
   KiboHeading & {
     imageUrl: string;
     sourceUrl: string;
-    starColorFromBeta: boolean;
   };
 
 const search = requireElement<HTMLInputElement>("#kibo-search");
@@ -100,14 +99,13 @@ function createCard(kibo: Kibo, index: number) {
   for (const [label, value] of [
     ["成長段階", kibo.growthStage ?? "未確認"],
     ["職種", kibo.jobs.join("・") || "未確認"],
-    ["騎乗可否", availability(kibo.rideable, "可", "不可")],
+    ["騎乗", availability(kibo.rideable, "可", "不可")],
     ["星彩", availability(kibo.starColor, "あり", "なし")],
   ]) {
-    const description = element("dd", undefined, value);
-    if (label === "星彩" && kibo.starColorFromBeta) {
-      description.append(element("small", undefined, "テスト版の参考値"));
-    }
-    facts.append(element("dt", undefined, label), description);
+    facts.append(
+      element("dt", undefined, label),
+      element("dd", undefined, value),
+    );
   }
   const applySkillFilters = setupKiboSkills(
     requireElement<HTMLDetailsElement>(".kibo-skills", card),
@@ -169,7 +167,6 @@ function kiboFromRow([
   jobs,
   rideable,
   starColor,
-  starColorBasis,
   battleSkills,
   fightSkills,
 ]: SqlValue[]): Kibo {
@@ -191,7 +188,6 @@ function kiboFromRow([
     jobs: sortedKiboJobs(JSON.parse(String(jobs))),
     rideable: rideable === null ? null : rideable === 1,
     starColor: starColor === null ? null : starColor === 1,
-    starColorFromBeta: starColorBasis === "beta",
     battleSkills: JSON.parse(String(battleSkills ?? "[]")),
     fightSkills: JSON.parse(String(fightSkills ?? "[]")),
   };
@@ -216,7 +212,7 @@ async function loadKibo() {
     try {
       const [result] = db.exec(
         `SELECT number, name_ja, name_zh_cn, elements, type, image_url, source_url,
-          growth_stage, jobs, rideable, star_color, star_color_basis,
+          growth_stage, jobs, rideable, star_color,
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel')
           FROM kibo ORDER BY number IS NULL, number, COALESCE(name_ja, name_zh_cn)`,
       );

@@ -165,28 +165,21 @@
 }
 .filter-effect-categories {
   display: grid;
-  gap: 0.8rem;
+  gap: 1rem;
   padding-bottom: 1rem;
 }
 #kibo-filter-dialog .filter-effect-category {
   margin: 0;
 }
-.filter-effect-row {
-  display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
-  align-items: start;
-  column-gap: 0.35rem;
-  margin-top: 0.35rem;
-}
-.filter-effect-row + .filter-effect-row {
-  border-top: 1px solid #d7e0d8;
-  padding-top: 0.35rem;
-}
-.filter-effect-label {
-  align-self: start;
-  padding-top: 0.5rem;
-  font-size: 0.82rem;
+.filter-effect-category legend {
+  padding: 0;
   font-weight: 600;
+}
+.filter-effect-category > legend {
+  font-size: 0.86rem;
+}
+.filter-effect-group legend {
+  font-size: 0.82rem;
   color: #48685f;
 }
 .filter-group legend,
@@ -233,11 +226,17 @@
   clear: both;
   padding: 0.5rem 0 0.2rem;
 }
-.filter-effect-row .filter-chips {
-  padding-block: 0;
+#kibo-filter-dialog .filter-effect-group,
+.filter-effect-category > .filter-chips {
+  margin-block: 0.5rem 0;
+  margin-inline-start: 0.75rem;
 }
-.filter-effect-category > .filter-chips + .filter-chips {
-  padding-top: 0.65rem;
+.filter-effect-category .filter-chips {
+  padding: 0;
+}
+.filter-effect-group .filter-chips {
+  margin-block-start: 0.25rem;
+  margin-inline-start: 0.75rem;
 }
 .filter-chips label {
   position: relative;
@@ -301,10 +300,6 @@
   inset-block-start: 0.4rem;
   inset-inline-end: 0;
 }
-.filter-skills legend {
-  font-weight: 600;
-  font-size: 0.86rem;
-}
 .filter-actions {
   display: flex;
   align-items: center;
@@ -314,15 +309,6 @@
 }
 .filter-actions button:first-child {
   margin-right: auto;
-}
-@media (max-width: 26rem) {
-  .filter-effect-row {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 0.25rem;
-  }
-  .filter-effect-label {
-    padding-top: 0;
-  }
 }
 @media (max-width: 38rem) {
   #kibo-filter-summary {

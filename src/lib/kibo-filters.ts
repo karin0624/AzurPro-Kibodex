@@ -126,22 +126,17 @@ export function setupKiboFilters(
     for (const { title, groups } of options[key]) {
       const category = element("fieldset", "filter-effect-category");
       category.append(element("legend", undefined, title));
-      for (const group of groups) {
+      for (const { title, options } of groups) {
         const chips = element("div", "filter-chips");
         chips.append(
-          ...group.options.map(({ tag, label, element }) =>
+          ...options.map(({ tag, label, element }) =>
             chip(key, tag, element, label),
           ),
         );
-        if (group.title) {
-          const row = element("div", "filter-effect-row");
-          row.setAttribute("role", "group");
-          row.setAttribute("aria-label", group.title);
-          row.append(
-            element("span", "filter-effect-label", group.title),
-            chips,
-          );
-          category.append(row);
+        if (title) {
+          const group = element("fieldset", "filter-effect-group");
+          group.append(element("legend", undefined, title), chips);
+          category.append(group);
         } else {
           category.append(chips);
         }

@@ -197,9 +197,10 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   await dialog.getByLabel("星彩", { exact: true }).selectOption("yes");
   await apply.click();
   await expect(count).toHaveText("1件");
+  await expect(cards.getByText("あり", { exact: true })).toBeVisible();
   await expect(
     cards.getByText("テスト版の参考値", { exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(cards.getByText("幼体期", { exact: true })).toBeVisible();
   await expect(cards.getByRole("tablist")).toBeHidden();
 
@@ -296,14 +297,7 @@ test("スマートフォンで同じカードの基本情報と両モードの�
   await expectAttributesBesideName(card, ["木"]);
   await expect(image).toBeVisible();
   expect((await card.boundingBox())?.width).toBe(initialWidth);
-  for (const value of [
-    "成長段階",
-    "幼体期",
-    "職種",
-    "騎乗可否",
-    "可",
-    "星彩",
-  ]) {
+  for (const value of ["成長段階", "幼体期", "職種", "騎乗", "可", "星彩"]) {
     await expect(card.getByText(value, { exact: true })).toBeVisible();
   }
   await expect(card.getByText(/畑仕事.*世話/)).toBeVisible();
@@ -559,7 +553,11 @@ test("湿気解除でメイルジャークを絞り込み、追加ダメージ�
   await page.getByRole("button", { name: "絞り込み" }).click();
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
   await dialog.getByText("キボファイトスキル", { exact: true }).click();
-  const wet = dialog.getByRole("group", { name: "湿気", exact: true });
+  const other = dialog.getByRole("group", { name: "その他", exact: true });
+  const wet = other.getByRole("group", { name: "湿気", exact: true });
+  await expect(
+    other.getByRole("checkbox", { name: "天候変化", exact: true }),
+  ).toBeVisible();
   await expect(wet.locator("label")).toHaveText(["付与", "消費", "解除"]);
   await wet.getByRole("checkbox", { name: "湿気解除", exact: true }).check();
   await dialog.getByRole("button", { name: "適用" }).click();
