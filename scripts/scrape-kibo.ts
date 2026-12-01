@@ -3,10 +3,15 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { load } from "cheerio";
-import { scrapeKiboZhCn, writeKiboZhCn } from "./scrape-kibo-zh-cn.ts";
+import {
+  scrapeKiboZhCn,
+  writeKiboZhCn,
+  type ZhCnKibo,
+} from "./scrape-kibo-zh-cn.ts";
 
 const game8Index = "https://game8.jp/azurpromilia/844653";
 const gameTierIndex = "https://game-tier.com/azurpromilia/azupro-kibo/";
+const azurPromiliaDatabase = "https://azurpromiliadb.com/ja/kibo";
 const game8Detail = /^https:\/\/game8\.jp\/azurpromilia\/\d+$/;
 const elementNames = new Set([
   "火",
@@ -22,10 +27,7 @@ const elementNames = new Set([
 const typeNames = new Set(["攻撃", "一撃", "回復", "支援"]);
 
 const supplementalNumbers = new Map([
-  [
-    "ファウンディ",
-    { number: "061", source: "https://azurpromiliadb.com/ja/kibo" },
-  ],
+  ["ファウンディ", { number: "061", source: azurPromiliaDatabase }],
   [
     "ウル",
     {
@@ -33,15 +35,26 @@ const supplementalNumbers = new Map([
       source: "https://redfreshet.com/azur-promilia-farm-kibo-production/",
     },
   ],
-  [
-    "スターミィ",
-    { number: "116", source: "https://azurpromiliadb.com/ja/kibo" },
-  ],
-  ["小黒小白", { number: "122", source: "https://azurpromiliadb.com/ja/kibo" }],
-  [
-    "モフリーネ",
-    { number: "200", source: "https://azurpromiliadb.com/ja/kibo" },
-  ],
+  ["スターミィ", { number: "116", source: azurPromiliaDatabase }],
+  ["小黒小白", { number: "122", source: azurPromiliaDatabase }],
+  ["モフリーネ", { number: "200", source: azurPromiliaDatabase }],
+]);
+
+const japaneseKiboNames = new Map([
+  ["500260", { number: "003", name: "クローネック" }],
+  ["500246", { number: "006", name: "タウリック" }],
+  ["500263", { number: "009", name: "マスティーバ" }],
+  ["500070", { number: "177", name: "エレキカッター" }],
+  ["500110", { number: "190", name: "ラズリン" }],
+  ["500111", { number: "191", name: "ラザドゥーナ" }],
+  ["500026", { number: "192", name: "アズドラーン" }],
+]);
+
+const chineseKiboTypes = new Map([
+  ["输出", "攻撃"],
+  ["击破", "一撃"],
+  ["恢复", "回復"],
+  ["辅助", "支援"],
 ]);
 
 type IndexEntry = {
@@ -417,11 +430,54 @@ async function scrapeKiboJa() {
   return { ...result, indexEntries: index.length };
 }
 
+function supplementKiboJa(ja: Kibo[], zhCn: ZhCnKibo[]) {
+  const numbers = new Set(ja.map(({ number }) => number));
+  const names = new Set(ja.map(({ name }) => name));
+  return zhCn.flatMap(({ number, facts, sourceUrl }) => {
+    const japanese = japaneseKiboNames.get(String(facts.id));
+    if (
+      !japanese ||
+      number !== japanese.number ||
+      numbers.has(number) ||
+      names.has(japanese.name)
+    )
+      return [];
+
+    const classification = facts.classification as Record<string, string[]>;
+    const elements = parseElements(
+      (classification.元素 ?? [])
+        .join("")
+        .replaceAll("风", "風")
+        .replaceAll("冰", "氷")
+        .replaceAll("暗", "闇"),
+    );
+    if (!elements.length)
+      throw new Error(`${japanese.name} の属性を照合できません。`);
+    const type =
+      chineseKiboTypes.get(classification.战斗定位?.[0] ?? "") ?? null;
+    return [
+      {
+        number,
+        name: japanese.name,
+        elements,
+        type,
+        sourceUrl,
+      },
+    ];
+  });
+}
+
 async function main() {
   const [ja, zhCn] = await Promise.all([scrapeKiboJa(), scrapeKiboZhCn()]);
+  const supplements = supplementKiboJa(ja.entries, zhCn);
+  const japaneseKibo = ja.entries.concat(supplements);
   const destination = fileURLToPath(new URL("../public/", import.meta.url));
   const catalogs = [
-    ["kibo.sqlite", "kibo", (db: DatabaseSync) => writeKiboJa(db, ja.entries)],
+    [
+      "kibo.sqlite",
+      "kibo",
+      (db: DatabaseSync) => writeKiboJa(db, japaneseKibo),
+    ],
     [
       "kibo-zh-cn.sqlite",
       "kibo_zh_cn",
@@ -446,12 +502,14 @@ async function main() {
     JSON.stringify(
       {
         ja: {
-          publishedEntries: ja.entries.length,
+          publishedEntries: japaneseKibo.length,
           indexEntries: ja.indexEntries,
+          supplementedFromChina: supplements.length,
           verifiedWithGameTier: ja.checked,
-          missingType: ja.entries.filter((entry) => !entry.type).length,
-          missingImage: ja.entries.length,
-          missingSource: ja.entries.filter((entry) => !entry.sourceUrl).length,
+          missingType: japaneseKibo.filter((entry) => !entry.type).length,
+          missingImage: japaneseKibo.length,
+          missingSource: japaneseKibo.filter((entry) => !entry.sourceUrl)
+            .length,
           missingNumber: ja.unmatched,
           conflicts: ja.conflicts,
           sources: ja.sources,

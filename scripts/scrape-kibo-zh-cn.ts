@@ -118,6 +118,70 @@ function skills(items: unknown) {
   });
 }
 
+function itemFacts(input: unknown) {
+  const item = object(input);
+  const itemId =
+    typeof item.href === "string"
+      ? /^\/items\/(\d+)$/.exec(item.href)?.[1]
+      : undefined;
+  return {
+    ...select(item, [
+      "id",
+      "name",
+      "title",
+      "quantity",
+      "recommended",
+      "other",
+    ]),
+    ...(itemId ? { itemId } : {}),
+  };
+}
+
+function progression(input: unknown) {
+  const data = object(input);
+  const pulse = object(data.pulse);
+  const manual = object(data.manual);
+  const bonusKeys = ["id", "name", "value", "isRatio"];
+  return {
+    templateId: pulse.templateId,
+    echo: pulse.echo ? itemFacts(pulse.echo) : null,
+    stages: array(pulse.stages).map((stage) => ({
+      ...select(stage, ["group"]),
+      nodes: array(object(stage).nodes).map((node) => ({
+        ...select(node, [
+          "id",
+          "node",
+          "breakthrough",
+          "requiredPlayerLevel",
+          "skillLevels",
+          "effectSourceId",
+        ]),
+        bonuses: rows(object(node).bonuses, bonusKeys),
+        costs: array(object(node).costs).map(itemFacts),
+        refunds: array(object(node).refunds).map(itemFacts),
+      })),
+    })),
+    taskGroups: array(manual.taskGroups).map((group) => ({
+      ...select(group, ["root", "category"]),
+      tasks: rows(object(group).tasks, ["id", "surveyPoints", "target"]),
+    })),
+    manual: array(manual.variants).map((variant) => ({
+      ...select(variant, ["label", "sourceRange"]),
+      levels: array(object(variant).levels).map((level) => ({
+        ...select(level, [
+          "id",
+          "level",
+          "title",
+          "requiredPoints",
+          "surveyFactor",
+        ]),
+        bonuses: rows(object(level).bonuses, bonusKeys),
+        rewards: array(object(level).rewards).map(itemFacts),
+      })),
+    })),
+  };
+}
+
 export function parseZhCnDetail(
   input: unknown,
   entry: CatalogEntry,
@@ -134,6 +198,8 @@ export function parseZhCnDetail(
     acquisition.sourcePackageVersion !== build
   )
     throw new Error(`中国語図鑑の個体または版が一致しません: ${entry.id}`);
+  const evolution = object(acquisition.evolution);
+  const training = object(detail.petTraining);
   const skill = object(detail.petSkills);
   const ecology = object(detail.petEcology);
   const numeric = object(detail.numeric);
@@ -154,6 +220,26 @@ export function parseZhCnDetail(
       "获得印记",
       "消耗印记",
     ]),
+    height:
+      array(detail.attributes)
+        .map(object)
+        .find((attr) => attr.label === "身高")?.value ?? null,
+    experience: rows(numeric.levels, ["level", "exp"]),
+    training: {
+      name: string(training.heading),
+      unlock: string(training.unlockHint),
+      material: itemFacts(training.material),
+    },
+    progress: progression(detail.petProgress),
+    feedingReferences: array(detail.relations ?? [])
+      .map(object)
+      .filter(
+        (relation) =>
+          relation.relation === "饲喂物品" &&
+          typeof relation.sourcePackageVersion === "string",
+      )
+      .map((relation) => select(relation, ["target", "sourcePackageVersion"])),
+    acquisitionSources: rows(acquisition.sources, ["kind", "status"]),
     battle: skills(skill.battle),
     duel: skills(skill.duel),
     duelTags: rows(skill.tags, ["id", "name"]),
@@ -189,11 +275,11 @@ export function parseZhCnDetail(
       : null,
     locations: rows(acquisition.locations, ["mapId", "mapName", "count"]),
     eggs: rows(acquisition.eggs, ["id", "name", "basePercent"]),
-    evolution: rows(object(acquisition.evolution).nodes, [
-      "id",
-      "name",
-      "stage",
-    ]),
+    evolutionSteps: array(evolution.steps).map((step) => ({
+      ...select(step, ["from", "to", "requiredLevel"]),
+      materials: array(object(step).materials).map(itemFacts),
+    })),
+    evolution: rows(evolution.nodes, ["id", "name", "stage"]),
     factors: {
       innate: rows(factors.innate, ["id", "name", "rarity", "type"]),
       recommended: rows(factors.recommended, ["id", "name", "rarity", "type"]),

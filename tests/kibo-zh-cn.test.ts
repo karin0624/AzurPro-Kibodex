@@ -41,7 +41,7 @@ test("テスト版と件数の欠損と番号の重複を拒む", () => {
   assert.throws(() => parseZhCnCatalog(catalog(["12", "12"])));
 });
 
-test("原語のスキル名称と数値を取り込み説明と画像は取り込まない", () => {
+test("戦闘・進化・育成の事実と版つき給餌情報を取り込み説明と画像を除く", () => {
   const { entries, build } = parseZhCnCatalog(catalog(["12"]));
   const skill = {
     id: "70",
@@ -61,7 +61,25 @@ test("原語のスキル名称と数値を取り込み説明と画像は取り�
       sourcePackageVersion: build,
       locations: [],
       eggs: [],
-      evolution: { nodes: [] },
+      sources: [{ kind: "野外捕捉", status: "configured" }],
+      evolution: {
+        nodes: [],
+        steps: [
+          {
+            from: "1",
+            to: "2",
+            requiredLevel: 40,
+            materials: [
+              {
+                id: "499002",
+                name: "蝶变映镜",
+                quantity: 1,
+                image: { url: "画像" },
+              },
+            ],
+          },
+        ],
+      },
     },
     petSkills: { battle: [skill], duel: [skill], tags: [] },
     petEcology: {
@@ -71,12 +89,108 @@ test("原語のスキル名称と数値を取り込み説明と画像は取り�
       talentPools: [],
       mount: {},
     },
-    numeric: { attributes: [] },
+    numeric: { attributes: [], levels: [{ level: 1, exp: 10 }] },
+    attributes: [{ label: "身高", value: "55cm" }],
+    petTraining: {
+      heading: "潜能训练",
+      unlockHint: "星识等级达到20级时开启",
+      material: {
+        title: "潜能训练补给",
+        href: "/items/1760000",
+        recommended: 400,
+        other: 200,
+      },
+    },
+    petProgress: {
+      pulse: {
+        templateId: "1000",
+        echo: { name: "苗鸡的回响", quantity: 1, href: "/items/2200004" },
+        stages: [
+          {
+            group: 1,
+            nodes: [
+              {
+                id: "100101",
+                node: 1,
+                breakthrough: false,
+                requiredPlayerLevel: 20,
+                skillLevels: 0,
+                bonuses: [
+                  { id: "2001", name: "攻击", value: 25, isRatio: false },
+                ],
+                costs: [{ name: "尤尼", quantity: 5000 }],
+                refunds: [],
+              },
+            ],
+          },
+        ],
+      },
+      manual: {
+        taskGroups: [
+          {
+            root: "181",
+            category: "技能释放",
+            tasks: [{ id: "181", target: 3, surveyPoints: 10 }],
+          },
+        ],
+        variants: [
+          {
+            label: "图志等级",
+            levels: [
+              {
+                id: "1902",
+                level: 2,
+                title: "新星Ⅱ",
+                requiredPoints: 10,
+                surveyFactor: 1,
+                bonuses: [],
+                rewards: [
+                  { name: "青涩的源脉果", quantity: 2, href: "/items/1720001" },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    relations: [
+      {
+        relation: "饲喂物品",
+        target: "波力果 / 奇波喂养",
+        sourcePackageVersion: "2302423",
+      },
+      { relation: "饲喂物品", target: "未確認" },
+    ],
     petFactors: { innate: [], recommended: [] },
     petTraits: [],
   };
   const row = parseZhCnDetail(source, entries[0], build);
   const content = JSON.stringify(row.facts);
+  assert.deepEqual(row.facts.evolutionSteps, [
+    {
+      from: "1",
+      to: "2",
+      requiredLevel: 40,
+      materials: [{ id: "499002", name: "蝶变映镜", quantity: 1 }],
+    },
+  ]);
+  assert.deepEqual(row.facts.training, {
+    name: "潜能训练",
+    unlock: "星识等级达到20级时开启",
+    material: {
+      title: "潜能训练补给",
+      recommended: 400,
+      other: 200,
+      itemId: "1760000",
+    },
+  });
+  const progress = JSON.parse(JSON.stringify(row.facts.progress));
+  assert.equal(progress.stages[0].nodes[0].costs[0].quantity, 5000);
+  assert.equal(progress.manual[0].levels[0].rewards[0].itemId, "1720001");
+  assert.equal(progress.taskGroups[0].tasks[0].target, 3);
+  assert.deepEqual(row.facts.feedingReferences, [
+    { target: "波力果 / 奇波喂养", sourcePackageVersion: "2302423" },
+  ]);
   assert.match(content, /扑通变菜/);
   assert.match(content, /"power":100/);
   assert.doesNotMatch(content, /画像|説明/);

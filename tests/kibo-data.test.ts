@@ -132,6 +132,18 @@ test("配信するデータベースに日本版の個体と同名の別形態�
     });
     assert.equal(records["012"]?.name, "キャベッコ");
     assert.equal(records["012A"]?.name, "キャベッコ");
+    assert.deepEqual(records["003"], {
+      number: "003",
+      name: "クローネック",
+      elements: '["木"]',
+      type: "支援",
+    });
+    assert.deepEqual(records["192"], {
+      number: "192",
+      name: "アズドラーン",
+      elements: '["水","木"]',
+      type: "一撃",
+    });
     const unknownNumber = rows.find((row) => row.name === "大狼ウル");
     assert.deepEqual(
       { ...unknownNumber },
@@ -150,8 +162,12 @@ test("配信するデータベースに日本版の個体と同名の別形態�
     for (const row of sourceLinks)
       assert.match(
         String(row.source_url),
-        /^https:\/\/game8\.jp\/azurpromilia\/\d+$/u,
+        /^https:\/\/(?:game8\.jp\/azurpromilia|promilia\.wiki\/pet)\/\d+$/u,
       );
+    assert.equal(
+      sourceLinks.find((row) => row.number === "009")?.source_url,
+      "https://promilia.wiki/pet/500263",
+    );
     assert.equal(
       sourceLinks.find((row) => row.number === "004")?.source_url,
       "https://game8.jp/azurpromilia/847789",
