@@ -1,0 +1,259 @@
+.kibo-filters {
+  display: contents;
+}
+.filter-button,
+.filter-text-button,
+.filter-apply {
+  font: inherit;
+  font-weight: 600;
+  border-radius: 2rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  line-height: 1.3;
+}
+.filter-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1.15rem;
+  color: #30595c;
+  white-space: nowrap;
+  background: #e3eee8;
+  border-color: #91afa9;
+}
+.filter-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.filter-text-button {
+  color: #345c60;
+  background: transparent;
+}
+.filter-text-button:hover,
+.filter-button:hover {
+  background: #d4e5dc;
+}
+.filter-apply {
+  min-width: 5rem;
+  background: #315e60;
+  color: #fff;
+}
+.filter-apply:hover {
+  background: #23494b;
+}
+#kibo-filter-summary {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+#kibo-filter-summary ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#kibo-filter-summary li {
+  border-radius: 0.55rem;
+  background: #d5e6de;
+  color: #305250;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+#kibo-filter-summary[hidden] {
+  display: none;
+}
+#kibo-filter-dialog {
+  width: min(42rem, calc(100% - 2rem));
+  max-width: none;
+  padding: 0;
+  border: 1px solid #a4b8ad;
+  border-radius: 1.5rem;
+  overflow: hidden;
+  color: #223e49;
+  background: #fafbf5;
+  box-shadow: 0 12px 50px #10272440;
+}
+#kibo-filter-dialog::backdrop {
+  background: #122e32a8;
+}
+#kibo-filter-form {
+  display: flex;
+  flex-direction: column;
+  max-height: min(84dvh, 51rem);
+}
+#kibo-filter-title {
+  padding: 1.3rem 1.6rem 1rem;
+  margin: 0;
+  font-size: 1.5rem;
+  border-bottom: 1px solid #d7e0d8;
+}
+.filter-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.6rem 1.25rem;
+}
+#kibo-filter-dialog fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+  border: 0;
+}
+.filter-group legend,
+.filter-fields label,
+.filter-skills summary {
+  font-weight: 700;
+}
+.filter-group legend {
+  float: left;
+  padding: 0.3rem 0;
+}
+.filter-group .filter-mode {
+  display: block;
+  margin-left: auto;
+}
+#kibo-filter-dialog select,
+.filter-skill-controls input {
+  width: 100%;
+  height: 2.7rem;
+  min-width: 0;
+  border-radius: 0.55rem;
+  border: 1px solid #94aca2;
+  padding: 0.35rem 0.6rem;
+  font: inherit;
+  color: #243f47;
+  background: #fffef9;
+}
+#kibo-filter-dialog select.filter-mode {
+  width: auto;
+  height: 2.45rem;
+  font-size: 0.82rem;
+}
+#kibo-filter-dialog :is(input, select, summary):focus-visible {
+  outline: 3px solid #387b7f;
+  outline-offset: 2px;
+}
+.filter-fields label {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  clear: both;
+  padding: 0.5rem 0 0.2rem;
+}
+.filter-chips label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.2rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #a5b6ac;
+  border-radius: 0.55rem;
+  color: #344d51;
+  background: #fffef9;
+  cursor: pointer;
+  font-size: 0.87rem;
+}
+.filter-chips label[hidden] {
+  display: none;
+}
+.filter-chips input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.filter-chips label:has(:checked) {
+  background: #d0e5da;
+  border-color: #557f74;
+  color: #234c46;
+}
+.filter-chips label:has(:checked)::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.28rem;
+  margin-right: 0.4rem;
+  border-left: 2px solid;
+  border-bottom: 2px solid;
+  transform: translateY(-0.08rem) rotate(-45deg);
+}
+.filter-chips label:has(:focus-visible) {
+  outline: 3px solid #387b7f;
+  outline-offset: 2px;
+}
+.filter-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem 1rem;
+  margin: 1.1rem 0 1.5rem;
+}
+.filter-fields small {
+  display: block;
+  color: #536b65;
+  margin-top: 0.3rem;
+}
+.filter-skills {
+  border-top: 1px solid #cfd9ce;
+}
+.filter-skills summary {
+  padding: 0.9rem 0.1rem;
+  cursor: pointer;
+}
+.filter-skill-controls {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  margin: 0.15rem 0 1rem;
+}
+.filter-skill-controls .filter-mode {
+  flex-shrink: 0;
+}
+.filter-skills legend {
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.75rem 1.2rem;
+  border-top: 1px solid #d7e0d8;
+}
+.filter-actions button:first-child {
+  margin-right: auto;
+}
+@media (max-width: 38rem) {
+  #kibo-filter-dialog {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  #kibo-filter-form {
+    height: 100%;
+    max-height: none;
+  }
+  #kibo-filter-title,
+  .filter-body {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .filter-body {
+    flex: 1;
+  }
+  .filter-actions {
+    padding: 0.65rem 0.8rem max(0.65rem, env(safe-area-inset-bottom));
+  }
+}

@@ -1,5 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { load } from "cheerio";
+import { readSkillEffects } from "./kibo-skill-effects.ts";
 
 const origin = "https://promilia.wiki";
 type Fields = Record<string, unknown>;
@@ -116,7 +117,10 @@ function skills(items: unknown) {
         "cooldownSeconds",
       ]),
       variants: array(skill.variants).map((variant) => ({
-        levels: rows(object(variant).levels, ["level", "power"]),
+        levels: array(object(variant).levels).map((level) => ({
+          ...select(level, ["level", "power"]),
+          effects: readSkillEffects(string(object(level).description)),
+        })),
       })),
     };
   });

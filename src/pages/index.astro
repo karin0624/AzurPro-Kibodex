@@ -1,5 +1,6 @@
 ---
 import { BookOpen, CircleQuestionMark, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, ImageOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
+import KiboFilters from '../components/KiboFilters.astro'
 import '../styles/kibo.css'
 
 const elements = { 火: Flame, 水: Droplet, 風: Wind, 地: Mountain, 氷: Snowflake, 雷: Zap, 木: Sprout, 光: Sun, 闇: Moon }
@@ -19,13 +20,17 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
         <div class="game"><BookOpen size={22} aria-hidden="true" />アズールプロミリア</div>
         <h1>キボ図鑑</h1>
       </header>
-      <search class="search">
-        <Search size={22} aria-hidden="true" />
-        <input id="kibo-search" type="search" aria-label="キボの名前で検索" placeholder="キボの名前で検索" autocomplete="off" />
-        <button id="clear" type="button" aria-label="検索をクリア" hidden><X size={18} aria-hidden="true" /></button>
-      </search>
+      <div class="kibo-search-controls">
+        <search class="search">
+          <Search size={22} aria-hidden="true" />
+          <input id="kibo-search" type="search" aria-label="キボの名前で検索" placeholder="キボの名前で検索" autocomplete="off" />
+          <button id="clear" type="button" aria-label="検索をクリア" hidden><X size={18} aria-hidden="true" /></button>
+        </search>
+        <KiboFilters />
+      </div>
       <section aria-label="キボ一覧">
-        <div id="count" role="status" aria-live="polite"></div>
+        <div id="count" role="status" aria-live="polite" tabindex="-1"></div>
+        <p id="star-color-note" hidden>星彩の判定にテスト版の参考値を含みます</p>
         <ul id="kibo-list"></ul>
         <div class="message" id="message">読み込み中…</div>
         <button id="retry" type="button" hidden>再読み込み</button>
@@ -38,6 +43,7 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
         <a href="https://azurpromiliadb.com/ja/kibo">Azur Promilia Database</a>
         <a href="https://redfreshet.com/azur-promilia-farm-kibo-production/">RedFreshet</a>
         <a href="https://promilia.wiki/pet" lang="zh-CN">星原档案室</a>
+        <a href="https://wiki.biligame.com/ap/奇波一览">BWIKI</a>
       </footer>
     </main>
     <template id="portrait-source">画像を見る<ExternalLink size={12} aria-hidden="true" /></template>

@@ -3,6 +3,11 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { load } from "cheerio";
+import {
+  deriveKiboFilters,
+  type StarColorEvidence,
+  scrapeStarColors,
+} from "./kibo-filters.ts";
 import { scrapeKiboZhCn, type ZhCnKibo } from "./scrape-kibo-zh-cn.ts";
 
 const game8Index = "https://game8.jp/azurpromilia/844653";
@@ -345,7 +350,11 @@ function mergeSources(
   };
 }
 
-function writeKibo(db: DatabaseSync, entries: Kibo[]) {
+function writeKibo(
+  db: DatabaseSync,
+  entries: Kibo[],
+  starColors: Map<string, StarColorEvidence>,
+) {
   db.exec(`
         BEGIN;
         CREATE TABLE kibo (
@@ -354,6 +363,12 @@ function writeKibo(db: DatabaseSync, entries: Kibo[]) {
           name_zh_cn TEXT,
           elements TEXT NOT NULL CHECK (json_valid(elements)),
           type TEXT CHECK (type IN ('攻撃', '一撃', '回復', '支援')),
+          growth_stage TEXT,
+          jobs TEXT NOT NULL CHECK (json_valid(jobs)),
+          rideable INTEGER CHECK (rideable IN (0, 1)),
+          star_color INTEGER CHECK (star_color IN (0, 1)),
+          star_color_basis TEXT CHECK (star_color_basis IN ('current', 'beta')),
+          star_color_source_url TEXT,
           image_url TEXT,
           source_url TEXT,
           name_ja_source_url TEXT,
@@ -366,15 +381,30 @@ function writeKibo(db: DatabaseSync, entries: Kibo[]) {
       `);
 
   const insert = db.prepare(
-    "INSERT INTO kibo (number, name_ja, name_zh_cn, elements, type, source_url, name_ja_source_url, game_id, facts_json, details_source_url, source_build) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    `INSERT INTO kibo (number, name_ja, name_zh_cn, elements, type, growth_stage, jobs, rideable,
+      star_color, star_color_basis, star_color_source_url, source_url, name_ja_source_url, game_id,
+      facts_json, details_source_url, source_build) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   for (const entry of entries) {
+    const evidence = entry.details
+      ? starColors.get(entry.details.gameId)
+      : undefined;
+    const { growthStage, jobs, rideable, starColor } = deriveKiboFilters(
+      entry.details?.facts ?? {},
+      evidence?.number === entry.number ? evidence : undefined,
+    );
     insert.run(
       entry.number,
       entry.nameJa,
       entry.nameZhCn,
       JSON.stringify(entry.elements),
       entry.type,
+      growthStage,
+      JSON.stringify(jobs),
+      rideable === null ? null : Number(rideable),
+      starColor ? Number(starColor.available) : null,
+      starColor?.basis ?? null,
+      starColor?.sourceUrl ?? null,
       entry.sourceUrl,
       entry.nameJaSourceUrl,
       entry.details?.gameId ?? null,
@@ -400,10 +430,14 @@ function coverage(db: DatabaseSync) {
   };
 }
 
-function writeDatabase(path: string, entries: Kibo[]) {
+function writeDatabase(
+  path: string,
+  entries: Kibo[],
+  starColors: Map<string, StarColorEvidence>,
+) {
   const db = new DatabaseSync(path);
   try {
-    writeKibo(db, entries);
+    writeKibo(db, entries, starColors);
     if (db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok")
       throw new Error("キボ図鑑の SQLite 整合性検査に失敗しました。");
     const result = coverage(db);
@@ -522,7 +556,11 @@ export function mergeCatalog(ja: JapaneseKibo[], zhCn: ZhCnKibo[]) {
 }
 
 async function main() {
-  const [ja, zhCn] = await Promise.all([scrapeKiboJa(), scrapeKiboZhCn()]);
+  const [ja, zhCn, starColors] = await Promise.all([
+    scrapeKiboJa(),
+    scrapeKiboZhCn(),
+    scrapeStarColors(),
+  ]);
   const entries = mergeCatalog(ja.entries, zhCn);
   const destination = fileURLToPath(new URL("../public/", import.meta.url));
   const path = join(destination, "kibo.sqlite");
@@ -531,7 +569,7 @@ async function main() {
   const staging = await mkdtemp(join(destination, ".kibo-"));
   try {
     const candidate = join(staging, "kibo.sqlite");
-    const next = writeDatabase(candidate, entries);
+    const next = writeDatabase(candidate, entries, starColors);
     await verifyCoverage(path, next);
     await rename(candidate, path);
   } finally {

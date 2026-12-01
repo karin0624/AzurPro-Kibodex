@@ -82,3 +82,86 @@ test("スマートフォン幅で図鑑の読み込みを再試行できる", as
   );
   expect(overflows).toBe(false);
 });
+
+test("名前に基本条件を重ねて絞り込み、属性と職種の一致条件を選べる", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const search = page.getByRole("searchbox", { name: "キボの名前で検索" });
+  const open = page.getByRole("button", { name: "絞り込み" });
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const count = page.getByRole("status");
+  await search.fill("キャベッコ");
+  await expect(count).toHaveText("2件");
+
+  await open.click();
+  await dialog.getByText("木", { exact: true }).click();
+  await dialog.getByText("水", { exact: true }).click();
+  await dialog.getByLabel("成長段階", { exact: true }).selectOption("幼体期");
+  await dialog.getByLabel("騎乗可否", { exact: true }).selectOption("yes");
+  await dialog.getByLabel("タイプ", { exact: true }).selectOption("攻撃");
+  await dialog.getByRole("button", { name: "適用" }).click();
+  await expect(count).toHaveText("2件");
+
+  await open.click();
+  await dialog.getByLabel("属性の一致条件").selectOption("and");
+  await dialog.getByRole("button", { name: "適用" }).click();
+  await expect(count).toHaveText("0件");
+
+  await open.click();
+  await dialog.getByText("水", { exact: true }).click();
+  await dialog.getByText("畑仕事", { exact: true }).click();
+  await dialog.getByText("世話", { exact: true }).click();
+  await dialog.getByLabel("職種の一致条件").selectOption("and");
+  await dialog.getByLabel("星彩", { exact: true }).selectOption("yes");
+  await dialog.getByRole("button", { name: "適用" }).click();
+  await expect(count).toHaveText("1件");
+  await expect(
+    page.getByText("星彩の判定にテスト版の参考値を含みます"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "キボ戦闘スキル" }),
+  ).toHaveCount(0);
+});
+
+test("スマートフォンで戦闘とファイトの効果を検索し、一致したスキルの詳細を展開できる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  const search = page.getByRole("searchbox", { name: "キボの名前で検索" });
+  await search.fill("キャベッコ");
+  const open = page.getByRole("button", { name: "絞り込み" });
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const results = page.getByRole("region", { name: "キボ一覧" });
+  await open.click();
+  await dialog.getByText("キボ戦闘スキル", { exact: true }).click();
+  await dialog
+    .getByRole("searchbox", { name: "キボ戦闘スキルのタグ名で検索" })
+    .fill("木の刻印");
+  await dialog.getByText("木の刻印付与", { exact: true }).click();
+  await dialog.getByText("キボファイトスキル", { exact: true }).click();
+  await dialog.getByText("配置ポイント回復", { exact: true }).click();
+  await dialog.getByRole("button", { name: "適用" }).click();
+
+  await expect(
+    results.getByRole("heading", { name: "キボ戦闘スキル" }).first(),
+  ).toBeVisible();
+  await expect(
+    results.getByRole("heading", { name: "キボファイトスキル" }).first(),
+  ).toBeVisible();
+  const detail = results
+    .getByText("味方全体に木の刻印を1枚付与", { exact: true })
+    .first();
+  await expect(detail).toBeHidden();
+  await results.getByText("詳細情報", { exact: true }).first().click();
+  await expect(detail).toBeVisible();
+
+  await page.getByRole("button", { name: "解除", exact: true }).click();
+  await expect(
+    results.getByRole("heading", { name: "キャベッコ", exact: true }),
+  ).toHaveCount(2);
+  await expect(
+    results.getByRole("heading", { name: "キボ戦闘スキル" }),
+  ).toHaveCount(0);
+});

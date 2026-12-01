@@ -33,6 +33,13 @@ h1 {
   letter-spacing: 0.045em;
   line-height: 1.22;
 }
+.kibo-search-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 38rem) auto;
+  justify-content: start;
+  align-items: center;
+  gap: 0.65rem;
+}
 .search {
   display: flex;
   align-items: center;
@@ -49,7 +56,7 @@ h1 {
   outline: 3px solid #387b7f;
   outline-offset: 2px;
 }
-input {
+.search input {
   min-width: 0;
   flex: 1;
   height: 100%;
@@ -59,10 +66,10 @@ input {
   font: inherit;
   color: inherit;
 }
-input::-webkit-search-cancel-button {
+.search input::-webkit-search-cancel-button {
   display: none;
 }
-input::placeholder {
+.search input::placeholder {
   color: #576f71;
 }
 button {
@@ -80,7 +87,7 @@ button {
   border: none;
   border-radius: 50%;
 }
-section {
+main > section {
   margin-top: 2rem;
 }
 #count {
@@ -97,6 +104,11 @@ section {
   flex: 1;
   height: 1px;
   background: #b7c9c1;
+}
+#star-color-note {
+  margin: 0.5rem 0 0;
+  color: #456064;
+  font-size: 0.85rem;
 }
 #kibo-list {
   list-style: none;

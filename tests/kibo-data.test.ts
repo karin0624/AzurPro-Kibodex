@@ -156,6 +156,13 @@ test("単一の図鑑に全個体と同名の別形態を収録し、出典も�
       type: "攻撃",
     });
     assert.equal(rows.filter((row) => row.name === "大狼ウル").length, 1);
+    const gururu = db
+      .prepare("SELECT jobs FROM kibo WHERE number = '019'")
+      .get();
+    assert.deepEqual(
+      JSON.parse(String(gururu?.jobs)).sort(),
+      ["手作業", "鍛造"].sort(),
+    );
     const sourceLinks = db
       .prepare(
         "SELECT number, source_url FROM kibo WHERE source_url IS NOT NULL",

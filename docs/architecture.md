@@ -6,5 +6,7 @@ flowchart LR
     Astro[Astro と TypeScript] --> Pages[GitHub Pages]
     SQLite --> Pages
     Pages --> Browser[ブラウザの SQL.js と WebAssembly]
-    Browser --> Kibodex[キボ一覧・名前検索]
+    Browser --> Search[名前・属性・職種・スキル効果などの絞り込み]
+    Search --> Kibodex[キボ一覧]
+    Search --> Skills[効果検索に一致したスキル]
 ```

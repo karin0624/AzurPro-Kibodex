@@ -1,0 +1,150 @@
+#kibo-list.kibo-skill-results {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.15rem;
+  max-width: 54rem;
+}
+
+.skill-result {
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid #c8bea1;
+  border-radius: 1rem;
+  background: #fffcf3;
+  overflow-wrap: anywhere;
+}
+
+.skill-result-heading,
+.skill-row-heading,
+.skill-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.7rem;
+}
+
+.skill-result-heading {
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid #d7cfb9;
+}
+
+.skill-result-heading .number {
+  margin-left: auto;
+}
+
+.skill-mode {
+  color: #396a66;
+  font-size: 0.83rem;
+  margin: 1rem 0 0.45rem;
+}
+
+.skill-rows,
+.skill-tags,
+.skill-levels,
+.skill-level-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skill-row {
+  padding: 0.7rem 0;
+}
+
+.skill-row + .skill-row {
+  border-top: 1px solid #e4dfcf;
+}
+
+.skill-row:last-child {
+  padding-bottom: 0;
+}
+
+.skill-title {
+  margin: 0;
+  font-size: 1.02rem;
+  line-height: 1.5;
+}
+
+.skill-category,
+.skill-cooldown,
+.skill-energy,
+.skill-tag,
+.skill-level-label {
+  font-size: 0.8rem;
+}
+
+.skill-category,
+.skill-cooldown,
+.skill-energy {
+  color: #53686a;
+}
+
+.skill-cooldown,
+.skill-energy,
+.skill-level-label {
+  font-variant-numeric: tabular-nums;
+}
+
+.skill-tags {
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.skill-tag {
+  padding: 0.16rem 0.56rem;
+  border: 1px solid #c7d9ce;
+  border-radius: 1rem;
+  color: #315d55;
+  background: #eef4e9;
+}
+
+.skill-details {
+  margin-top: 0.3rem;
+  font-size: 0.87rem;
+}
+
+.skill-details-toggle {
+  width: fit-content;
+  padding: 0.42rem 0.25rem 0.42rem 0;
+  color: #39665e;
+  cursor: pointer;
+  text-underline-offset: 0.2em;
+}
+
+.skill-details-toggle:hover {
+  text-decoration: underline;
+}
+
+.skill-details-toggle:focus-visible {
+  outline: 3px solid #387b7f;
+  outline-offset: 2px;
+  border-radius: 0.2rem;
+}
+
+.skill-levels {
+  padding: 0.2rem 0.75rem;
+  border-left: 2px solid #b8cfc3;
+  background: #f4f4e9;
+  line-height: 1.65;
+}
+
+.skill-levels + .skill-levels {
+  margin-top: 0.45rem;
+}
+
+.skill-level {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0.4rem 0;
+}
+
+.skill-level:has(.skill-level-label) {
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+}
+
+.skill-level + .skill-level {
+  border-top: 1px solid #d9dfd1;
+}
+
+.skill-level-label {
+  color: #486b65;
+  font-weight: bold;
+}
