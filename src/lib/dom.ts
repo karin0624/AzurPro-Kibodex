@@ -18,6 +18,25 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+export function closeDialogOnBackdrop(dialog: HTMLDialogElement) {
+  if ("closedBy" in HTMLDialogElement.prototype) return;
+
+  let backdropPointer: number | undefined;
+  function isOutside({ clientX, clientY }: PointerEvent) {
+    const { left, top, right, bottom } = dialog.getBoundingClientRect();
+    return (
+      clientX < left || clientX > right || clientY < top || clientY > bottom
+    );
+  }
+  dialog.addEventListener("pointerdown", (event) => {
+    backdropPointer =
+      event.button === 0 && isOutside(event) ? event.pointerId : undefined;
+  });
+  dialog.addEventListener("pointerup", (event) => {
+    if (event.pointerId === backdropPointer && isOutside(event)) dialog.close();
+  });
+}
+
 let kiboIcons: Map<string | undefined, HTMLTemplateElement> | undefined;
 
 export function cloneKiboIcon(name: string) {

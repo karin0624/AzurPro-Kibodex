@@ -1,4 +1,9 @@
-import { cloneKiboIcon, element, requireElement } from "./dom";
+import {
+  cloneKiboIcon,
+  closeDialogOnBackdrop,
+  element,
+  requireElement,
+} from "./dom";
 import {
   defaultGrowthStageComparison,
   emptyKiboFilters,
@@ -256,24 +261,7 @@ export function setupKiboFilters(
   requireElement(".filter-close", dialog).addEventListener("click", () =>
     dialog.close(),
   );
-  if (!("closedBy" in HTMLDialogElement.prototype)) {
-    let backdropPointer: number | undefined;
-    function isOutside({ clientX, clientY }: PointerEvent) {
-      const { left, top, right, bottom } = dialog.getBoundingClientRect();
-      return (
-        clientX < left || clientX > right || clientY < top || clientY > bottom
-      );
-    }
-    dialog.addEventListener("pointerdown", (event) => {
-      backdropPointer =
-        event.button === 0 && isOutside(event) ? event.pointerId : undefined;
-    });
-    dialog.addEventListener("pointerup", (event) => {
-      if (event.pointerId === backdropPointer && isOutside(event)) {
-        dialog.close();
-      }
-    });
-  }
+  closeDialogOnBackdrop(dialog);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const values = new FormData(form);

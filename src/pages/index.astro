@@ -1,6 +1,7 @@
 ---
-import { BookOpen, ChevronDown, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image as ImageIcon, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
+import { BookOpen, ChevronDown, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image as ImageIcon, MapPin, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
 import KiboFilters from '../components/KiboFilters.astro'
+import KiboHabitat from '../components/KiboHabitat.astro'
 import '../styles/kibo.css'
 
 const elements = { 火: Flame, 風: Wind, 地: Mountain, 木: Sprout, 氷: Snowflake, 水: Droplet, 雷: Zap, 光: Sun, 闇: Moon }
@@ -46,6 +47,7 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
         <a href="https://wiki.biligame.com/ap/奇波一览">BWIKI</a>
       </footer>
     </main>
+    <KiboHabitat />
     <template id="kibo-card">
       <li class="card">
         <span class="portrait-label">
@@ -53,6 +55,9 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
           <span>画像を見る</span>
           <ExternalLink size={13} aria-hidden="true" />
         </span>
+        <button class="kibo-habitat-open" type="button" aria-haspopup="dialog" hidden>
+          <MapPin size={18} aria-hidden="true" />生息地
+        </button>
         <details class="kibo-basic">
           <summary>基本情報<ChevronDown size={18} aria-hidden="true" /></summary>
           <dl class="kibo-facts"></dl>
