@@ -255,3 +255,26 @@ test("図鑑番号が同じでも属性が異なる資料を統合しない", ()
     /一致しません/u,
   );
 });
+
+test("ガルティガーの戦闘とファイトにゲーム内の日本語スキル名が入る", () => {
+  const db = new DatabaseSync(
+    fileURLToPath(new URL("../public/kibo.sqlite", import.meta.url)),
+    { readOnly: true },
+  );
+  try {
+    const result = db
+      .prepare("SELECT facts_json FROM kibo WHERE number = '144'")
+      .get();
+    const { battle, duel } = JSON.parse(String(result?.facts_json));
+    assert.deepEqual(
+      battle.map(({ titleJa }: { titleJa: string }) => titleJa),
+      ["氷牙のなぎ払い", "氷刃斬り", "氷棘の一撃", "ガルティガーの噛みつき"],
+    );
+    assert.deepEqual(
+      duel.map(({ titleJa }: { titleJa: string }) => titleJa),
+      ["氷牙のなぎ払い", "氷柱", "氷の槍", "特性"],
+    );
+  } finally {
+    db.close();
+  }
+});

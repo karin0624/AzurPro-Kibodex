@@ -8,7 +8,11 @@ import {
   type StarColorEvidence,
   scrapeStarColors,
 } from "./kibo-filters.ts";
-import { scrapeKiboZhCn, type ZhCnKibo } from "./scrape-kibo-zh-cn.ts";
+import {
+  japaneseSkillNamesSource,
+  scrapeKiboZhCn,
+  type ZhCnKibo,
+} from "./scrape-kibo-zh-cn.ts";
 
 const game8Index = "https://game8.jp/azurpromilia/844653";
 const gameTierIndex = "https://game-tier.com/azurpromilia/azupro-kibo/";
@@ -594,6 +598,7 @@ async function main() {
             ...ja.sources,
             azurPromiliaDatabase,
             "https://promilia.wiki/pet",
+            japaneseSkillNamesSource,
           ]),
         ],
         sourceBuild: zhCn[0]?.build,

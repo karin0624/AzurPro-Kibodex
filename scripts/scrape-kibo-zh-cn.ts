@@ -3,6 +3,8 @@ import { load } from "cheerio";
 import { readSkillEffects } from "./kibo-skill-effects.ts";
 
 const origin = "https://promilia.wiki";
+export const japaneseSkillNamesSource =
+  "https://raw.githubusercontent.com/KiboTL/text/c78a7b02d1af1569a77e48b32302773fc682b49c/official/table/skill.jsonl";
 type Fields = Record<string, unknown>;
 type CatalogEntry = {
   id: string;
@@ -103,10 +105,26 @@ function rows(items: unknown, keys: string[]) {
   return array(items).map((row) => select(row, keys));
 }
 
-function skills(items: unknown) {
+function parseJapaneseSkillNames(jsonl: string) {
+  const names = new Map<string, string>();
+  for (const line of jsonl.trim().split("\n")) {
+    const { id, locale, text } = object(JSON.parse(line));
+    if (locale !== "jp" || typeof id !== "string") continue;
+    const match = /^skill:(\d+)$/u.exec(id);
+    if (!match) continue;
+    const textId = BigInt(match[1]);
+    if ((textId & 0xffff_ffffn) !== 0x500n) continue;
+    names.set(String(textId >> 32n), string(text).trim());
+  }
+  if (!names.size) throw new Error("日本語のスキル名を取得できません");
+  return names;
+}
+
+function skills(items: unknown, japaneseNames: ReadonlyMap<string, string>) {
   return array(items).map((item) => {
     const skill = object(item);
     string(skill.title);
+    const titleJa = japaneseNames.get(string(skill.id));
     return {
       ...select(skill, [
         "id",
@@ -116,6 +134,7 @@ function skills(items: unknown) {
         "title",
         "cooldownSeconds",
       ]),
+      ...(titleJa ? { titleJa } : {}),
       variants: array(skill.variants).map((variant) => ({
         levels: array(object(variant).levels).map((level) => ({
           ...select(level, ["level", "power"]),
@@ -194,6 +213,7 @@ export function parseZhCnDetail(
   input: unknown,
   entry: CatalogEntry,
   build: string,
+  japaneseSkillNames: ReadonlyMap<string, string> = new Map(),
 ): ZhCnKibo {
   const detail = object(input);
   const acquisition = object(detail.petAcquisition);
@@ -247,8 +267,9 @@ export function parseZhCnDetail(
       )
       .map((relation) => select(relation, ["target", "sourcePackageVersion"])),
     acquisitionSources: rows(acquisition.sources, ["kind", "status"]),
-    battle: skills(skill.battle),
-    duel: skills(skill.duel),
+    battle: skills(skill.battle, japaneseSkillNames),
+    duel: skills(skill.duel, japaneseSkillNames),
+    ...(japaneseSkillNames.size ? { japaneseSkillNamesSource } : {}),
     duelTags: rows(skill.tags, ["id", "name"]),
     traits: rows(detail.petTraits, ["id", "title"]),
     stats: rows(numeric.attributes, ["id", "name", "isRatio", "values"]),
@@ -319,9 +340,12 @@ async function get(url: string) {
 }
 
 export async function scrapeKiboZhCn(): Promise<ZhCnKibo[]> {
-  const { build, entries } = parseZhCnCatalog(
-    (await get(`${origin}/pet`)).toString(),
-  );
+  const [catalog, japaneseNames] = await Promise.all([
+    get(`${origin}/pet`),
+    get(japaneseSkillNamesSource),
+  ]);
+  const { build, entries } = parseZhCnCatalog(catalog.toString());
+  const skillNames = parseJapaneseSkillNames(japaneseNames.toString());
   const result: ZhCnKibo[] = [];
   for (let i = 0; i < entries.length; i += 4) {
     const batch = await Promise.all(
@@ -329,7 +353,12 @@ export async function scrapeKiboZhCn(): Promise<ZhCnKibo[]> {
         const bytes = await get(entry.detailUrl);
         const data =
           bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes;
-        return parseZhCnDetail(JSON.parse(data.toString()), entry, build);
+        return parseZhCnDetail(
+          JSON.parse(data.toString()),
+          entry,
+          build,
+          skillNames,
+        );
       }),
     );
     result.push(...batch);
