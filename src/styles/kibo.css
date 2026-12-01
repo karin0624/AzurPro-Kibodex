@@ -105,53 +105,55 @@ main > section {
   height: 1px;
   background: #b7c9c1;
 }
-#star-color-note {
-  margin: 0.5rem 0 0;
-  color: #456064;
-  font-size: 0.85rem;
-}
 #kibo-list {
   list-style: none;
   padding: 0;
   margin: 1rem 0 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   gap: clamp(0.8rem, 2vw, 1.4rem);
 }
 .card {
   display: flex;
   flex-direction: column;
-  padding: 0.85rem;
+  min-width: 0;
+  padding: 1rem;
   border-radius: 1rem;
   border: 1px solid #bbab84;
   background: linear-gradient(145deg, #fffdf4, #f7f1e4);
   box-shadow: 0 3px 8px #3847380c;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 13.5rem;
 }
 .kibo-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.5rem;
-}
-.card > .kibo-heading {
-  padding: 0.15rem 0.2rem 0.7rem;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem 0.75rem;
+  padding: 0.1rem 0.1rem 0.8rem;
 }
 .kibo-identity,
-.kibo-elements {
+.kibo-elements,
+.kibo-identity-meta {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.4rem;
 }
 .kibo-identity {
   min-width: 0;
 }
-.kibo-elements {
+.kibo-elements,
+.kibo-identity-meta {
   flex: none;
-  gap: 0.2rem;
 }
-h2 {
+.kibo-identity-meta {
+  margin-inline-start: auto;
+}
+.kibo-name {
   margin: 0;
-  font-size: clamp(1.03rem, 2.5vw, 1.3rem);
+  font-size: clamp(1.1rem, 2.5vw, 1.3rem);
   font-weight: 700;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -167,67 +169,74 @@ h2 {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.kibo-silhouette {
-  display: grid;
-  place-items: center;
-  flex: 1;
-  min-height: 5rem;
-  border-radius: 0.55rem;
-  background: #eeeede;
-}
-.kibo-silhouette::before {
-  content: "";
-  width: 74px;
-  height: 58px;
-  background: #687875;
-  clip-path: path(
-    "M 10 40 C 2 41 2 31 7 30 Q 10 28 14 32 C 16 22 24 18 35 20 Q 40 17 45 17 C 40 8 42 2 45 3 Q 49 4 53 15 C 55 4 60 0 62 3 Q 65 8 61 19 Q 67 22 67 28 L 71 31 Q 72 36 63 38 Q 59 42 54 45 Q 56 49 60 50 Q 62 54 57 54 L 47 54 Q 44 52 43 49 L 31 49 Q 33 52 31 54 L 19 54 Q 13 53 13 47 Q 10 45 10 40 Z"
-  );
-}
 .portrait {
-  position: relative;
-  display: grid;
-  place-items: center;
+  min-width: 0;
+  height: 5rem;
   overflow: hidden;
-  aspect-ratio: 1.38;
-  margin-top: auto;
   border: 1px solid #dcd6bf;
   border-radius: 0.55rem;
   background: radial-gradient(ellipse at center, #fffdf6, #eae9d9);
+}
+.portrait-source,
+.portrait-placeholder {
+  width: 100%;
+  height: 100%;
+}
+.portrait-source {
+  display: block;
+  color: #365e60;
+  text-decoration: none;
+}
+.portrait-source:hover {
+  background: #dcebe1;
+}
+.portrait:has(.portrait-source:focus-visible) {
+  outline: 3px solid #387b7f;
+  outline-offset: 2px;
+}
+.portrait-source:focus-visible {
+  outline: none;
 }
 .portrait img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  min-height: 0;
 }
-.portrait:has(img[hidden]) {
-  aspect-ratio: auto;
-  min-height: 3.5rem;
+.portrait-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  color: #506966;
+  font-size: 0.82rem;
 }
-.portrait-source {
+.portrait-label {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  color: #416466;
-  text-underline-offset: 0.22em;
 }
-.portrait-source::after {
+.portrait-source:hover .portrait-label {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.kibo-silhouette {
+  display: block;
+  width: 44px;
+  height: 34px;
+  flex: none;
+}
+.kibo-silhouette::before {
   content: "";
-  position: absolute;
-  inset: 0;
-}
-.portrait:has(.portrait-source:focus-visible) {
-  outline: 3px solid #387b7f;
-  outline-offset: 1px;
-}
-.no-image {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: #6c7165;
-  font-size: 0.75rem;
+  display: block;
+  width: 74px;
+  height: 58px;
+  background: #8c9a8e;
+  transform: scale(0.58);
+  transform-origin: top left;
+  clip-path: path(
+    "M 10 40 C 2 41 2 31 7 30 Q 10 28 14 32 C 16 22 24 18 35 20 Q 40 17 45 17 C 40 8 42 2 45 3 Q 49 4 53 15 C 55 4 60 0 62 3 Q 65 8 61 19 Q 67 22 67 28 L 71 31 Q 72 36 63 38 Q 59 42 54 45 Q 56 49 60 50 Q 62 54 57 54 L 47 54 Q 44 52 43 49 L 31 49 Q 33 52 31 54 L 19 54 Q 13 53 13 47 Q 10 45 10 40 Z"
+  );
 }
 .kibo-element,
 :where(.filter-chips) [data-trait] svg {
@@ -275,10 +284,8 @@ h2 {
 }
 .kibo-type {
   display: inline-flex;
-  align-self: flex-start;
   align-items: center;
   gap: 0.3rem;
-  margin-top: 0.65rem;
   padding: 0.18rem 0.5rem;
   border: 1px solid #d4ccba;
   border-radius: 0.6rem;
@@ -298,6 +305,90 @@ h2 {
 }
 [data-trait="支援"] svg {
   color: #376c8e;
+}
+.kibo-section {
+  min-width: 0;
+  margin-top: 0.65rem;
+  border: 1px solid #d9d0bb;
+  border-radius: 0.55rem;
+  background: #fffcf5;
+}
+.kibo-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.5rem;
+  color: #385958;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.kibo-section > summary::-webkit-details-marker {
+  display: none;
+}
+.kibo-section > summary > svg {
+  flex: none;
+}
+.kibo-section > summary > svg:first-child {
+  width: 1rem;
+  height: 1rem;
+}
+.kibo-section > summary > .chevron {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-left: auto;
+  transition: transform 0.15s ease;
+}
+.kibo-section[open] > summary > .chevron {
+  transform: rotate(180deg);
+}
+.kibo-section > summary:hover,
+.kibo-section[open] > summary {
+  background: #edf2e8;
+}
+.kibo-section > summary:focus-visible {
+  outline: 3px solid #387b7f;
+  outline-offset: 2px;
+}
+.kibo-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem 0.75rem;
+  margin: 0;
+  padding: 0.9rem 0.75rem 1rem;
+}
+.kibo-fact {
+  min-width: 0;
+}
+.kibo-fact-wide {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.65rem;
+}
+.kibo-fact dt {
+  margin-bottom: 0.25rem;
+  color: #62736a;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.kibo-fact dd {
+  margin: 0;
+  color: #263f3c;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.kibo-fact-basis {
+  display: inline-block;
+  margin-inline-start: 0.25rem;
+  color: #62736a;
+  font-size: 0.75rem;
+  line-height: 1.4;
 }
 .message {
   margin: 2rem 0 1rem;
@@ -349,11 +440,8 @@ a:focus-visible {
 [hidden] {
   display: none;
 }
-@media (min-width: 23rem) and (max-width: 36rem) {
+@media (min-width: 55rem) {
   #kibo-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .card {
-    padding: 0.6rem;
   }
 }

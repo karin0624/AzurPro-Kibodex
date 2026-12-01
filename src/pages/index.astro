@@ -1,5 +1,5 @@
 ---
-import { BookOpen, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, ImageOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
+import { BookOpen, Check, ChevronDown, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image, List, Moon, Mountain, Search, Snowflake, Sparkles, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
 import KiboFilters from '../components/KiboFilters.astro'
 import '../styles/kibo.css'
 
@@ -30,7 +30,6 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
       </div>
       <section aria-label="キボ一覧">
         <div id="count" role="status" aria-live="polite" tabindex="-1"></div>
-        <p id="star-color-note" hidden>星彩にテスト版の参考値を含む</p>
         <ul id="kibo-list"></ul>
         <div class="message" id="message">読み込み中…</div>
         <button id="retry" type="button" hidden>再読み込み</button>
@@ -47,19 +46,30 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
         <a href="https://wiki.biligame.com/ap/奇波一览">BWIKI</a>
       </footer>
     </main>
-    <template id="portrait-source">画像を見る<ExternalLink size={12} aria-hidden="true" /></template>
     <template id="kibo-card">
       <li class="card">
+        <div class="kibo-heading">
+          <div class="kibo-identity"><div class="kibo-elements"></div></div>
+          <div class="kibo-identity-meta">
+            <span class="kibo-type"><span class="sr-only">タイプ </span></span>
+            <span class="number"></span>
+          </div>
+        </div>
         <div class="portrait">
-          <img alt="" loading="lazy" decoding="async" />
-          <span class="no-image" hidden>
-            <ImageOff size={18} aria-hidden="true" />
-            <span class="missing-label">画像なし</span>
+          <img alt="" loading="lazy" decoding="async" hidden />
+          <span class="portrait-placeholder">
+            <span class="portrait-label"><Image size={16} aria-hidden="true" />画像を見る<ExternalLink size={12} aria-hidden="true" /></span>
           </span>
         </div>
+        <details class="kibo-section kibo-basic">
+          <summary><List size={16} aria-hidden="true" />基本情報<ChevronDown class="chevron" size={18} aria-hidden="true" /></summary>
+        </details>
+        <details class="kibo-section kibo-skills">
+          <summary><Sparkles size={16} aria-hidden="true" />スキル<ChevronDown class="chevron" size={18} aria-hidden="true" /></summary>
+        </details>
       </li>
     </template>
-    {Object.entries({...elements, ...kiboTypes, クールタイム: Clock, エネルギー: Zap, 未確認: CircleQuestionMark}).map(([name, Icon]) => (
+    {Object.entries({...elements, ...kiboTypes, クールタイム: Clock, エネルギー: Zap, 未確認: CircleQuestionMark, 'skill-tab-match': Check}).map(([name, Icon]) => (
       <template data-icon={name}><Icon size={16} stroke-width={2.3} aria-hidden="true" /></template>
     ))}
     <script>

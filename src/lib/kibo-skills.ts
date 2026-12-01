@@ -1,19 +1,15 @@
-import "../styles/kibo-skill-results.css";
+import "../styles/kibo-skills.css";
 import { cloneKiboIcon, element } from "./dom";
-import { type KiboHeading, kiboHeading } from "./kibo-heading";
+import { kiboSkillModes } from "./kibo";
 import {
   type KiboFilters,
+  type KiboSearchEntry,
   type KiboSkill,
   type KiboSkillEffect,
   matchesSkillEffectTag,
   skillEffects,
 } from "./kibo-search";
 import { appendSkillFact } from "./kibo-skill-keywords";
-
-type KiboSkillResult = KiboHeading & {
-  battleSkills: KiboSkill[];
-  fightSkills: KiboSkill[];
-};
 
 const categoryNames: Record<string, string> = {
   特技: "特殊スキル",
@@ -162,7 +158,7 @@ function skillRow(skill: KiboSkill, selectedTags: string[]) {
   const row = element("li", "skill-row");
   const heading = element("div", "skill-row-heading");
   const name = skill.titleJa || skill.title;
-  const title = element("h4", "skill-title", name);
+  const title = element("h3", "skill-title", name);
   if (!skill.titleJa && name !== "特性") title.lang = "zh-CN";
   const identity = element("div", "skill-identity");
   identity.append(title);
@@ -198,44 +194,111 @@ function skillRow(skill: KiboSkill, selectedTags: string[]) {
   return row;
 }
 
-function skillGroup(
-  mode: "battle" | "fight",
-  skills: KiboSkill[],
-  selectedTags: string[],
-) {
-  const group = element("div", "skill-group");
-  group.dataset.mode = mode;
-  const rows = element("ul", "skill-rows");
-  rows.append(...skills.map((skill) => skillRow(skill, selectedTags)));
-  group.append(
-    element(
-      "h3",
-      "skill-mode",
-      mode === "battle" ? "キボ戦闘スキル" : "キボファイトスキル",
-    ),
-    rows,
-  );
-  return group;
-}
+export function setupKiboSkills(
+  details: HTMLDetailsElement,
+  kibo: KiboSearchEntry,
+  id: string,
+  label: string,
+): (filters: KiboFilters) => void {
+  const tabList = element("div", "skill-tabs");
+  tabList.setAttribute("role", "tablist");
+  tabList.setAttribute("aria-label", label);
+  details.append(tabList);
 
-export function renderKiboSkillResults(
-  list: HTMLUListElement,
-  results: KiboSkillResult[],
-  {
-    battleEffects,
-    fightEffects,
-  }: Pick<KiboFilters, "battleEffects" | "fightEffects">,
-): void {
-  list.classList.add("kibo-skill-results");
-  const items = results.map((kibo) => {
-    const { battleSkills, fightSkills } = kibo;
-    const item = element("li", "skill-result");
-    item.append(kiboHeading(kibo));
-    if (battleEffects.values.length && battleSkills.length)
-      item.append(skillGroup("battle", battleSkills, battleEffects.values));
-    if (fightEffects.values.length && fightSkills.length)
-      item.append(skillGroup("fight", fightSkills, fightEffects.values));
-    return item;
+  let selected = 0;
+  const modes = kiboSkillModes.map(({ key, title, skills }, index) => {
+    const button = element("button", "skill-tab", title);
+    const panel = element("div", "skill-panel");
+    button.type = "button";
+    button.id = `${id}-${key}-tab`;
+    panel.id = `${id}-${key}-panel`;
+    button.dataset.mode = panel.dataset.mode = key;
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-controls", panel.id);
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", button.id);
+    panel.tabIndex = 0;
+
+    const indicator = element("span", "skill-tab-match");
+    indicator.hidden = true;
+    indicator.setAttribute("aria-hidden", "true");
+    const icon = cloneKiboIcon("skill-tab-match");
+    if (icon) indicator.append(icon);
+    button.append(indicator);
+    tabList.append(button);
+    details.append(panel);
+
+    let tags: string[] = [];
+    function render() {
+      if (panel.firstElementChild) return;
+      if (kibo[skills].length) {
+        const list = element("ul", "skill-rows");
+        list.append(...kibo[skills].map((skill) => skillRow(skill, tags)));
+        panel.append(list);
+      } else {
+        panel.append(element("p", "skill-empty", "未確認"));
+      }
+    }
+    function update(values: string[]) {
+      if (
+        values.length === tags.length &&
+        values.every((tag) => tags.includes(tag))
+      )
+        return;
+      tags = values;
+      indicator.hidden = tags.length === 0;
+      if (indicator.hidden) button.removeAttribute("aria-description");
+      else button.setAttribute("aria-description", "検索条件に一致");
+      panel.replaceChildren();
+    }
+
+    button.addEventListener("click", () => select(index));
+    button.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+      let next: number;
+      switch (event.key) {
+        case "ArrowLeft":
+          next = (index + modes.length - 1) % modes.length;
+          break;
+        case "ArrowRight":
+          next = (index + 1) % modes.length;
+          break;
+        case "Home":
+          next = 0;
+          break;
+        case "End":
+          next = modes.length - 1;
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+      select(next);
+      modes[next].button.focus();
+    });
+    return { key, button, panel, render, update };
   });
-  list.replaceChildren(...items);
+
+  function select(index: number) {
+    selected = index;
+    for (const [position, { button, panel }] of modes.entries()) {
+      const active = position === index;
+      button.setAttribute("aria-selected", String(active));
+      button.tabIndex = active ? 0 : -1;
+      panel.hidden = !active;
+    }
+    if (details.open) modes[selected].render();
+  }
+
+  select(0);
+  details.addEventListener("toggle", () => {
+    if (details.open) modes[selected].render();
+  });
+  return (filters) => {
+    for (const { key, update } of modes) update(filters[key].values);
+    const match = modes.findIndex(({ key }) => filters[key].values.length > 0);
+    details.open = match !== -1;
+    select(details.open ? match : 0);
+  };
 }

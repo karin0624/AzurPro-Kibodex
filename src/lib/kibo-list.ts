@@ -1,114 +1,41 @@
 import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import { cloneKiboIcon, element, requireElement } from "./dom";
+import { requireElement } from "./dom";
+import { createKiboCard, type Kibo } from "./kibo-card";
 import { setupKiboFilters } from "./kibo-filters";
-import { type KiboHeading, kiboHeading } from "./kibo-heading";
 import {
   emptyKiboFilters,
-  type KiboSearchEntry,
   kiboFilterOptions,
   matchesKibo,
 } from "./kibo-search";
-import { renderKiboSkillResults } from "./kibo-skill-results";
-
-type Kibo = KiboSearchEntry &
-  KiboHeading & {
-    imageUrl: string;
-    sourceUrl: string;
-    starColorFromBeta: boolean;
-  };
 
 const search = requireElement<HTMLInputElement>("#kibo-search");
 const clear = requireElement<HTMLButtonElement>("#clear");
 const retry = requireElement<HTMLButtonElement>("#retry");
 const list = requireElement<HTMLUListElement>("#kibo-list");
 const count = requireElement("#count");
-const starColorNote = requireElement("#star-color-note");
 const message = requireElement("#message");
-const template = requireElement<HTMLTemplateElement>("#kibo-card");
-const sourceTemplate = requireElement<HTMLTemplateElement>("#portrait-source");
 const baseUrl = new URL(
   import.meta.env.BASE_URL.replace(/\/?$/, "/"),
   location.origin,
 );
-let kibos: (Kibo & { card: HTMLLIElement })[] | undefined;
+let kibos: (Kibo & ReturnType<typeof createKiboCard>)[] | undefined;
 let filters = emptyKiboFilters();
-
-function kiboType(name: string) {
-  const chip = element("span", "kibo-type");
-  chip.dataset.trait = name;
-  chip.append(element("span", "sr-only", "タイプ "));
-  const icon = cloneKiboIcon(name) ?? cloneKiboIcon("未確認");
-  if (icon) chip.append(icon);
-  chip.append(name);
-  return chip;
-}
-
-function createCard(kibo: Kibo) {
-  const { name, language, type, imageUrl, sourceUrl } = kibo;
-  const card = requireElement<HTMLLIElement>(
-    "li",
-    template.content.cloneNode(true) as DocumentFragment,
-  );
-  card.prepend(kiboHeading(kibo));
-  if (language === "zh-CN") {
-    const silhouette = element("div", "kibo-silhouette");
-    silhouette.setAttribute("aria-hidden", "true");
-    requireElement(".portrait", card).replaceWith(silhouette);
-    return card;
-  }
-  const image = requireElement<HTMLImageElement>("img", card);
-  const articleUrl = URL.parse(sourceUrl);
-  if (articleUrl?.protocol === "https:") {
-    const source = document.createElement("a");
-    source.className = "portrait-source";
-    source.append(sourceTemplate.content.cloneNode(true));
-    source.href = articleUrl.href;
-    source.setAttribute("aria-label", `${name}の画像を出典で見る`);
-    requireElement(".missing-label", card).replaceWith(source);
-  }
-  function showMissingImage() {
-    image.hidden = true;
-    requireElement(".no-image", card).hidden = false;
-  }
-  image.addEventListener("error", showMissingImage, { once: true });
-  const portraitUrl = imageUrl && URL.parse(imageUrl, baseUrl);
-  if (
-    portraitUrl &&
-    (portraitUrl.protocol === "https:" ||
-      portraitUrl.origin === location.origin)
-  ) {
-    image.src = portraitUrl.href;
-  } else {
-    showMissingImage();
-  }
-  card.append(kiboType(type || "未確認"));
-  return card;
-}
 
 function filterKibo() {
   clear.hidden = search.value.length === 0;
   if (!kibos) return;
-  const matches = kibos.filter((kibo) =>
-    matchesKibo(kibo, search.value, filters),
-  );
-  if (
-    filters.battleEffects.values.length ||
-    filters.fightEffects.values.length
-  ) {
-    renderKiboSkillResults(list, matches, filters);
-  } else {
-    if (list.classList.contains("kibo-skill-results")) {
-      list.classList.remove("kibo-skill-results");
-      list.replaceChildren(...kibos.map(({ card }) => card));
+  let countMatches = 0;
+  for (const kibo of kibos) {
+    const matches = matchesKibo(kibo, search.value, filters);
+    kibo.card.hidden = !matches;
+    if (matches) {
+      kibo.applyFilters(filters);
+      countMatches++;
     }
-    const visible = new Set(matches);
-    for (const kibo of kibos) kibo.card.hidden = !visible.has(kibo);
   }
-  count.textContent = `${matches.length}件`;
-  starColorNote.hidden =
-    !filters.starColor || !matches.some((kibo) => kibo.starColorFromBeta);
-  message.hidden = matches.length > 0;
+  count.textContent = `${countMatches}件`;
+  message.hidden = countMatches > 0;
   message.textContent = "該当するキボはいません";
 }
 
@@ -175,9 +102,10 @@ async function loadKibo() {
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel')
           FROM kibo ORDER BY number IS NULL, number, COALESCE(name_ja, name_zh_cn)`,
       );
-      kibos = (result?.values ?? [])
-        .map(kiboFromRow)
-        .map((kibo) => ({ ...kibo, card: createCard(kibo) }));
+      kibos = (result?.values ?? []).map(kiboFromRow).map((kibo, index) => ({
+        ...kibo,
+        ...createKiboCard(kibo, index, baseUrl),
+      }));
     } finally {
       db.close();
     }

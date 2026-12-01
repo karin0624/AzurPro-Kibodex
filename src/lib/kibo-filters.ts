@@ -1,4 +1,5 @@
 import { cloneKiboIcon, element, requireElement } from "./dom";
+import { kiboSkillModes } from "./kibo";
 import {
   emptyKiboFilters,
   type KiboFilterOptions,
@@ -11,10 +12,7 @@ export const filterControls = {
     { key: "elements", title: "属性" },
     { key: "jobs", title: "職種" },
   ],
-  skills: [
-    { key: "battleEffects", title: "キボ戦闘スキル" },
-    { key: "fightEffects", title: "キボファイトスキル" },
-  ],
+  skills: kiboSkillModes,
   fields: [
     { key: "growthStage", title: "成長段階", options: "growthStages" },
     {

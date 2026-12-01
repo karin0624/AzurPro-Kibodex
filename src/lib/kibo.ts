@@ -22,6 +22,11 @@ export const kiboJobs = {
   11: "鍛造",
 } as const;
 
+export const kiboSkillModes = [
+  { key: "battleEffects", title: "キボ戦闘スキル", skills: "battleSkills" },
+  { key: "fightEffects", title: "キボファイトスキル", skills: "fightSkills" },
+] as const;
+
 export function normalizeKiboName(name: string): string {
   return name
     .normalize("NFKC")

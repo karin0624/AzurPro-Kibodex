@@ -8,7 +8,7 @@ flowchart LR
     SQLite --> Pages
     Pages --> Browser[ブラウザの SQL.js と WebAssembly]
     Browser --> Search[名前・属性・職種・スキル効果などの絞り込み]
-    Search --> Kibodex[キボ一覧]
-    Search --> Skills[該当キボのモード別スキル]
+    Search --> Kibodex[検索条件に応じて展開するキボカード]
+    Kibodex --> Skills[キボ戦闘スキルとキボファイトスキルのタブ]
     Skills --> Keywords[効果の用語説明]
 ```

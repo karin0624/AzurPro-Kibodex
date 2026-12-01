@@ -1,4 +1,9 @@
-import { kiboElements, kiboJobs, matchesKiboName } from "./kibo.ts";
+import {
+  kiboElements,
+  kiboJobs,
+  kiboSkillModes,
+  matchesKiboName,
+} from "./kibo.ts";
 
 const jobOrder = Object.values(kiboJobs);
 
@@ -193,7 +198,7 @@ function matchesSelection(
   );
 }
 
-function availability(value: boolean | null) {
+export function availability(value: boolean | null) {
   if (value === null) return "unknown";
   return value ? "yes" : "no";
 }
@@ -236,8 +241,9 @@ export function matchesKibo(
     (!filters.starColor ||
       availability(kibo.starColor) === filters.starColor) &&
     (!filters.type || kibo.type === filters.type) &&
-    matchesEffects(kibo.battleSkills, filters.battleEffects) &&
-    matchesEffects(kibo.fightSkills, filters.fightEffects)
+    kiboSkillModes.every(({ key, skills }) =>
+      matchesEffects(kibo[skills], filters[key]),
+    )
   );
 }
 
@@ -247,6 +253,10 @@ function sortedOptions(values: string[], order: Iterable<string>) {
     ...Array.from(order).filter((value) => remaining.delete(value)),
     ...Array.from(remaining).sort((a, b) => a.localeCompare(b, "ja")),
   ];
+}
+
+export function sortedKiboJobs(jobs: string[]) {
+  return sortedOptions(jobs, jobOrder);
 }
 
 function effectOptions(skills: KiboSkill[]): SkillEffectOptionCategory[] {
@@ -292,10 +302,7 @@ export function kiboFilterOptions(kibos: KiboSearchEntry[]): KiboFilterOptions {
       kibos.flatMap((kibo) => kibo.elements),
       kiboElements,
     ),
-    jobs: sortedOptions(
-      kibos.flatMap((kibo) => kibo.jobs),
-      jobOrder,
-    ),
+    jobs: sortedKiboJobs(kibos.flatMap((kibo) => kibo.jobs)),
     growthStages: ["幼体期", "成長期", "成熟期", "超限体"].filter((stage) =>
       stages.has(stage),
     ),
