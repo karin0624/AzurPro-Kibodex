@@ -35,16 +35,11 @@
 }
 
 .skill-match {
-  display: inline-block;
-  max-width: 100%;
-  padding-inline: 0.35em;
-  border-inline-start: 2px solid #8254a3;
   background: #eee5f7;
   color: #4e3562;
 }
 
-.skill-rows,
-.skill-level-facts {
+.skill-rows {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -131,19 +126,25 @@
   background: #e6eee4;
 }
 
-.skill-level-facts {
+.skill-level-content {
+  min-width: 0;
   color: #374d49;
   font-size: 0.94rem;
   line-height: 1.65;
 }
 
+.skill-level-content p {
+  margin: 0;
+}
+
+.skill-description {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .skill-amount {
   color: #285950;
   font-variant-numeric: tabular-nums;
-}
-
-.skill-fact + .skill-fact {
-  margin-top: 0.18rem;
 }
 
 .skill-details {
@@ -179,7 +180,7 @@
   min-width: 3.3rem;
 }
 
-.skill-level .skill-level-facts {
+.skill-level .skill-level-content {
   font-size: 0.85rem;
 }
 

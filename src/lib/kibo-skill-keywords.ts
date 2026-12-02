@@ -7,7 +7,7 @@ if (!("interestForElement" in HTMLButtonElement.prototype)) {
 
 let nextKeywordId = 0;
 
-function appendKeyword(target: HTMLElement, term: string, definition: string) {
+function keyword(term: string, definition: string) {
   const id = `skill-keyword-${++nextKeywordId}`;
   const trigger = element("button", "skill-keyword", term);
   trigger.type = "button";
@@ -20,10 +20,10 @@ function appendKeyword(target: HTMLElement, term: string, definition: string) {
   tooltip.id = id;
   tooltip.setAttribute("role", "tooltip");
   tooltip.setAttribute("popover", "auto");
-  target.append(trigger, tooltip);
+  return { trigger, tooltip };
 }
 
-function appendFactText(target: HTMLElement, text: string, primary: boolean) {
+function appendText(target: HTMLElement, text: string, primary: boolean) {
   if (!primary) {
     target.append(text);
     return;
@@ -35,21 +35,61 @@ function appendFactText(target: HTMLElement, text: string, primary: boolean) {
   }
 }
 
-export function appendSkillFact(
+function matchRanges(text: string, matches: string[]) {
+  const ranges: { start: number; end: number }[] = [];
+  for (const match of new Set(matches)) {
+    if (!match) continue;
+    for (
+      let start = text.indexOf(match);
+      start !== -1;
+      start = text.indexOf(match, start + match.length)
+    ) {
+      ranges.push({ start, end: start + match.length });
+    }
+  }
+  const merged: typeof ranges = [];
+  for (const range of ranges.sort((a, b) => a.start - b.start)) {
+    const previous = merged.at(-1);
+    if (previous && range.start < previous.end)
+      previous.end = Math.max(previous.end, range.end);
+    else merged.push(range);
+  }
+  return merged;
+}
+
+export function appendSkillDescription(
   target: HTMLElement,
   text: string,
   primary: boolean,
+  matches: string[],
   keywords: Readonly<Record<string, string>> = {},
 ) {
   const terms = Object.keys(keywords)
     .sort((a, b) => b.length - a.length)
     .map((term) => term.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
-  const parts = terms.length
-    ? text.split(new RegExp(`(${terms.join("|")})`, "u"))
-    : [text];
-  for (const part of parts) {
-    if (Object.hasOwn(keywords, part))
-      appendKeyword(target, part, keywords[part]);
-    else appendFactText(target, part, primary);
+  const pattern = terms.length ? new RegExp(`(${terms.join("|")})`, "u") : null;
+  const seen = new Set<string>();
+  const description = element("p", "skill-description");
+  target.append(description);
+
+  function appendDescriptionText(node: HTMLElement, chunk: string) {
+    for (const part of pattern ? chunk.split(pattern) : [chunk]) {
+      if (Object.hasOwn(keywords, part) && !seen.has(part)) {
+        const { trigger, tooltip } = keyword(part, keywords[part]);
+        node.append(trigger);
+        target.append(tooltip);
+        seen.add(part);
+      } else appendText(node, part, primary);
+    }
   }
+
+  let offset = 0;
+  for (const { start, end } of matchRanges(text, matches)) {
+    appendDescriptionText(description, text.slice(offset, start));
+    const mark = element("mark", "skill-match");
+    appendDescriptionText(mark, text.slice(start, end));
+    description.append(mark);
+    offset = end;
+  }
+  appendDescriptionText(description, text.slice(offset));
 }

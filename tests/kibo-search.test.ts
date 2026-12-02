@@ -113,13 +113,19 @@ test("成長段階の以上・以下は境界を含み、段階を指定する�
 test("複数の戦闘スキルでANDを満たし、ファイトの効果は別に照合する", () => {
   const damage = {
     id: "1",
-    title: "浮遊連弾",
+    titleJa: "浮遊連弾",
+    category: "skill" as const,
     variants: [
       {
         levels: [
           {
+            description: "エネミーに木属性ダメージを与える。",
             effects: [
-              { tag: "ダメージ", category: "攻撃" as const, detail: "木属性" },
+              {
+                tag: "ダメージ",
+                category: "攻撃" as const,
+                text: "エネミーに木属性ダメージを与える。",
+              },
             ],
           },
         ],
@@ -128,16 +134,18 @@ test("複数の戦闘スキルでANDを満たし、ファイトの効果は別�
   };
   const mark = {
     id: "2",
-    title: "マッシュ",
+    titleJa: "マッシュ",
+    category: "special" as const,
     variants: [
       {
         levels: [
           {
+            description: "さらに味方全員に木の刻印を1つ付与する。",
             effects: [
               {
                 tag: "木の刻印付与",
                 category: "刻印" as const,
-                detail: "味方全体に木の刻印を1枚付与",
+                text: "さらに味方全員に木の刻印を1つ付与する。",
               },
             ],
           },
@@ -164,7 +172,17 @@ test("複数の戦闘スキルでANDを満たし、ファイトの効果は別�
 });
 
 function skillWithEffects(effects: KiboSkillEffect[]) {
-  return { title: "スキル", variants: [{ levels: [{ effects }] }] };
+  return {
+    titleJa: "スキル",
+    category: "skill" as const,
+    variants: [
+      {
+        levels: [
+          { description: effects.map(({ text }) => text).join(""), effects },
+        ],
+      },
+    ],
+  };
 }
 
 test("対象別のHP回復は敵味方全員の回復に一致し、別の効果とは区別する", () => {
@@ -187,7 +205,7 @@ test("対象別のHP回復は敵味方全員の回復に一致し、別の効果
     mode: "and",
   };
   const skill = (tag: string) =>
-    skillWithEffects([{ tag, category: "回復", detail: tag }]);
+    skillWithEffects([{ tag, category: "回復", text: tag }]);
   assert.equal(
     matchesKibo(
       { ...kibo, battleSkills: [skill("敵味方全員のHP回復")] },
@@ -206,16 +224,16 @@ test("対象別のHP回復は敵味方全員の回復に一致し、別の効果
 
 test("属性・職種・効果を元データの登場順にかかわらず一定の順で表示する", () => {
   const effects = skillWithEffects([
-    { tag: "天候変化", category: "その他", detail: "" },
-    { tag: "湿気消費", category: "特殊スタック", detail: "" },
-    { tag: "縁獲得", category: "特殊スタック", detail: "" },
-    { tag: "水の刻印消費", category: "刻印", detail: "" },
-    { tag: "木の刻印付与", category: "刻印", detail: "" },
-    { tag: "風の刻印消費", category: "刻印", detail: "" },
-    { tag: "配置コスト回復", category: "回復", detail: "" },
-    { tag: "敵味方全員のHP回復", category: "回復", detail: "" },
-    { tag: "火の刻印付与", category: "刻印", detail: "" },
-    { tag: "ダメージ", category: "攻撃", detail: "" },
+    { tag: "天候変化", category: "その他", text: "" },
+    { tag: "湿気消費", category: "特殊スタック", text: "" },
+    { tag: "縁獲得", category: "特殊スタック", text: "" },
+    { tag: "水の刻印消費", category: "刻印", text: "" },
+    { tag: "木の刻印付与", category: "刻印", text: "" },
+    { tag: "風の刻印消費", category: "刻印", text: "" },
+    { tag: "配置コスト回復", category: "回復", text: "" },
+    { tag: "敵味方全員のHP回復", category: "回復", text: "" },
+    { tag: "火の刻印付与", category: "刻印", text: "" },
+    { tag: "ダメージ", category: "攻撃", text: "" },
   ]);
   const options = kiboFilterOptions([
     {
