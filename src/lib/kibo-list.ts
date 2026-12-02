@@ -1,7 +1,11 @@
 import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { element, requireElement } from "./dom";
-import { filterControls, setupKiboFilters } from "./kibo-filters";
+import {
+  filterControls,
+  setupKiboFilters,
+  writeKiboFilterParams,
+} from "./kibo-filters";
 import { openKiboHabitat } from "./kibo-habitat";
 import { type KiboHabitat, loadHabitats } from "./kibo-habitat-data";
 import { type KiboHeading, kiboHeading } from "./kibo-heading";
@@ -40,6 +44,9 @@ const baseUrl = new URL(
 let kibos: (Kibo & ReturnType<typeof createCard>)[] | undefined;
 let filters = emptyKiboFilters();
 let filterRevision = 0;
+let restoreFilters: ReturnType<typeof setupKiboFilters> | undefined;
+const searchEditInterval = 500;
+let lastSearchInput = -Infinity;
 
 function setPortrait(card: HTMLLIElement, { name, sourceUrl, gameId }: Kibo) {
   const label = requireElement(".portrait-label", card);
@@ -158,6 +165,52 @@ function criteriaChanged(next: KiboFilters) {
   );
 }
 
+function updateFilters(next: KiboFilters) {
+  if (criteriaChanged(next)) filterRevision++;
+  filters = next;
+  filterKibo();
+}
+
+function updateSearchUrl(
+  update: (params: URLSearchParams) => void,
+  replace = false,
+) {
+  const url = new URL(location.href);
+  const previous = url.searchParams.toString();
+  update(url.searchParams);
+  if (url.searchParams.toString() === previous) return false;
+  if (replace) history.replaceState(null, "", url);
+  else history.pushState(null, "", url);
+  return true;
+}
+
+function endSearchEdit() {
+  lastSearchInput = -Infinity;
+}
+
+function updateNameSearch(replace = false) {
+  filterKibo();
+  return updateSearchUrl((params) => {
+    if (search.value) params.set("q", search.value);
+    else params.delete("q");
+  }, replace);
+}
+
+function recordSearchInput() {
+  const now = performance.now();
+  if (updateNameSearch(now - lastSearchInput < searchEditInterval)) {
+    lastSearchInput = now;
+  }
+}
+
+function restoreSearchUrl() {
+  endSearchEdit();
+  const params = new URLSearchParams(location.search);
+  search.value = params.get("q") ?? "";
+  if (restoreFilters) updateFilters(restoreFilters(params));
+  else filterKibo();
+}
+
 function kiboFromRow(
   [
     number,
@@ -235,23 +288,34 @@ async function loadKibo() {
       db.close();
     }
     list.replaceChildren(...kibos.map(({ card }) => card));
-    setupKiboFilters(kiboFilterOptions(kibos), (next) => {
-      if (criteriaChanged(next)) filterRevision++;
-      filters = next;
-      filterKibo();
+    restoreFilters = setupKiboFilters(kiboFilterOptions(kibos), (next) => {
+      endSearchEdit();
+      updateFilters(next);
+      updateSearchUrl((params) => writeKiboFilterParams(params, next));
     });
-    filterKibo();
+    updateFilters(restoreFilters(new URLSearchParams(location.search)));
   } catch {
     message.textContent = "図鑑を読み込めませんでした";
     retry.hidden = false;
   }
 }
 
-search.addEventListener("input", filterKibo);
+search.addEventListener("input", (event) => {
+  if (event instanceof InputEvent && event.isComposing) filterKibo();
+  else recordSearchInput();
+});
+search.addEventListener("compositionend", recordSearchInput);
+search.addEventListener("blur", endSearchEdit);
+search.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.isComposing) endSearchEdit();
+});
 clear.addEventListener("click", () => {
+  endSearchEdit();
   search.value = "";
-  filterKibo();
+  updateNameSearch();
   search.focus();
 });
 retry.addEventListener("click", () => location.reload());
+window.addEventListener("popstate", restoreSearchUrl);
+restoreSearchUrl();
 void loadKibo();

@@ -105,6 +105,122 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   expect(imageOrigins).toEqual(new Set([new URL(page.url()).origin]));
 });
 
+test("名前検索の URL を再読み込みと戻る・進むで復元できる", async ({
+  page,
+}) => {
+  await page.goto("./?ref=kibodex#count");
+  const start = page.url();
+  const search = page.getByRole("searchbox");
+  await search.click();
+  await search.dispatchEvent("compositionend", { data: "" });
+  await search.pressSequentially("しゅね");
+  await expect(kiboCard(page, "シュネルフ")).toBeVisible();
+  const first = new URL(start);
+  first.searchParams.set("q", "しゅね");
+  await expect(page).toHaveURL(first.href);
+
+  await search.press("Enter");
+  await search.fill("焰哞哞");
+  const second = new URL(start);
+  second.searchParams.set("q", "焰哞哞");
+  await expect(page).toHaveURL(second.href);
+  await page.reload();
+  await expect(search).toHaveValue("焰哞哞");
+  await expect(kiboCard(page, "モーモ")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("1件");
+
+  await page.getByRole("button", { name: "検索をクリア" }).click();
+  await expect(page).toHaveURL(start);
+  await page.goBack();
+  await expect(search).toHaveValue("焰哞哞");
+  await page.goBack();
+  await expect(search).toHaveValue("しゅね");
+  await expect(kiboCard(page, "シュネルフ")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(start);
+  await expect(search).toHaveValue("");
+  await page.goForward();
+  await expect(page).toHaveURL(first.href);
+  await expect(search).toHaveValue("しゅね");
+});
+
+test("適用した絞り込み条件を URL から復元し、解除とリセットを取り消せる", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const search = page.getByRole("searchbox");
+  const open = page.getByRole("button", { name: "絞り込み" });
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const applied = page.getByRole("list", { name: "検索条件" });
+  const apply = dialog.getByRole("button", { name: "検索" });
+  const mode = dialog.getByLabel("属性の一致条件");
+  const comparison = dialog.getByLabel("成長段階の比較条件");
+  const wood = dialog.getByRole("checkbox", { name: "木", exact: true });
+  const water = dialog.getByRole("checkbox", { name: "水", exact: true });
+  const mark = dialog.getByRole("checkbox", { name: "木の刻印付与" });
+  const removeWater = applied.getByRole("button", { name: "属性「水」を解除" });
+
+  const searchUrl = new URL(page.url());
+  searchUrl.searchParams.set("q", "キャベッコ");
+  await search.fill("キャベッコ");
+  await expect(page).toHaveURL(searchUrl.href);
+  await open.click();
+  await wood.check();
+  await water.check();
+  await mode.selectOption("or");
+  await dialog.getByLabel("成長段階", { exact: true }).selectOption("幼体期");
+  await comparison.selectOption("以上");
+  await dialog.getByText("キボ戦闘スキル", { exact: true }).click();
+  await mark.check();
+  await apply.click();
+  await expect(page).toHaveURL((url) => url.searchParams.has("battleEffects"));
+  const filteredUrl = page.url();
+  const params = new URL(filteredUrl).searchParams;
+  expect(params.getAll("elements")).toEqual(["木", "水"]);
+  expect(params.get("elementsMode")).toBe("or");
+  expect(params.get("growthStageComparison")).toBe("以上");
+  expect(params.get("battleEffects")).toBe("木の刻印付与");
+
+  await page.reload();
+  await expect(search).toHaveValue("キャベッコ");
+  await expect(page.getByRole("status")).toHaveText("2件");
+  await expect(
+    kiboCard(page, "キャベッコ").getByText("幼体期", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(applied.getByText("幼体期以上", { exact: true })).toBeVisible();
+  await open.click();
+  await expect(mode).toHaveValue("or");
+  await expect(comparison).toHaveValue("以上");
+  await expect(wood).toBeChecked();
+  await expect(water).toBeChecked();
+  await dialog.getByText("キボ戦闘スキル", { exact: true }).click();
+  await expect(mark).toBeChecked();
+  await apply.click();
+  await expect(page).toHaveURL(filteredUrl);
+
+  await open.click();
+  await mode.selectOption("and");
+  await dialog.getByRole("button", { name: "閉じる" }).click();
+  await expect(page).toHaveURL(filteredUrl);
+  await removeWater.click();
+  await expect(removeWater).toBeHidden();
+  await page.getByRole("button", { name: "リセット", exact: true }).click();
+  await expect(page).toHaveURL(searchUrl.href);
+  await expect(applied).toBeHidden();
+
+  await page.goBack();
+  await expect(applied).toBeVisible();
+  await expect(removeWater).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(filteredUrl);
+  await expect(removeWater).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(searchUrl.href);
+  await expect(applied).toBeHidden();
+  await page.goForward();
+  await expect(removeWater).toBeVisible();
+});
+
 test("画像の読み込みに失敗しても詳細へのリンクを表示する", async ({ page }) => {
   await page.route("**/kibo-images/500748.webp", (route) =>
     route.fulfill({ status: 404 }),
