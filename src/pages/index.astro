@@ -1,6 +1,6 @@
 ---
 import '@fontsource-variable/noto-sans-jp'
-import { ChevronDown, Clock, Crosshair, ExternalLink, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, Search, Swords, X, Zap } from '@lucide/astro'
+import { BookOpen, ChevronDown, Clock, Crosshair, ExternalLink, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, Search, Swords, X, Zap } from '@lucide/astro'
 import imageSources from '../../data/kibo-image-sources.json'
 import KiboFilters from '../components/KiboFilters.astro'
 import KiboHabitat from '../components/KiboHabitat.astro'
@@ -34,7 +34,7 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
   <body>
     <main>
       <header>
-        <h1>{pageTitle}</h1>
+        <h1><BookOpen size={22} aria-hidden="true" />{pageTitle}</h1>
       </header>
       <div class="kibo-search-controls">
         <search class="search">
@@ -54,7 +54,7 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
         <noscript><p>図鑑の表示には JavaScript を有効にしてください。</p></noscript>
       </section>
       <footer>
-        <span>出典</span>
+        <span class="sources-label">出典</span>
         <a href="https://game8.jp/azurpromilia/844653" target="_blank" rel="noopener">Game8</a>
         <a href="https://game-tier.com/azurpromilia/azupro-kibo/" target="_blank" rel="noopener">Game-Tier</a>
         <a href="https://azurpromiliadb.com/ja/kibo" target="_blank" rel="noopener">Azur Promilia Database</a>

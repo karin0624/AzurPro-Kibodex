@@ -20,10 +20,17 @@ main {
   padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem;
 }
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0 0 1rem;
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.45;
+}
+h1 > svg {
+  flex: none;
+  color: #3e6568;
 }
 .kibo-search-controls {
   display: grid;
@@ -445,9 +452,8 @@ footer {
   color: #516b6c;
   font-size: 0.875rem;
 }
-footer span {
-  font-weight: bold;
-  margin-right: 0.6rem;
+.sources-label {
+  font-weight: 500;
 }
 footer a {
   color: inherit;
