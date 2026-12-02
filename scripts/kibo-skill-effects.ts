@@ -27,9 +27,9 @@ const stats: Record<string, string> = {
   造成的伤害: "与ダメージ",
   奇波特技伤害: "特殊スキルダメージ",
   奇波特技造成的伤害: "特殊スキルダメージ",
-  治疗效果: "回復効果",
-  受治疗效果: "被回復効果",
-  获得的治疗效果: "被回復効果",
+  治疗效果: "HP回復効果",
+  受治疗效果: "受けるHP回復効果",
+  获得的治疗效果: "受けるHP回復効果",
   能量恢复效率: "エネルギー回復効率",
 };
 const statNames = Object.keys(stats)
@@ -358,7 +358,7 @@ function activationCondition(
   const casts = /^每施放(\d+)次本技能/.exec(clause);
   if (casts) return `このスキルを${casts[1]}回発動するごとに`;
   if (clause === "生命值全满的友方奇波受到治疗时")
-    return `${previous.includes("当自身在场") ? "自身が場にいる間、" : ""}HPが満タンの味方キボが回復を受けた時`;
+    return `${previous.includes("当自身在场") ? "自身が場にいる間、" : ""}HPが満タンの味方キボがHP回復を受けた時`;
   if (clause === "命中敌方后分裂为多颗种子并爆炸")
     return "種が敵に命中し、複数の種に分裂して爆発した時";
   if (clause === "命中敌方后一定时间内爆炸") {
@@ -702,9 +702,9 @@ export function readSkillEffects(
               .join("・");
         const sustained = Boolean(frequency || eachProjectile);
         add("ダメージ", "攻撃", damage, sustained);
-        if (clearsWet) add("湿気解除", "その他", damage, sustained);
+        if (clearsWet) add("湿気解除", "特殊スタック", damage, sustained);
         if (consumesWet && lead.includes("水龙卷"))
-          add("湿気消費", "その他", damage, sustained);
+          add("湿気消費", "特殊スタック", damage, sustained);
       }
       if (/架势槽造成[^，。]*伤害/.test(clause)) {
         const amount = clause.includes("大量") ? "大きな" : "";
@@ -748,11 +748,11 @@ export function readSkillEffects(
         const healed = hpRecipient(clause, previousClause, skillId);
         const tag =
           healed === "自身"
-            ? "自身HP回復"
+            ? "自身のHP回復"
             : healed === "敵"
-              ? "敵HP回復"
+              ? "敵のHP回復"
               : healed
-                ? "味方HP回復"
+                ? "味方のHP回復"
                 : "HP回復";
         const count =
           /恢复(至多|最多)?(\d+)次/.exec(clause) ??
@@ -812,7 +812,7 @@ export function readSkillEffects(
         add(tag, "回復", detail, true, recoveryCondition);
         if (waterRing && tail === "自身恢复效果翻倍")
           add(
-            "自身HP回復",
+            "自身のHP回復",
             "回復",
             `水の輪が自身に命中した時・自身のHPを回復（${amount}の2倍）`,
             true,
@@ -855,7 +855,7 @@ export function readSkillEffects(
         const consumesWetHere = clause.includes("消耗「湿润」");
         const shield = `${consumesWetHere ? "自身の湿気を消費し、" : ""}${clause.includes("场上友方") ? "場にいる味方に" : target ? `${target}に` : ""}シールドを${clause.includes("额外获得") ? "追加で" : ""}付与${amount ? `（${amount}）` : ""}`;
         add("シールド付与", "強化", shield, true);
-        if (consumesWetHere) add("湿気消費", "その他", shield, true);
+        if (consumesWetHere) add("湿気消費", "特殊スタック", shield, true);
       }
       const changes = scalingBasis.test(clause)
         ? []
@@ -933,18 +933,18 @@ export function readSkillEffects(
       )
         add(
           "湿気付与",
-          "その他",
+          "特殊スタック",
           "「陰雨」で場にいる敵味方すべてのキボに毎秒湿気を付与",
           true,
         );
       if (clause.includes("消耗「湿润」") && clause.includes("水环"))
         add(
           "湿気消費",
-          "その他",
+          "特殊スタック",
           "自身の湿気を消費し、自身の位置に広がる水の輪を発生させる",
         );
       if (/使周围友方奇波获得「湿润」/.test(clause))
-        add("湿気付与", "その他", "周囲の味方キボに湿気を付与");
+        add("湿気付与", "特殊スタック", "周囲の味方キボに湿気を付与");
       if (weather?.[1] === "森息") {
         const forest =
           /「森息」[：:]使场上全体奇波[^。]*?每(\d+(?:\.\d+)?)秒恢复各自生命值上限(\d+(?:\.\d+)?)%/.exec(
@@ -952,7 +952,7 @@ export function readSkillEffects(
           );
         if (forest)
           add(
-            "敵味方全体HP回復",
+            "敵味方全員のHP回復",
             "回復",
             `「森の息吹」で場にいる敵味方全員のHPを${forest[1]}秒ごとに回復（各自の最大HPの${forest[2]}%）`,
             true,
@@ -965,7 +965,7 @@ export function readSkillEffects(
           );
         if (feast)
           add(
-            "味方HP回復",
+            "味方のHP回復",
             "回復",
             `「盛宴」を付与された敵が瀕死になった時、その敵に最も近い味方のHPを回復（対象の最大HPの${feast[1]}%）`,
           );
@@ -984,11 +984,24 @@ export function readSkillEffects(
       if (shields)
         add("シールド効果上昇", "強化", `シールド効果が${shields[1]}%上昇`);
       const layers = /(?:获得|累积)(\d+)层「(缘|未燃的怒火)」/.exec(clause);
-      if (layers)
+      if (layers) {
+        const name = keywordName(layers[2]);
         add(
-          "スタック獲得",
-          "強化",
-          `「${keywordName(layers[2])}」を${layers[1]}層獲得`,
+          `${name}獲得`,
+          "特殊スタック",
+          `「${name}」を${layers[1]}スタック獲得`,
+        );
+      }
+      if (
+        clause === "获得相同层数的「怒火」" &&
+        previousClause === "清除所有「未燃的怒火」层数"
+      )
+        add(
+          "怒火獲得",
+          "特殊スタック",
+          "「くすぶる怒火」をすべて消費して同じ数の「怒火」を獲得",
+          false,
+          "特殊スキル発動時",
         );
       if (/距离越远提高的攻击力越多/.test(clause)) {
         const limit = /至多提高(\d+(?:\.\d+)?)%/.exec(tail)?.[1];
@@ -1010,7 +1023,7 @@ export function readSkillEffects(
         const affected = /自身与敌方/.test(status[1]) ? "自身と敵に" : "";
         add(
           status[2] === "湿润" ? "湿気付与" : statuses[status[2]],
-          status[2] === "湿润" ? "その他" : "弱体・妨害",
+          status[2] === "湿润" ? "特殊スタック" : "弱体・妨害",
           `${affected}${statuses[status[2]]}を${stacks ? `${stacks}層` : ""}付与`,
           true,
         );
@@ -1027,6 +1040,11 @@ export function readSkillEffects(
   }
   const wind = windStacks(description);
   if (wind) {
+    effects.push({
+      tag: "蓄風獲得",
+      category: "特殊スタック",
+      detail: `特殊スキル発動後・「蓄風」を${wind.gain}スタック獲得・最大${wind.max}スタック`,
+    });
     for (const [stat, amount] of [
       ["特殊スキルダメージ", wind.damage],
       ["エネルギー回復量", wind.energy],

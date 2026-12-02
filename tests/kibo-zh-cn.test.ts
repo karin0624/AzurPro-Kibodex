@@ -227,7 +227,7 @@ test("戦闘・進化・育成の事実と版つき給餌情報を取り込み�
     duel.variants[0].levels[0].effects.map(
       (effect: { tag: string }) => effect.tag,
     ),
-    ["自身HP回復"],
+    ["自身のHP回復"],
   );
   assert.doesNotMatch(content, /使友方全体获得/);
   assert.deepEqual(row.facts.evolutionSteps, [
@@ -272,7 +272,7 @@ test("回復の対象と倍率の参照先を区別し、刻印の条件を付�
     readSkillEffects("使友方全体恢复本奇波生命值上限3.4%的生命值。"),
     [
       {
-        tag: "味方HP回復",
+        tag: "味方のHP回復",
         category: "回復",
         detail: "味方全体のHPを回復（このキボの最大HPの3.4%）",
       },

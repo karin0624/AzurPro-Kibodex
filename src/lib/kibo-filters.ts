@@ -4,7 +4,7 @@ import {
   element,
   requireElement,
 } from "./dom";
-import { cloneKiboMarkIcon } from "./kibo-mark-icon";
+import { kiboElementIcon } from "./kibo-element-icon";
 import {
   defaultGrowthStageComparison,
   emptyKiboFilters,
@@ -13,6 +13,7 @@ import {
   type KiboFilters,
   type KiboMarkEffect,
   type KiboSelection,
+  selectionModes,
 } from "./kibo-search";
 
 export const filterControls = {
@@ -44,7 +45,6 @@ export const filterControls = {
     },
     { key: "type", title: "タイプ", options: "types" },
   ],
-  modes: ["or", "and"],
 } as const;
 
 const selections = [...filterControls.groups, ...filterControls.skills];
@@ -54,26 +54,13 @@ const summaryOrder = [
   ...filterControls.skills,
 ];
 
-function chipIcon(name: string, mark = false) {
-  const icon = element("span", "filter-chip-icon");
-  const markIcon = mark ? cloneKiboMarkIcon(name) : undefined;
-  if (markIcon) {
-    icon.append(markIcon);
-  } else {
-    icon.dataset.trait = name;
-    const svg = cloneKiboIcon(name);
-    if (svg) icon.append(svg);
-  }
-  return icon;
-}
-
 function chip(
   name: string,
   value: string,
   caption = value,
   icon?: HTMLElement,
 ) {
-  const label = document.createElement("label");
+  const label = element("label", "filter-chip filter-choice");
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
   checkbox.name = name;
@@ -84,7 +71,7 @@ function chip(
     checkbox.setAttribute("aria-label", value);
     label.title = value;
   }
-  label.append(caption);
+  label.append(element("span", undefined, caption));
   return label;
 }
 
@@ -104,9 +91,9 @@ function summaryGroup(
     if (chips.childElementCount && mode) {
       item.append(element("span", "filter-summary-mode", mode.toUpperCase()));
     }
-    const chip = element("span", "filter-summary-chip");
-    chip.append(element("span", undefined, label ?? value));
+    const chip = element("span", "filter-chip filter-summary-chip");
     if (icon) chip.append(icon);
+    chip.append(element("span", undefined, label ?? value));
     const button = element("button", "filter-summary-remove");
     button.type = "button";
     button.setAttribute("aria-label", `${title}「${value}」を解除`);
@@ -150,16 +137,22 @@ export function setupKiboFilters(
           key,
           value,
           value,
-          key === "elements" ? chipIcon(value) : undefined,
+          key === "elements" ? kiboElementIcon(value) : undefined,
         ),
       ),
     );
   }
   for (const { key } of filterControls.skills) {
     const container = requireElement(`#kibo-options-${key}`);
-    for (const { title, groups } of options[key]) {
+    for (const { title, groups, wrapGroups } of options[key]) {
       const category = element("fieldset", "filter-effect-category");
-      category.append(element("legend", undefined, title));
+      const layout = element(
+        "div",
+        wrapGroups
+          ? "filter-effect-groups filter-stack-groups"
+          : "filter-effect-groups",
+      );
+      category.append(element("legend", undefined, title), layout);
       for (const { title, options } of groups) {
         const chips = element("div", "filter-chips");
         chips.append(
@@ -169,16 +162,16 @@ export function setupKiboFilters(
               key,
               tag,
               mark?.element ?? label,
-              mark && chipIcon(mark.element, true),
+              mark && kiboElementIcon(mark.element),
             );
           }),
         );
         if (title) {
           const group = element("fieldset", "filter-effect-group");
           group.append(element("legend", undefined, title), chips);
-          category.append(group);
+          layout.append(group);
         } else {
-          category.append(chips);
+          layout.append(chips);
         }
       }
       container.append(category);
@@ -263,12 +256,11 @@ export function setupKiboFilters(
         );
       } else if (criterion.values.length) {
         const summaryValues = criterion.values.map((value): SummaryValue => {
-          if (key === "elements") return { value, icon: chipIcon(value) };
+          if (key === "elements")
+            return { value, icon: kiboElementIcon(value) };
           const mark = marks.get(value);
           if (!mark) return { value };
-          const icon = chipIcon(mark.element, true);
-          icon.setAttribute("role", "img");
-          icon.setAttribute("aria-label", mark.element);
+          const icon = kiboElementIcon(mark.element, mark.element);
           return { value, label: `刻印${mark.action}`, icon };
         });
         groups.push(
@@ -292,7 +284,7 @@ export function setupKiboFilters(
   form.addEventListener("reset", () => {
     growthStageComparison.disabled = true;
   });
-  requireElement(".filter-close", dialog).addEventListener("click", () =>
+  requireElement(".dialog-close", dialog).addEventListener("click", () =>
     dialog.close(),
   );
   closeDialogOnBackdrop(dialog);
@@ -301,7 +293,10 @@ export function setupKiboFilters(
     const values = new FormData(form);
     const filters = emptyKiboFilters();
     for (const { key } of selections) {
-      const mode = values.get(`${key}Mode`) === "and" ? "and" : "or";
+      const selectedMode = values.get(`${key}Mode`);
+      const mode =
+        selectionModes.find((value) => value === selectedMode) ??
+        filters[key].mode;
       filters[key] = { values: values.getAll(key).map(String), mode };
     }
     for (const { key } of filterControls.fields) {

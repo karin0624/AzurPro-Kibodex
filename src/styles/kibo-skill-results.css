@@ -8,13 +8,12 @@
   min-width: 0;
   padding: 0.25rem;
   border: 0;
-  border-bottom: 3px solid transparent;
   background: transparent;
   font-size: clamp(0.78rem, 2vw, 0.9rem);
   color: #596b67;
 }
 .kibo-skills [role="tab"][aria-selected="true"] {
-  border-bottom-color: #386b61;
+  box-shadow: inset 0 -3px #386b61;
   color: #244e46;
   font-weight: 700;
 }
@@ -31,7 +30,7 @@
 .skill-identity {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0.25rem 0.65rem;
 }
 
@@ -66,7 +65,7 @@
 .skill-row-heading {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 4.1rem 3.75rem;
-  align-items: start;
+  align-items: center;
   gap: 0.4rem;
 }
 

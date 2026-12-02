@@ -1,5 +1,6 @@
 import { cloneKiboIcon, element } from "./dom";
 import { formatKiboNumber } from "./kibo";
+import { kiboElementIcon } from "./kibo-element-icon";
 
 export type KiboHeading = {
   number: string;
@@ -14,17 +15,8 @@ export function kiboHeading({ number, name, elements, type }: KiboHeading) {
   identity.append(element("h2", undefined, name));
 
   const icons = element("div", "kibo-elements");
-  for (const value of elements) {
-    const attribute = element("span", "kibo-element");
-    const label = `${value}属性`;
-    attribute.dataset.trait = value;
-    attribute.title = label;
-    attribute.setAttribute("role", "img");
-    attribute.setAttribute("aria-label", label);
-    const icon = cloneKiboIcon(value);
-    if (icon) attribute.append(icon);
-    icons.append(attribute);
-  }
+  for (const value of elements)
+    icons.append(kiboElementIcon(value, `${value}属性`));
   if (elements.length) identity.append(icons);
   const meta = element("div", "kibo-meta");
   if (number) meta.append(element("span", "number", formatKiboNumber(number)));

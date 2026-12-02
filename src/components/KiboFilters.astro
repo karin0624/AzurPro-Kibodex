@@ -1,13 +1,14 @@
 ---
 import { SlidersHorizontal, X } from '@lucide/astro'
 import { filterControls } from '../lib/kibo-filters'
-import { defaultGrowthStageComparison, growthStageComparisons } from '../lib/kibo-search'
+import { defaultGrowthStageComparison, growthStageComparisons, selectionModes } from '../lib/kibo-search'
+import DialogClose from './DialogClose.astro'
 import '../styles/kibo-filters.css'
 ---
 <div class="kibo-filters">
   <button id="kibo-filters-open" class="filter-button" type="button" aria-haspopup="dialog" disabled><SlidersHorizontal size={18} aria-hidden="true" />絞り込み</button>
   <div id="kibo-filter-summary" hidden>
-    <ul aria-label="適用中の条件"></ul>
+    <ul aria-label="検索条件"></ul>
     <button id="kibo-filter-reset" class="filter-text-button" type="button">リセット</button>
   </div>
   <template data-icon="filter-remove"><X size={16} aria-hidden="true" /></template>
@@ -15,14 +16,14 @@ import '../styles/kibo-filters.css'
     <form id="kibo-filter-form">
       <header class="filter-header">
         <h2 id="kibo-filter-title">絞り込み</h2>
-        <button class="filter-text-button filter-close" type="button" aria-label="閉じる"><X size={22} aria-hidden="true" /></button>
+        <DialogClose />
       </header>
       <div class="filter-body">
         {filterControls.groups.map(({ key, title }) => (
           <fieldset class="filter-group">
             <legend>{title}</legend>
             <select name={`${key}Mode`} class="filter-mode" aria-label={`${title}の一致条件`}>
-              {filterControls.modes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
+              {selectionModes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
             </select>
             <div class="filter-chips" id={`kibo-options-${key}`}></div>
           </fieldset>
@@ -49,7 +50,7 @@ import '../styles/kibo-filters.css'
           <details class="filter-skills">
             <summary>{title}</summary>
             <select name={`${key}Mode`} class="filter-mode" aria-label={`${title}の一致条件`}>
-              {filterControls.modes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
+              {selectionModes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
             </select>
             <div class="filter-effect-categories" id={`kibo-options-${key}`}></div>
           </details>
@@ -57,7 +58,7 @@ import '../styles/kibo-filters.css'
       </div>
       <div class="filter-actions">
         <button class="filter-text-button" type="reset">リセット</button>
-        <button class="filter-apply" type="submit">適用</button>
+        <button class="filter-search" type="submit">検索</button>
       </div>
     </form>
   </dialog>

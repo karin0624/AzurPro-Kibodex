@@ -10,7 +10,7 @@ test("特性が発動する間隔をダメージと回復の両方に適用す�
   );
   assert.deepEqual(
     effects.map(({ tag }) => tag),
-    ["ダメージ", "味方HP回復"],
+    ["ダメージ", "味方のHP回復"],
   );
   assert.ok(effects.every(({ detail }) => detail.endsWith("4秒につき最大1回")));
 });
@@ -68,7 +68,7 @@ test("最大HPを参照する回復量と対象・上限回数を保持する", 
     ),
     [
       {
-        tag: "味方HP回復",
+        tag: "味方のHP回復",
         category: "回復",
         detail: "近くの味方のHPを回復（このキボの最大HPの3.6%）・最大3回",
       },
@@ -83,7 +83,7 @@ test("キボファイト特性の対象・発動条件・累積上限を保持�
     ).map(({ detail }) => detail),
     [
       "周囲の味方の攻撃力が10%上昇",
-      "味方が木属性の場合・被回復効果が15%追加で上昇",
+      "味方が木属性の場合・受けるHP回復効果が15%追加で上昇",
     ],
   );
   assert.deepEqual(
@@ -150,6 +150,7 @@ test("蓄風のスタック条件と二つの上昇効果を保持する", () =>
   assert.deepEqual(
     readSkillEffects(description).map(({ tag, detail }) => [tag, detail]),
     [
+      ["蓄風獲得", "特殊スキル発動後・「蓄風」を1スタック獲得・最大20スタック"],
       [
         "特殊スキルダメージ上昇",
         "「蓄風」1スタックにつき特殊スキルダメージが1.5%上昇・最大20スタック",
@@ -211,14 +212,14 @@ test("暗夜襲撃は自身を回復し、回復量の計算に自身の攻撃�
     readSkillEffects(text, id).filter(({ category }) => category === "回復");
   assert.deepEqual(recovery(description, "50057401"), [
     {
-      tag: "自身HP回復",
+      tag: "自身のHP回復",
       category: "回復",
       detail: "力を溜めて爆発した時・自身のHPを回復（自身の攻撃力の100%）",
     },
   ]);
   assert.equal(
     recovery("为友方恢复100%自身攻击力的生命值。", "50057401")[0]?.tag,
-    "味方HP回復",
+    "味方のHP回復",
   );
   assert.equal(recovery("恢复100%自身攻击力的生命值。", "")[0]?.tag, "HP回復");
 });
@@ -231,15 +232,15 @@ test("波紋の即時回復を場の味方に、継続回復を自身に分け�
   assert.deepEqual(
     effects.map(({ tag, detail }) => [tag, detail]),
     [
-      ["味方HP回復", "場にいる味方のHPを回復（このキボの攻撃力の36%）"],
-      ["自身HP回復", "自身のHPを2秒ごとに回復（自身の最大HPの1%）・10秒間"],
+      ["味方のHP回復", "場にいる味方のHPを回復（このキボの攻撃力の36%）"],
+      ["自身のHP回復", "自身のHPを2秒ごとに回復（自身の最大HPの1%）・10秒間"],
     ],
   );
 });
 
 test("特殊スキルを使った味方とシールドを付与された味方を文脈から区別する", () => {
   const healing = (description: string) =>
-    readSkillEffects(description).find(({ tag }) => tag === "味方HP回復")
+    readSkillEffects(description).find(({ tag }) => tag === "味方のHP回復")
       ?.detail;
   assert.equal(
     healing("友方奇波施放奇波特技后，为其恢复本奇波攻击力15%的生命值。"),
@@ -260,7 +261,7 @@ test("胞子拡散の一回分の説明を同じ味方への継続回復にま�
     ),
     [
       {
-        tag: "味方HP回復",
+        tag: "味方のHP回復",
         category: "回復",
         detail:
           "場にいる味方のHPを毎秒回復（対象の最大HPの0.2%）・12秒間・最大3層",
@@ -279,7 +280,7 @@ test("種を拾った味方と治癒バブルを撃った先の味方を回復�
     readSkillEffects(
       "发射5粒未成熟麦种，为拾取未成熟麦种的友方恢复5%能量，并恢复等同于本奇波生命值上限0.7%的生命值。5秒后麦种成熟，为拾取成熟麦种的友方恢复8%能量，并恢复等同于本奇波生命值上限0.9%的生命值。",
     )
-      .filter(({ tag }) => tag === "味方HP回復")
+      .filter(({ tag }) => tag === "味方のHP回復")
       .map(({ detail }) => detail),
     [
       "未熟な麦の種を拾った味方のHPを回復（このキボの最大HPの0.7%）",
@@ -290,7 +291,7 @@ test("種を拾った味方と治癒バブルを撃った先の味方を回復�
     readSkillEffects(
       "向友方发射1个治愈泡泡，恢复本奇波生命值上限4.2%的生命值。",
     )[0]?.tag,
-    "味方HP回復",
+    "味方のHP回復",
   );
 });
 
@@ -301,7 +302,7 @@ test("水環が味方と自身に与える回復量の違いと発動間隔を�
   const healing = effects.filter(({ category }) => category === "回復");
   assert.deepEqual(
     healing.map(({ tag }) => tag),
-    ["味方HP回復", "自身HP回復"],
+    ["味方のHP回復", "自身のHP回復"],
   );
   assert.match(healing[1].detail, /自身に命中.*60%の2倍/);
   assert.ok(
@@ -312,13 +313,13 @@ test("水環が味方と自身に与える回復量の違いと発動間隔を�
   );
 });
 
-test("腐食のスタックによる自己回復と被回復効果の補正を区別する", () => {
+test("腐食のスタックによる自己回復と受けるHP回復効果の補正を区別する", () => {
   assert.deepEqual(
     readSkillEffects(
       "该奇波特技每次命中敌方时，自身与目标敌方每有1层「腐蚀」效果，使本奇波恢复自身3%攻击力的生命值。",
     )[0],
     {
-      tag: "自身HP回復",
+      tag: "自身のHP回復",
       category: "回復",
       detail:
         "特殊スキルが敵に命中した時、自身とその敵の腐食1スタックにつき・自身のHPを回復（自身の攻撃力の3%）",
@@ -328,7 +329,7 @@ test("腐食のスタックによる自己回復と被回復効果の補正を�
     readSkillEffects(
       "使水属性友方获得「受治疗效果提高·小」效果，获得的治疗效果提高4%，持续16秒。",
     ).map(({ tag, category }) => [tag, category]),
-    [["被回復効果上昇", "強化"]],
+    [["受けるHP回復効果上昇", "強化"]],
   );
   assert.deepEqual(
     readSkillEffects(
@@ -346,7 +347,7 @@ test("天候が回復する全員と盛宴を付与した敵の近くで回復�
   assert.deepEqual(readSkillEffects(`${forest}\n${feast}`), []);
   assert.equal(
     readSkillEffects(`将天气变为「森息」，持续30秒。\n${forest}`).find(
-      ({ tag }) => tag === "敵味方全体HP回復",
+      ({ tag }) => tag === "敵味方全員のHP回復",
     )?.detail,
     "「森の息吹」で場にいる敵味方全員のHPを2秒ごとに回復（各自の最大HPの0.2%）・30秒間",
   );
@@ -354,7 +355,7 @@ test("天候が回復する全員と盛宴を付与した敵の近くで回復�
     readSkillEffects(
       "连续爪击敌方，至多造成318%攻击力的地属性伤害，并赋予其「盛宴」效果，持续10秒。\n" +
         feast,
-    ).find(({ tag }) => tag === "味方HP回復")?.detail,
+    ).find(({ tag }) => tag === "味方のHP回復")?.detail,
     "「盛宴」を付与された敵が瀕死になった時、その敵に最も近い味方のHPを回復（対象の最大HPの25%）",
   );
 });
@@ -382,7 +383,7 @@ test("明示された回復対象を維持し、回復専用の条件を後続�
     readSkillEffects("恢复自身的生命值。每次恢复友方的生命值。").map(
       ({ tag }) => tag,
     ),
-    ["自身HP回復", "味方HP回復"],
+    ["自身のHP回復", "味方のHP回復"],
   );
   assert.equal(
     readSkillEffects("恢复自身生命值上限5%的生命值。")[0]?.tag,
@@ -605,7 +606,7 @@ test("爆発の命中対象数と解除したスタック数を、それぞれ�
   );
   assert.deepEqual(
     pollen.map((e) => e.tag),
-    ["ダメージ", "味方HP回復"],
+    ["ダメージ", "味方のHP回復"],
   );
   assert.ok(
     pollen.every((e) => e.detail.includes("解除した腐食1スタックにつき")),

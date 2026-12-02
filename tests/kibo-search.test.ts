@@ -167,52 +167,53 @@ function skillWithEffects(effects: KiboSkillEffect[]) {
   return { title: "スキル", variants: [{ levels: [{ effects }] }] };
 }
 
-test("HP回復は味方・自身・敵味方全体のHP回復を含み、別の回復とは区別する", () => {
-  for (const tag of [
-    "HP回復",
-    "味方HP回復",
-    "自身HP回復",
-    "敵味方全体HP回復",
-  ]) {
-    assert.equal(matchesSkillEffectTag(tag, "HP回復"), true);
-  }
-  for (const tag of [
-    "エネルギー回復",
-    "配置コスト回復",
-    "被回復効果上昇",
-    "敵HP回復",
-  ]) {
-    assert.equal(matchesSkillEffectTag(tag, "HP回復"), false);
+test("対象別のHP回復は敵味方全員の回復に一致し、別の効果とは区別する", () => {
+  for (const target of ["味方のHP回復", "自身のHP回復"]) {
+    assert.equal(matchesSkillEffectTag(target, target), true);
+    assert.equal(matchesSkillEffectTag("敵味方全員のHP回復", target), true);
+    for (const tag of [
+      "HP回復",
+      "エネルギー回復",
+      "配置コスト回復",
+      "受けるHP回復効果上昇",
+      "敵のHP回復",
+    ]) {
+      assert.equal(matchesSkillEffectTag(tag, target), false);
+    }
   }
   const filters = emptyKiboFilters();
-  filters.battleEffects = { values: ["味方HP回復", "自身HP回復"], mode: "and" };
+  filters.battleEffects = {
+    values: ["味方のHP回復", "自身のHP回復"],
+    mode: "and",
+  };
   const skill = (tag: string) =>
     skillWithEffects([{ tag, category: "回復", detail: tag }]);
   assert.equal(
     matchesKibo(
-      { ...kibo, battleSkills: [skill("敵味方全体HP回復")] },
+      { ...kibo, battleSkills: [skill("敵味方全員のHP回復")] },
       "",
       filters,
     ),
     true,
   );
-  const self = { ...kibo, battleSkills: [skill("自身HP回復")] };
+  const self = { ...kibo, battleSkills: [skill("自身のHP回復")] };
   assert.equal(matchesKibo(self, "", filters), false);
   filters.battleEffects.mode = "or";
   assert.equal(matchesKibo(self, "", filters), true);
-  filters.fightEffects.values = ["HP回復"];
+  filters.fightEffects.values = ["自身のHP回復"];
   assert.equal(matchesKibo(self, "", filters), false);
 });
 
 test("属性・職種・効果を元データの登場順にかかわらず一定の順で表示する", () => {
   const effects = skillWithEffects([
     { tag: "天候変化", category: "その他", detail: "" },
-    { tag: "湿気消費", category: "その他", detail: "" },
+    { tag: "湿気消費", category: "特殊スタック", detail: "" },
+    { tag: "縁獲得", category: "特殊スタック", detail: "" },
     { tag: "水の刻印消費", category: "刻印", detail: "" },
     { tag: "木の刻印付与", category: "刻印", detail: "" },
     { tag: "風の刻印消費", category: "刻印", detail: "" },
     { tag: "配置コスト回復", category: "回復", detail: "" },
-    { tag: "敵味方全体HP回復", category: "回復", detail: "" },
+    { tag: "敵味方全員のHP回復", category: "回復", detail: "" },
     { tag: "火の刻印付与", category: "刻印", detail: "" },
     { tag: "ダメージ", category: "攻撃", detail: "" },
   ]);
@@ -232,7 +233,7 @@ test("属性・職種・効果を元データの登場順にかかわらず一�
   assert.deepEqual(options.battleEffects, options.fightEffects);
   assert.deepEqual(
     options.battleEffects.map(({ title }) => title),
-    ["攻撃", "回復", "刻印", "特殊スタック", "その他"],
+    ["攻撃", "強化", "刻印", "特殊スタック", "その他"],
   );
   const groups = (category: string) =>
     options.battleEffects
@@ -240,9 +241,9 @@ test("属性・職種・効果を元データの登場順にかかわらず一�
       ?.groups.map(
         ({ title, options }) => [title, options.map(({ tag }) => tag)] as const,
       );
-  assert.deepEqual(groups("回復"), [
-    [undefined, ["HP回復", "味方HP回復", "自身HP回復"]],
-    [undefined, ["配置コスト回復"]],
+  assert.deepEqual(groups("強化"), [
+    ["防御", ["自身のHP回復", "味方のHP回復"]],
+    ["その他", ["配置コスト回復"]],
   ]);
   assert.deepEqual(
     groups("刻印")?.map(([action, tags]) => [
@@ -254,6 +255,9 @@ test("属性・職種・効果を元データの登場順にかかわらず一�
       ["火", "風", "地", "木", "氷", "水", "雷", "光", "闇"],
     ]),
   );
-  assert.deepEqual(groups("特殊スタック"), [["湿気", ["湿気消費"]]]);
+  assert.deepEqual(groups("特殊スタック"), [
+    ["湿気", ["湿気消費"]],
+    ["縁", ["縁獲得"]],
+  ]);
   assert.deepEqual(groups("その他"), [[undefined, ["天候変化"]]]);
 });
