@@ -1,5 +1,7 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import type { Locator, Page } from "@playwright/test";
 import initSqlJs from "sql.js";
+import { expect, test } from "./fixtures";
 
 function kiboCard(page: Page, name: string) {
   return page.getByRole("listitem").filter({
@@ -223,7 +225,7 @@ test("適用した絞り込み条件を URL から復元し、解除とリセッ
 });
 
 test("画像の読み込みに失敗しても詳細へのリンクを表示する", async ({ page }) => {
-  await page.route("**/kibo-images/500748.webp", (route) =>
+  await page.route("kibo-images/500748.webp", (route) =>
     route.fulfill({ status: 404 }),
   );
   await page.goto("./");
@@ -241,13 +243,11 @@ test("画像の読み込みに失敗しても詳細へのリンクを表示す�
 test("WebAssemblyの通信が復旧したあと図鑑を再読み込みできる", async ({
   page,
 }) => {
-  let unavailable = true;
-  await page.route("**/*.wasm", (route) =>
-    unavailable ? route.fulfill({ status: 503 }) : route.continue(),
-  );
+  const wasm = "_astro/*.wasm";
+  await page.route(wasm, (route) => route.fulfill({ status: 503 }));
   await page.goto("./");
   await expect(page.getByText("図鑑を読み込めませんでした")).toBeVisible();
-  unavailable = false;
+  await page.unroute(wasm);
   await page.getByRole("button", { name: "再読み込み" }).click();
   await expect(
     page.getByRole("heading", { name: "モーモ", exact: true }),
@@ -258,33 +258,32 @@ test("日本語のスキル説明が空の図鑑から再読み込みで復旧�
   page,
 }) => {
   const SQL = await initSqlJs();
-  await page.route("**/kibo.sqlite", async (route) => {
-    const response = await route.fetch();
-    const db = new SQL.Database(await response.body());
-    try {
-      db.run(
-        `UPDATE kibo SET facts_json = json_set(facts_json, '$.duel[0].variants[0].levels[0].description', '   ')
-          WHERE game_id = '500261'`,
-      );
-      await route.fulfill({ body: Buffer.from(db.export()) });
-    } finally {
-      db.close();
-    }
-  });
+  const db = new SQL.Database(
+    await readFile(new URL("../../public/kibo.sqlite", import.meta.url)),
+  );
+  let body: Buffer;
+  try {
+    db.run(
+      `UPDATE kibo SET facts_json = json_set(facts_json, '$.duel[0].variants[0].levels[0].description', '   ')
+        WHERE game_id = '500261'`,
+    );
+    body = Buffer.from(db.export());
+  } finally {
+    db.close();
+  }
+  await page.route("kibo.sqlite", (route) => route.fulfill({ body }));
   await page.goto("./");
   await expect(page.getByText("図鑑を読み込めませんでした")).toBeVisible();
-  await page.unroute("**/kibo.sqlite");
+  await page.unroute("kibo.sqlite");
   await page.getByRole("button", { name: "再読み込み" }).click();
   await expect(kiboCard(page, "ビリバー")).toBeVisible();
 });
 
 test("スマートフォン幅で図鑑の読み込みを再試行できる", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route(
-    "**/kibo.sqlite",
-    (route) => route.fulfill({ status: 503 }),
-    { times: 1 },
-  );
+  await page.route("kibo.sqlite", (route) => route.fulfill({ status: 503 }), {
+    times: 1,
+  });
   await page.goto("./");
   await expect(page.getByText("図鑑を読み込めませんでした")).toBeVisible();
   await page.getByRole("button", { name: "再読み込み" }).click();
