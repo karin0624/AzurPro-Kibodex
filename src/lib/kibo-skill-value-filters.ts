@@ -4,6 +4,7 @@ import {
   parseSkillAmount,
   type SkillAmountCategory,
   type SkillAmountFilter,
+  sameSkillAmounts,
   skillAmountComparisons,
 } from "./kibo-search";
 import { skillValueMetrics } from "./kibo-skill-values";
@@ -372,9 +373,18 @@ export function setupSkillValueFilters(
       for (const [tag, row] of rows) row.restore(criteria.get(tag));
       notify();
     },
-    clear(tag: string) {
+    clear(tag: string, applied?: SkillAmountFilter | null) {
       const row = rows.get(rowTags.get(tag) ?? "");
-      if (row?.draftTag() === tag) row.reset();
+      if (row?.draftTag() === tag) {
+        const amount = row.amount();
+        if (
+          applied === undefined ||
+          (applied &&
+            amount !== null &&
+            sameSkillAmounts([applied], [row.criterion(amount)]))
+        )
+          row.reset();
+      }
       notify();
     },
   };

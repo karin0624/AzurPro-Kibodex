@@ -111,6 +111,37 @@ test("同じ文の別の効果に上限を割り当てない", () => {
   ]);
 });
 
+test("直後の文の上昇量の上限と効果時間を会心率の条件に使える", () => {
+  const description =
+    "さらに味方全員の会心率を0.9%上昇させる。このキボの基礎会心率が10%あるごとに上昇量が1.2%上乗せされ、最大9%まで上昇する（効果時間：16秒）。";
+  assert.deepEqual(values(description), [
+    ["会心率上昇", "percent", 0.9, "0.9%"],
+    ["会心率上昇", "percentLimit", 9, "9%"],
+    ["会心率上昇", "duration", 16, "16秒"],
+  ]);
+});
+
+test("相手の被ブレイク効率と自身のブレイク効率を別々に比較できる", () => {
+  const received =
+    "地属性の被ブレイク効率を12.5%上昇させる（効果時間：16秒）。";
+  const own = "自身のブレイク効率を25%上昇させる。";
+  const description = received + own;
+  const effects = [received, own].map((text) => ({
+    tag: "ブレイク効率上昇",
+    text,
+  }));
+  assert.deepEqual(
+    skillValues({ description, effects }).map(({ metric, amount }) => [
+      metric,
+      amount,
+    ]),
+    [
+      ["receivedBreakEfficiency", 12.5],
+      ["percent", 25],
+    ],
+  );
+});
+
 test("追加ダメージの基準とその上限を別々に扱う", () => {
   const description =
     "回転しながらエネミーへ連続で突進し、最大で攻撃力の1027.5%分の闇属性ダメージを与える。最後の一撃には、エネミーが失ったHPの32%分の闇属性ダメージを追加する。この追加ダメージは攻撃力の488.6%を超えない。";

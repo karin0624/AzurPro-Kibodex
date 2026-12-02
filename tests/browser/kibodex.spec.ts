@@ -1328,9 +1328,14 @@ test("最大Lvのダメージを絞り込み、一致した数値とURLを共有
 
   await page.goBack();
   await expect(skill.locator("mark")).toHaveText(["1027.5%"]);
+  await open.click();
+  await amount.fill("900");
+  await page.keyboard.press("Escape");
   await applied.getByRole("button", { name: /ダメージ.*を解除/ }).click();
   await expect(applied).toBeHidden();
   await expect(page.getByRole("status")).toHaveText("1件");
+  await open.click();
+  await expect(amount).toHaveValue("900");
 });
 
 test.describe("タッチ操作のスキル数値検索", () => {

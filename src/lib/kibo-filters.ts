@@ -361,8 +361,12 @@ export function setupKiboFilters(
       }
       commit(remaining);
     } else if (isSkillFilter(key)) {
-      manualSkillTags.get(key)?.delete(value);
-      skillEditors.get(key)?.clear(value);
+      const amounts = applied[key].amounts ?? [];
+      if (criterion.values.includes(value))
+        manualSkillTags.get(key)?.delete(value);
+      skillEditors
+        .get(key)
+        ?.clear(value, amounts.find(({ tag }) => tag === value) ?? null);
       commit({
         ...applied,
         [key]: withSkillAmounts(
@@ -370,7 +374,7 @@ export function setupKiboFilters(
             values: criterion.values.filter((item) => item !== value),
             mode: criterion.mode,
           },
-          (applied[key].amounts ?? []).filter(({ tag }) => tag !== value),
+          amounts.filter(({ tag }) => tag !== value),
         ),
       });
     } else {

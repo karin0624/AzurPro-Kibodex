@@ -7,6 +7,7 @@ const metrics = {
   defense: { label: "防御力比", unit: "%" },
   dealtDamage: { label: "与えたダメージ比", unit: "%" },
   percent: { label: "変化量", unit: "%" },
+  receivedBreakEfficiency: { label: "被ブレイク効率の変化量", unit: "%" },
   percentLimit: { label: "変化量の上限", unit: "%" },
   attackLimit: { label: "攻撃力比の上限", unit: "%" },
   damageRatio: { label: "ダメージ割合", unit: "%" },
@@ -73,6 +74,7 @@ const percentLimit = new RegExp(
   `最大${percentage}まで(?:上昇|増加|低下|減少|（)`,
   "dgu",
 );
+const labeledDuration = new RegExp(`（効果時間：${amount}秒(?:間)?）`, "dgu");
 const shieldAmount = new RegExp(
   `${basis}(?:分)?の?シールドを(?:追加で)?(?:付与|獲得|展開)`,
   "dgu",
@@ -126,6 +128,10 @@ const statValueParts = new RegExp(
 );
 const statName = new RegExp(stat, "gu");
 const penetration = new RegExp(`防御貫通${percentage}が付与`, "dgu");
+const receivedBreakEfficiency = new RegExp(
+  `被ブレイク効率[をが]${percentage}(?:上昇|増加)`,
+  "dgu",
+);
 
 const durationPatterns = new Map([
   ["挑発", "挑発(?:する)?"],
@@ -323,38 +329,49 @@ function readEffectValues(
         }
       }
     }
+    const increasing = tag.endsWith("上昇");
+    const changeAmount = increasing ? "上昇量" : "低下量";
     const statesLimit = (clause: string) =>
-      clause.includes(`${statLabel}の上昇量`) ||
-      clause.includes(`${statLabel}の低下量`);
+      clause.includes(`${statLabel}の${changeAmount}`);
+    function onlyThisStat(change: RegExpMatchArray | undefined) {
+      if (!change?.groups?.direction) return false;
+      const priorStats = Array.from(
+        (change.groups.values ?? "").matchAll(statName),
+        ([word]) => stats.find(({ pattern }) => pattern.test(word))?.name,
+      );
+      return (
+        priorStats.length === 1 &&
+        priorStats[0] === statLabel &&
+        /上昇|増加/u.test(change.groups.direction) === increasing
+      );
+    }
     const adjacent = continuation.split("。", 1)[0] ?? "";
     for (const match of text.matchAll(percentLimit)) {
       const preceding = text.slice(0, match.index);
       const change = changes.findLast(
         (candidate) => (candidate.index ?? 0) < (match.index ?? 0),
       );
-      const priorStats = Array.from(
-        (change?.groups?.values ?? "").matchAll(statName),
-        ([word]) => stats.find(({ pattern }) => pattern.test(word))?.name,
-      );
-      if (
-        statesLimit(preceding) ||
-        (priorStats.length === 1 &&
-          priorStats[0] === statLabel &&
-          change?.groups?.direction &&
-          (/上昇|増加/u.test(change.groups.direction)
-            ? tag.endsWith("上昇")
-            : tag.endsWith("低下")))
-      ) {
+      if (statesLimit(preceding) || onlyThisStat(change)) {
         add(match, "percentLimit");
       }
     }
-    if (statesLimit(adjacent)) {
+    if (
+      statesLimit(adjacent) ||
+      (adjacent.includes(changeAmount) && onlyThisStat(changes.at(-1)))
+    ) {
+      const base = offset + text.length;
       for (const match of adjacent.matchAll(percentLimit))
-        add(match, "percentLimit", offset + text.length);
+        add(match, "percentLimit", base);
+      for (const match of adjacent.matchAll(labeledDuration))
+        add(match, "duration", base);
     }
 
     if (tag === "防御貫通上昇") {
       for (const match of text.matchAll(penetration)) add(match, "percent");
+    }
+    if (tag === "ブレイク効率上昇") {
+      for (const match of text.matchAll(receivedBreakEfficiency))
+        add(match, "receivedBreakEfficiency");
     }
   }
 }
