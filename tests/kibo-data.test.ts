@@ -13,6 +13,7 @@ import {
   parseGame8Index,
   parseGameTier,
 } from "../scripts/scrape-kibo.ts";
+import { japaneseKiboNamesSource } from "../scripts/scrape-kibo-zh-cn.ts";
 import { kiboElements } from "../src/lib/kibo.ts";
 
 test("保存したキボ画像に取得元がある", () => {
@@ -105,7 +106,6 @@ test("単一の図鑑に全個体と同名の別形態を収録し、出典も�
       )
       .all();
     assert.ok(rows.length >= 215);
-    assert.ok(rows.filter((row) => row.name !== null).length >= 183);
     const elements = new Set<string>(kiboElements);
     const types = new Set(["攻撃", "一撃", "回復", "支援", null]);
     let multiElementCount = 0;
@@ -113,8 +113,7 @@ test("単一の図鑑に全個体と同名の別形態を収録し、出典も�
     for (const row of rows) {
       if (row.number !== null)
         assert.match(String(row.number), /^\d{3}[A-Z]?$/u);
-      if (row.name !== null)
-        assert.ok(typeof row.name === "string" && row.name.trim());
+      assert.ok(typeof row.name === "string" && row.name.trim());
       assert.ok(types.has(row.type as string | null));
       const values: string[] = JSON.parse(String(row.elements));
       assert.ok(
@@ -208,6 +207,24 @@ test("同じ図鑑に原語の名前・詳細・出典の版を収録する", ()
       .get();
     assert.ok(Number(result?.total) >= 215);
     assert.equal(result?.builds, 1);
+    const riding = db
+      .prepare(
+        "SELECT rideable, json_extract(facts_json, '$.classification.骑乘类型') AS types FROM kibo WHERE game_id IS NOT NULL",
+      )
+      .all();
+    assert.ok(riding.length >= 215);
+    for (const row of riding) {
+      const types = JSON.parse(String(row.types));
+      if (row.rideable === 0) assert.deepEqual(types, ["不可骑乘"]);
+      else {
+        assert.equal(row.rideable, 1);
+        assert.ok(
+          types.some((type: string) =>
+            ["陆行", "游泳", "飞行", "滑翔伞"].includes(type),
+          ),
+        );
+      }
+    }
     const momo = db
       .prepare(
         "SELECT name_ja, name_zh_cn, game_id, details_source_url FROM kibo WHERE number = '004'",
@@ -223,13 +240,16 @@ test("同じ図鑑に原語の名前・詳細・出典の版を収録する", ()
       },
     );
     const original = db
-      .prepare("SELECT name_ja, name_zh_cn FROM kibo WHERE number = '011A'")
+      .prepare(
+        "SELECT name_ja, name_zh_cn, name_ja_source_url FROM kibo WHERE number = '011A'",
+      )
       .get();
     assert.deepEqual(
       { ...original },
       {
-        name_ja: null,
+        name_ja: "糖啾",
         name_zh_cn: "糖啾啾",
+        name_ja_source_url: japaneseKiboNamesSource,
       },
     );
   } finally {
@@ -262,6 +282,7 @@ test("図鑑番号が同じでも属性が異なる資料を統合しない", ()
             facts: { classification: { 元素: ["水"], 战斗定位: ["输出"] } },
           },
         ],
+        new Map(),
       ),
     /一致しません/u,
   );

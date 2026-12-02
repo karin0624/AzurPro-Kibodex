@@ -385,7 +385,7 @@ test("底図の読み込みに失敗しても出典を確認でき、掲載な�
   await dialog.getByRole("button", { name: "閉じる" }).click();
   await search.fill("リーフォ");
   const card = kiboCard(page, "リーフォ");
-  await expect(card.getByText("生息地の掲載なし")).toBeVisible();
+  await expect(card.getByText("生息地なし")).toBeVisible();
   await expect(card.getByRole("button", { name: "生息地" })).toHaveCount(0);
 });
 

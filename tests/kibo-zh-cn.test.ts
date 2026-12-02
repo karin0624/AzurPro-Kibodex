@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readSkillEffects } from "../scripts/kibo-skill-effects.ts";
 import {
+  parseJapaneseNames,
   parseZhCnCatalog,
   parseZhCnDetail,
 } from "../scripts/scrape-kibo-zh-cn.ts";
@@ -31,6 +32,20 @@ test("星原档案室の通常個体と同名の特殊個体を番号で区別�
       ["012", "苗鸡"],
       ["012A", "苗鸡"],
     ],
+  );
+});
+
+test("日本語版の個体名をゲームIDで読み、図鑑説明と他言語を区別する", () => {
+  const table = [
+    { id: "pet:2150696283537664", locale: "jp", text: "糖啾" },
+    { id: "pet:2150696283541504", locale: "jp", text: "図鑑説明" },
+    { id: "pet:2150696283537664", locale: "cn", text: "糖啾啾" },
+  ]
+    .map((entry) => JSON.stringify(entry))
+    .join("\n");
+  assert.deepEqual(
+    parseJapaneseNames(table, "pet"),
+    new Map([["500748", "糖啾"]]),
   );
 });
 

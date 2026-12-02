@@ -1,7 +1,6 @@
 import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { element, requireElement } from "./dom";
-import { formatKiboNumber } from "./kibo";
 import { filterControls, setupKiboFilters } from "./kibo-filters";
 import { openKiboHabitat } from "./kibo-habitat";
 import { type KiboHabitat, loadHabitats } from "./kibo-habitat-data";
@@ -42,24 +41,17 @@ let kibos: (Kibo & ReturnType<typeof createCard>)[] | undefined;
 let filters = emptyKiboFilters();
 let filterRevision = 0;
 
-function setPortrait(
-  card: HTMLLIElement,
-  { number, name, language, sourceUrl, gameId }: Kibo,
-) {
+function setPortrait(card: HTMLLIElement, { name, sourceUrl, gameId }: Kibo) {
   const label = requireElement(".portrait-label", card);
   const portraitSource = portraitSources.get(gameId);
   const articleUrl = URL.parse(portraitSource ?? sourceUrl);
   let portrait: HTMLElement;
   if (articleUrl?.protocol === "https:") {
     const link = element("a", "portrait");
-    const prefix =
-      language === "ja"
-        ? `${name}の`
-        : number
-          ? `${formatKiboNumber(number)} の`
-          : "";
     link.href = articleUrl.href;
-    link.setAttribute("aria-label", `${prefix}画像を出典で見る`);
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.setAttribute("aria-label", `${name}の詳細`);
     portrait = link;
   } else {
     portrait = element("div", "portrait");
@@ -67,12 +59,6 @@ function setPortrait(
   }
   label.replaceWith(portrait);
   portrait.append(label);
-  if (language === "zh-CN") {
-    const silhouette = element("span", "kibo-silhouette");
-    silhouette.setAttribute("aria-hidden", "true");
-    label.querySelector("svg")?.remove();
-    label.prepend(silhouette);
-  }
 
   if (portraitSource) {
     const image = element("img");
@@ -85,8 +71,14 @@ function setPortrait(
   }
 }
 
-function availability(value: boolean | null, yes: string, no: string) {
-  return value === null ? "未確認" : value ? yes : no;
+function availability(
+  value: boolean | null,
+  yes: string,
+  no: string,
+  unknown: string | null = null,
+) {
+  if (value === null) return unknown;
+  return value ? yes : no;
 }
 
 function createCard(kibo: Kibo, index: number, habitatsComplete: boolean) {
@@ -106,7 +98,7 @@ function createCard(kibo: Kibo, index: number, habitatsComplete: boolean) {
   } else {
     const status = requireElement(".kibo-habitat-status", card);
     requireElement("span", status).textContent =
-      habitatsComplete && kibo.gameId ? "生息地の掲載なし" : "生息地は未確認";
+      habitatsComplete && kibo.gameId ? "生息地なし" : "生息地は未確認";
     status.hidden = false;
   }
   const basic = requireElement<HTMLDetailsElement>(".kibo-basic", card);
@@ -115,8 +107,9 @@ function createCard(kibo: Kibo, index: number, habitatsComplete: boolean) {
     ["成長段階", kibo.growthStage ?? "未確認"],
     ["職種", kibo.jobs.join("・") || "未確認"],
     ["騎乗", availability(kibo.rideable, "可", "不可")],
-    ["星彩", availability(kibo.starColor, "あり", "なし")],
-  ]) {
+    ["星彩", availability(kibo.starColor, "あり", "なし", "未確認")],
+  ] as const) {
+    if (value === null) continue;
     facts.append(
       element("dt", undefined, label),
       element("dd", undefined, value),
@@ -191,17 +184,14 @@ function kiboFromRow(
   ]: SqlValue[],
   habitats: Map<string, KiboHabitat[]>,
 ): Kibo {
-  const names = [nameJa, nameZhCn].filter(
-    (name): name is string => typeof name === "string",
-  );
-  const [name] = names;
-  if (!name) throw new Error("キボの名前がありません");
+  if (typeof nameJa !== "string" || !nameJa) {
+    throw new Error("キボの日本語名がありません");
+  }
   const id = typeof gameId === "string" ? gameId.trim() : "";
   return {
     number: String(number ?? ""),
-    names,
-    name: nameJa === null ? `${name}?` : name,
-    language: nameJa === null ? "zh-CN" : "ja",
+    name: nameJa,
+    names: typeof nameZhCn === "string" ? [nameJa, nameZhCn] : [nameJa],
     elements: JSON.parse(String(elements)),
     type: type === null ? null : String(type),
     sourceUrl: String(sourceUrl ?? ""),
@@ -237,7 +227,7 @@ async function loadKibo() {
         `SELECT number, name_ja, name_zh_cn, elements, type, source_url,
           growth_stage, jobs, rideable, star_color,
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel'), game_id
-          FROM kibo ORDER BY number IS NULL, number, COALESCE(name_ja, name_zh_cn)`,
+          FROM kibo ORDER BY number IS NULL, number, name_ja`,
       );
       const { byKibo, complete } = loadHabitats(db);
       kibos = (result?.values ?? [])

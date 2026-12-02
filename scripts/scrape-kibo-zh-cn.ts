@@ -5,8 +5,10 @@ import { readSkillEffects } from "./kibo-skill-effects.ts";
 import { readSkillKeywords } from "./kibo-skill-keywords.ts";
 
 const origin = "https://promilia.wiki";
-export const japaneseSkillNamesSource =
-  "https://raw.githubusercontent.com/KiboTL/text/c78a7b02d1af1569a77e48b32302773fc682b49c/official/table/skill.jsonl";
+const officialTables =
+  "https://raw.githubusercontent.com/KiboTL/text/c78a7b02d1af1569a77e48b32302773fc682b49c/official/table";
+export const japaneseSkillNamesSource = `${officialTables}/skill.jsonl`;
+export const japaneseKiboNamesSource = `${officialTables}/pet.jsonl`;
 type Fields = Record<string, unknown>;
 type CatalogEntry = {
   id: string;
@@ -107,18 +109,19 @@ function rows(items: unknown, keys: string[]) {
   return array(items).map((row) => select(row, keys));
 }
 
-function parseJapaneseSkillNames(jsonl: string) {
+export function parseJapaneseNames(jsonl: string, table: "pet" | "skill") {
+  const fieldId = table === "pet" ? 0x100n : 0x500n;
   const names = new Map<string, string>();
   for (const line of jsonl.trim().split("\n")) {
     const { id, locale, text } = object(JSON.parse(line));
     if (locale !== "jp" || typeof id !== "string") continue;
-    const match = /^skill:(\d+)$/u.exec(id);
-    if (!match) continue;
-    const textId = BigInt(match[1]);
-    if ((textId & 0xffff_ffffn) !== 0x500n) continue;
+    const match = /^(pet|skill):(\d+)$/u.exec(id);
+    if (match?.[1] !== table) continue;
+    const textId = BigInt(match[2]);
+    if ((textId & 0xffff_ffffn) !== fieldId) continue;
     names.set(String(textId >> 32n), string(text).trim());
   }
-  if (!names.size) throw new Error("日本語のスキル名を取得できません");
+  if (!names.size) throw new Error(`${table} の日本語名を取得できません`);
   return names;
 }
 
@@ -347,13 +350,18 @@ async function get(url: string) {
   }
 }
 
+export async function scrapeJapaneseKiboNames() {
+  const table = await get(japaneseKiboNamesSource);
+  return parseJapaneseNames(table.toString(), "pet");
+}
+
 export async function scrapeKiboZhCn(): Promise<ZhCnKibo[]> {
   const [catalog, japaneseNames] = await Promise.all([
     get(`${origin}/pet`),
     get(japaneseSkillNamesSource),
   ]);
   const { build, entries } = parseZhCnCatalog(catalog.toString());
-  const skillNames = parseJapaneseSkillNames(japaneseNames.toString());
+  const skillNames = parseJapaneseNames(japaneseNames.toString(), "skill");
   const result: ZhCnKibo[] = [];
   for (let i = 0; i < entries.length; i += 4) {
     const batch = await Promise.all(

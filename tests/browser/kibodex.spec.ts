@@ -44,9 +44,9 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   const momo = kiboCard(page, "モーモ");
   await expectAttributesBesideName(momo, ["火"]);
   await expect(momo.getByText("攻撃", { exact: false })).toBeVisible();
-  const image = momo.getByRole("link", { name: "モーモの画像を出典で見る" });
+  const image = momo.getByRole("link", { name: "モーモの詳細" });
   await expect(image).toBeVisible();
-  await expect(image).toContainText("画像を見る");
+  await expect(image).toContainText("詳細");
   await expect(image).toHaveAttribute(
     "href",
     "https://promilia.wiki/pet/500244",
@@ -67,32 +67,24 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   await expect(momo).not.toContainText("焰哞哞");
 
   await search.fill("糖啾");
-  const unconfirmed = kiboCard(page, "糖啾啾?");
-  await expect(unconfirmed.getByRole("heading")).toHaveAttribute(
-    "lang",
-    "zh-CN",
-  );
-  await expect(unconfirmed.getByText("No. 11A", { exact: true })).toBeVisible();
-  await expect(unconfirmed.getByText("攻撃", { exact: false })).toBeVisible();
-  await expect(unconfirmed.getByText("糖啾啾?", { exact: true })).toHaveCount(
-    1,
-  );
-  await expectAttributesBesideName(unconfirmed, ["火"]);
-  const unconfirmedImage = unconfirmed.getByRole("link", {
-    name: "No. 11A の画像を出典で見る",
+  const candy = kiboCard(page, "糖啾");
+  await expect(candy.getByText("No. 11A", { exact: true })).toBeVisible();
+  await expect(candy.getByText("攻撃", { exact: false })).toBeVisible();
+  await expectAttributesBesideName(candy, ["火"]);
+  const candyImage = candy.getByRole("link", {
+    name: "糖啾の詳細",
     exact: true,
   });
-  await expect(unconfirmedImage).toBeVisible();
+  await expect(candyImage).toBeVisible();
   await expect
     .poll(() =>
-      unconfirmedImage
+      candyImage
         .locator("img")
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
     )
     .toBeGreaterThan(0);
-  await expect(unconfirmed.locator(".kibo-silhouette")).toBeHidden();
-  await expect(unconfirmedImage).toContainText("画像を見る");
-  await expect(unconfirmedImage).toHaveAttribute(
+  await expect(candyImage).toContainText("詳細");
+  await expect(candyImage).toHaveAttribute(
     "href",
     "https://promilia.wiki/pet/500748",
   );
@@ -107,22 +99,26 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   await expect(search).toBeFocused();
   await expect(search).toHaveValue("");
   await expect(momo).toBeVisible();
+  await expect(
+    page.locator("a[href^='https://']:not([target='_blank'][rel~='noopener'])"),
+  ).toHaveCount(0);
   expect(imageOrigins).toEqual(new Set([new URL(page.url()).origin]));
 });
 
-test("画像の読み込みに失敗しても出典とシルエットを表示する", async ({
-  page,
-}) => {
+test("画像の読み込みに失敗しても詳細へのリンクを表示する", async ({ page }) => {
   await page.route("**/kibo-images/500748.webp", (route) =>
     route.fulfill({ status: 404 }),
   );
   await page.goto("./");
   await page.getByRole("searchbox", { name: "キボの名前で検索" }).fill("糖啾");
-  const card = kiboCard(page, "糖啾啾?");
-  await expect(card.locator(".kibo-silhouette")).toBeVisible();
-  await expect(
-    card.getByRole("link", { name: "No. 11A の画像を出典で見る" }),
-  ).toHaveAttribute("href", "https://promilia.wiki/pet/500748");
+  const card = kiboCard(page, "糖啾");
+  const details = card.getByRole("link", { name: "糖啾の詳細" });
+  await expect(details).toBeVisible();
+  await expect(details.locator("img")).toHaveCount(0);
+  await expect(details).toHaveAttribute(
+    "href",
+    "https://promilia.wiki/pet/500748",
+  );
 });
 
 test("WebAssemblyの通信が復旧したあと図鑑を再読み込みできる", async ({
@@ -292,7 +288,9 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
 
   await open.click();
   await dialog.getByLabel("成長段階", { exact: true }).selectOption("幼体期");
-  await dialog.getByLabel("騎乗可否", { exact: true }).selectOption("yes");
+  const rideable = dialog.getByLabel("騎乗可否", { exact: true });
+  await expect(rideable.locator("option[value=unknown]")).toHaveCount(0);
+  await rideable.selectOption("yes");
   await dialog.getByLabel("タイプ", { exact: true }).selectOption("攻撃");
   await apply.click();
   await expect(count).toHaveText("2件");
@@ -362,7 +360,7 @@ test("スマートフォンで同じカードの基本情報と両モードの�
   const basic = card.locator("summary").filter({ hasText: /^基本情報$/ });
   const skills = card.locator("summary").filter({ hasText: /^スキル$/ });
   const image = card.getByRole("link", {
-    name: "キャベッコの画像を出典で見る",
+    name: "キャベッコの詳細",
   });
   const battleName = "キボ戦闘スキル";
   const fightName = "キボファイトスキル";
@@ -397,13 +395,36 @@ test("スマートフォンで同じカードの基本情報と両モードの�
   ).toHaveText(["火", "風", "地", "木", "氷", "水", "雷", "光", "闇"]);
   await expect(
     marks.getByRole("group", { name: "消費" }).locator("label"),
-  ).toHaveText(["火", "風", "木", "水", "雷", "光", "闇"]);
-  await marks
-    .getByRole("checkbox", { name: "木の刻印付与", exact: true })
-    .check();
+  ).toHaveText(["火", "風", "地", "木", "氷", "水", "雷", "光", "闇"]);
+  const earth = marks.getByRole("checkbox", {
+    name: "地の刻印消費",
+    exact: true,
+  });
+  await earth.check();
+  await apply.click();
+  await expect(page.getByRole("status")).toHaveText("0件");
+  await open.click();
+  await earth.uncheck();
+  const wood = marks.getByRole("checkbox", {
+    name: "木の刻印付与",
+    exact: true,
+  });
+  const markIcon = wood.locator("..").locator(".kibo-mark-icon");
+  await expect(markIcon).toBeVisible();
+  const background = await markIcon.evaluate(
+    (icon) => getComputedStyle(icon).background,
+  );
+  await wood.check();
   await apply.click();
   await expect(battleTab).toHaveAttribute("aria-selected", "true");
   await expect(fight).toBeHidden();
+  const activeMark = page.getByText("刻印付与", { exact: true }).locator("..");
+  await expect(activeMark.getByRole("img", { name: "木" })).toBeVisible();
+  const activeIcon = activeMark.locator(".kibo-mark-icon");
+  await expect(activeIcon).toBeVisible();
+  expect(
+    await activeIcon.evaluate((icon) => getComputedStyle(icon).background),
+  ).toBe(background);
 
   await open.click();
   await dialog.getByText(fightName, { exact: true }).click();
@@ -616,7 +637,9 @@ test("スキル効果の一致条件を保持し、適用したチップを個�
   }
   await apply.click();
   await expect(count).toHaveText("0件");
-  await expect(applied.getByText("AND", { exact: true })).toHaveCount(1);
+  await expect(applied.getByText("AND", { exact: true })).toHaveCount(
+    tags.length - 1,
+  );
 
   await open.click();
   await mode.selectOption("or");
@@ -625,10 +648,16 @@ test("スキル効果の一致条件を保持し、適用したチップを個�
   await expect(
     applied.getByText("キボファイトスキル", { exact: true }),
   ).toBeVisible();
-  await expect(applied.getByText("OR", { exact: true })).toHaveCount(1);
+  await expect(applied.getByText("OR", { exact: true })).toHaveCount(
+    tags.length - 1,
+  );
   for (const tag of tags) {
     await expect(applied.getByText(tag, { exact: true })).toBeVisible();
   }
+  const summaries = applied.getByRole("list").locator(":scope > li");
+  expect(
+    (await summaries.allTextContents()).map((text) => text.trim()),
+  ).toEqual([remaining[0], `OR${matching}`, `OR${remaining[1]}`]);
 
   await open.click();
   await dialog
@@ -671,7 +700,12 @@ test("湿気解除でメイルジャークを絞り込み、追加ダメージ�
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
   await dialog.getByText("キボファイトスキル", { exact: true }).click();
   const other = dialog.getByRole("group", { name: "その他", exact: true });
-  const wet = other.getByRole("group", { name: "湿気", exact: true });
+  const wet = dialog
+    .getByRole("group", { name: "特殊スタック", exact: true })
+    .getByRole("group", { name: "湿気", exact: true });
+  await expect(
+    other.getByRole("group", { name: "湿気", exact: true }),
+  ).toHaveCount(0);
   await expect(
     other.getByRole("checkbox", { name: "天候変化", exact: true }),
   ).toBeVisible();

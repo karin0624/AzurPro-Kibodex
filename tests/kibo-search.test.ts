@@ -43,7 +43,7 @@ test("属性と職種それぞれのAND・ORを切り替えられる", () => {
   filters.jobs = { values: ["畑仕事", "伐採"], mode: "and" };
   assert.equal(matchesKibo(kibo, "キャベ", filters), false);
   filters.jobs.mode = "or";
-  assert.equal(matchesKibo(kibo, "キャベ", filters), true);
+  assert.equal(matchesKibo(kibo, "苗鸡", filters), true);
   filters.elements.mode = "and";
   assert.equal(matchesKibo(kibo, "キャベ", filters), false);
 });
@@ -56,7 +56,7 @@ test("成長段階・騎乗・星彩・タイプを併用し、未確認の星�
     starColor: "unknown",
     type: "攻撃",
   };
-  assert.equal(matchesKibo(kibo, "苗鸡", filters), true);
+  assert.equal(matchesKibo(kibo, "キャベ", filters), true);
   assert.equal(
     matchesKibo(kibo, "苗鸡", { ...filters, starColor: "no" }),
     false,
@@ -198,6 +198,7 @@ test("HP回復は味方・自身・敵味方全体のHP回復を含み、別の�
 test("属性・職種・効果を元データの登場順にかかわらず一定の順で表示する", () => {
   const effects = skillWithEffects([
     { tag: "天候変化", category: "その他", detail: "" },
+    { tag: "湿気消費", category: "その他", detail: "" },
     { tag: "水の刻印消費", category: "刻印", detail: "" },
     { tag: "木の刻印付与", category: "刻印", detail: "" },
     { tag: "風の刻印消費", category: "刻印", detail: "" },
@@ -222,21 +223,28 @@ test("属性・職種・効果を元データの登場順にかかわらず一�
   assert.deepEqual(options.battleEffects, options.fightEffects);
   assert.deepEqual(
     options.battleEffects.map(({ title }) => title),
-    ["攻撃", "回復", "刻印", "その他"],
+    ["攻撃", "回復", "刻印", "特殊スタック", "その他"],
   );
   const groups = (category: string) =>
     options.battleEffects
       .find(({ title }) => title === category)
-      ?.groups.map(({ title, options }) => [
-        title,
-        options.map(({ tag }) => tag),
-      ]);
+      ?.groups.map(
+        ({ title, options }) => [title, options.map(({ tag }) => tag)] as const,
+      );
   assert.deepEqual(groups("回復"), [
     [undefined, ["HP回復", "味方HP回復", "自身HP回復"]],
     [undefined, ["配置コスト回復"]],
   ]);
-  assert.deepEqual(groups("刻印"), [
-    ["付与", ["火の刻印付与", "木の刻印付与"]],
-    ["消費", ["風の刻印消費", "水の刻印消費"]],
-  ]);
+  assert.deepEqual(
+    groups("刻印")?.map(([action, tags]) => [
+      action,
+      tags.map((tag) => tag.split("の刻印")[0]),
+    ]),
+    ["付与", "消費"].map((action) => [
+      action,
+      ["火", "風", "地", "木", "氷", "水", "雷", "光", "闇"],
+    ]),
+  );
+  assert.deepEqual(groups("特殊スタック"), [["湿気", ["湿気消費"]]]);
+  assert.deepEqual(groups("その他"), [[undefined, ["天候変化"]]]);
 });

@@ -7,6 +7,7 @@ import '../styles/kibo.css'
 
 const elements = { 火: Flame, 風: Wind, 地: Mountain, 木: Sprout, 氷: Snowflake, 水: Droplet, 雷: Zap, 光: Sun, 闇: Moon }
 const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支援: HandHelping }
+const iconViewBoxTop = new Map([[HeartPulse, 0.5], [HandHelping, 1]])
 const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage }]) => [gameId, sourcePage])
 ---
 <!doctype html>
@@ -40,13 +41,13 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
       </section>
       <footer>
         <span>出典</span>
-        <a href="https://game8.jp/azurpromilia/844653">Game8</a>
-        <a href="https://game-tier.com/azurpromilia/azupro-kibo/">Game-Tier</a>
-        <a href="https://azurpromiliadb.com/ja/kibo">Azur Promilia Database</a>
-        <a href="https://redfreshet.com/azur-promilia-farm-kibo-production/">RedFreshet</a>
-        <a href="https://promilia.wiki/pet" lang="zh-CN">星原档案室</a>
-        <a href="https://github.com/KiboTL/text">KiboTL</a>
-        <a href="https://wiki.biligame.com/ap/奇波一览">BWIKI</a>
+        <a href="https://game8.jp/azurpromilia/844653" target="_blank" rel="noopener">Game8</a>
+        <a href="https://game-tier.com/azurpromilia/azupro-kibo/" target="_blank" rel="noopener">Game-Tier</a>
+        <a href="https://azurpromiliadb.com/ja/kibo" target="_blank" rel="noopener">Azur Promilia Database</a>
+        <a href="https://redfreshet.com/azur-promilia-farm-kibo-production/" target="_blank" rel="noopener">RedFreshet</a>
+        <a href="https://promilia.wiki/pet" target="_blank" rel="noopener" lang="zh-CN">星原档案室</a>
+        <a href="https://github.com/KiboTL/text" target="_blank" rel="noopener">KiboTL</a>
+        <a href="https://wiki.biligame.com/ap/奇波一览" target="_blank" rel="noopener">BWIKI</a>
       </footer>
     </main>
     <KiboHabitat />
@@ -54,7 +55,7 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
       <li class="card">
         <span class="portrait-label">
           <ImageIcon size={22} stroke-width={1.5} aria-hidden="true" />
-          <span>画像を見る</span>
+          <span>詳細</span>
           <ExternalLink size={13} aria-hidden="true" />
         </span>
         <button class="kibo-habitat-open" type="button" aria-haspopup="dialog" hidden>
@@ -79,7 +80,7 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
       </li>
     </template>
     {Object.entries({...elements, ...kiboTypes, クールタイム: Clock, エネルギー: Zap, 未確認: CircleQuestionMark}).map(([name, Icon]) => (
-      <template data-icon={name}><Icon size={16} stroke-width={2.3} aria-hidden="true" /></template>
+      <template data-icon={name}><Icon size={16} viewBox={`0 ${iconViewBoxTop.get(Icon) ?? 0} 24 24`} stroke-width={2.3} aria-hidden="true" /></template>
     ))}
     <script>
       import '../lib/kibo-list'

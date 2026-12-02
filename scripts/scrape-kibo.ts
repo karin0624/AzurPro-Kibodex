@@ -15,7 +15,9 @@ import {
   writeKiboHabitats,
 } from "./scrape-kibo-habitats.ts";
 import {
+  japaneseKiboNamesSource,
   japaneseSkillNamesSource,
+  scrapeJapaneseKiboNames,
   scrapeKiboZhCn,
   type ZhCnKibo,
 } from "./scrape-kibo-zh-cn.ts";
@@ -40,16 +42,6 @@ const supplementalNumbers = new Map([
   ["スターミィ", { number: "116", source: azurPromiliaDatabase }],
   ["小黒小白", { number: "122", source: azurPromiliaDatabase }],
   ["モフリーネ", { number: "200", source: azurPromiliaDatabase }],
-]);
-
-const japaneseKiboNames = new Map([
-  ["500260", { number: "003", name: "クローネック" }],
-  ["500246", { number: "006", name: "タウリック" }],
-  ["500263", { number: "009", name: "マスティーバ" }],
-  ["500070", { number: "177", name: "エレキカッター" }],
-  ["500110", { number: "190", name: "ラズリン" }],
-  ["500111", { number: "191", name: "ラザドゥーナ" }],
-  ["500026", { number: "192", name: "アズドラーン" }],
 ]);
 
 const chineseKiboTypes = new Map([
@@ -90,12 +82,12 @@ type JapaneseKibo = {
 
 type Kibo = {
   number: string | null;
-  nameJa: string | null;
+  nameJa: string;
   nameZhCn: string | null;
   elements: string[];
   type: string | null;
   sourceUrl: string | null;
-  nameJaSourceUrl: string | null;
+  nameJaSourceUrl: string;
   details: ZhCnKibo | null;
 };
 
@@ -359,7 +351,7 @@ function writeKibo(
         BEGIN;
         CREATE TABLE kibo (
           number TEXT UNIQUE,
-          name_ja TEXT,
+          name_ja TEXT NOT NULL,
           name_zh_cn TEXT,
           elements TEXT NOT NULL CHECK (json_valid(elements)),
           type TEXT CHECK (type IN ('攻撃', '一撃', '回復', '支援')),
@@ -370,12 +362,11 @@ function writeKibo(
           star_color_basis TEXT CHECK (star_color_basis IN ('current', 'beta')),
           star_color_source_url TEXT,
           source_url TEXT,
-          name_ja_source_url TEXT,
+          name_ja_source_url TEXT NOT NULL,
           game_id TEXT UNIQUE,
           facts_json TEXT CHECK (json_valid(facts_json)),
           details_source_url TEXT,
-          source_build TEXT,
-          CHECK (name_ja IS NOT NULL OR name_zh_cn IS NOT NULL)
+          source_build TEXT
         ) STRICT;
       `);
 
@@ -513,15 +504,19 @@ async function scrapeKiboJa() {
   return { ...result, indexEntries: index.length };
 }
 
-export function mergeCatalog(ja: JapaneseKibo[], zhCn: ZhCnKibo[]) {
+export function mergeCatalog(
+  ja: JapaneseKibo[],
+  zhCn: ZhCnKibo[],
+  localizedNames: ReadonlyMap<string, string>,
+) {
   const japaneseByNumber = new Map(ja.map((entry) => [entry.number, entry]));
   const paired = new Set<JapaneseKibo>();
   const entries: Kibo[] = zhCn.map((details) => {
     const { number } = details;
     const japanese = japaneseByNumber.get(number);
-    const nameEvidence = japaneseKiboNames.get(details.gameId);
-    const knownName =
-      nameEvidence?.number === number ? nameEvidence.name : null;
+    const nameJa = japanese?.name ?? localizedNames.get(details.gameId);
+    if (!nameJa)
+      throw new Error(`${number} ${details.name} の日本語名を確認できません。`);
     const classification = details.facts.classification as Record<
       string,
       string[]
@@ -550,14 +545,13 @@ export function mergeCatalog(ja: JapaneseKibo[], zhCn: ZhCnKibo[]) {
 
     return {
       number,
-      nameJa: japanese?.name ?? knownName,
+      nameJa,
       nameZhCn: details.name,
       elements: japanese?.elements ?? elements,
       type: japanese?.type ?? type,
       sourceUrl:
         japanese?.sourceUrl ?? (details.hasPortrait ? details.sourceUrl : null),
-      nameJaSourceUrl:
-        japanese?.nameSourceUrl ?? (knownName ? azurPromiliaDatabase : null),
+      nameJaSourceUrl: japanese?.nameSourceUrl ?? japaneseKiboNamesSource,
       details,
     };
   });
@@ -579,15 +573,17 @@ export function mergeCatalog(ja: JapaneseKibo[], zhCn: ZhCnKibo[]) {
 }
 
 async function main() {
-  const [ja, { zhCn, habitats }, starColors] = await Promise.all([
-    scrapeKiboJa(),
-    scrapeKiboZhCn().then(async (zhCn) => ({
-      zhCn,
-      habitats: await scrapeKiboHabitats(zhCn[0]?.build, getHtml),
-    })),
-    scrapeStarColors(),
-  ]);
-  const entries = mergeCatalog(ja.entries, zhCn);
+  const [ja, { zhCn, habitats }, starColors, localizedNames] =
+    await Promise.all([
+      scrapeKiboJa(),
+      scrapeKiboZhCn().then(async (zhCn) => ({
+        zhCn,
+        habitats: await scrapeKiboHabitats(zhCn[0]?.build, getHtml),
+      })),
+      scrapeStarColors(),
+      scrapeJapaneseKiboNames(),
+    ]);
+  const entries = mergeCatalog(ja.entries, zhCn, localizedNames);
   const destination = fileURLToPath(new URL("../public/", import.meta.url));
   const path = join(destination, "kibo.sqlite");
 
@@ -607,7 +603,7 @@ async function main() {
     JSON.stringify(
       {
         publishedEntries: entries.length,
-        entriesWithJapaneseName: entries.filter((entry) => entry.nameJa).length,
+        entriesWithJapaneseName: published.japaneseNames,
         entriesWithDetails: zhCn.length,
         habitatLocations: published.habitatLocations,
         kiboWithHabitats: published.kiboWithHabitats,
@@ -623,6 +619,7 @@ async function main() {
             azurPromiliaDatabase,
             "https://promilia.wiki/pet",
             "https://promilia.wiki/map",
+            japaneseKiboNamesSource,
             japaneseSkillNamesSource,
           ]),
         ],

@@ -47,7 +47,13 @@ export type KiboFilters = {
   fightEffects: KiboSelection;
 };
 
-type SkillEffectOption = { tag: string; label?: string; element?: string };
+export type KiboMarkEffect = { element: string; action: "付与" | "消費" };
+
+type SkillEffectOption = {
+  tag: string;
+  label?: string;
+  mark?: KiboMarkEffect;
+};
 type SkillEffectOptionGroup = { title?: string; options: SkillEffectOption[] };
 type SkillEffectOptionCategory = {
   title: string;
@@ -58,15 +64,20 @@ function effectGroup(tags: string[]): SkillEffectOptionGroup {
   return { options: tags.map((tag) => ({ tag })) };
 }
 
-function markGroup(title: "付与" | "消費"): SkillEffectOptionGroup {
+function markGroup(action: KiboMarkEffect["action"]): SkillEffectOptionGroup {
   return {
-    title,
+    title: action,
     options: kiboElements.map((element) => ({
-      tag: `${element}の刻印${title}`,
-      element,
+      tag: `${element}の刻印${action}`,
+      mark: { element, action },
     })),
   };
 }
+
+const wetOptions = ["付与", "消費", "解除"].map((label) => ({
+  tag: `湿気${label}`,
+  label,
+}));
 
 const effectLayout = new Map<string, SkillEffectOptionGroup[]>([
   ["攻撃", [effectGroup(["ダメージ", "体勢ゲージダメージ"])]],
@@ -134,19 +145,8 @@ const effectLayout = new Map<string, SkillEffectOptionGroup[]>([
     ],
   ],
   ["刻印", [markGroup("付与"), markGroup("消費")]],
-  [
-    "その他",
-    [
-      {
-        title: "湿気",
-        options: ["付与", "消費", "解除"].map((label) => ({
-          tag: `湿気${label}`,
-          label,
-        })),
-      },
-      effectGroup(["自傷", "天候変化"]),
-    ],
-  ],
+  ["特殊スタック", [{ title: "湿気", options: wetOptions }]],
+  ["その他", [effectGroup(["自傷", "天候変化"])]],
 ]);
 
 export type KiboFilterOptions = {
@@ -278,7 +278,11 @@ export function sortedKiboJobs(values: string[]) {
 
 function effectOptions(skills: KiboSkill[]): SkillEffectOptionCategory[] {
   const tagsByCategory = new Map<string, Set<string>>();
-  for (const { tag, category } of skills.flatMap(skillEffects)) {
+  for (const effect of skills.flatMap(skillEffects)) {
+    const { tag } = effect;
+    const category = wetOptions.some((wet) => wet.tag === tag)
+      ? "特殊スタック"
+      : effect.category;
     const tags = tagsByCategory.get(category) ?? new Set<string>();
     tags.add(tag);
     tagsByCategory.set(category, tags);
@@ -293,8 +297,9 @@ function effectOptions(skills: KiboSkill[]): SkillEffectOptionCategory[] {
     const groups: SkillEffectOptionGroup[] = (effectLayout.get(title) ?? [])
       .map(({ title, options }) => ({
         title,
-        options: options.filter(({ tag }) =>
-          tags.some((value) => matchesSkillEffectTag(value, tag)),
+        options: options.filter(
+          ({ tag, mark }) =>
+            mark || tags.some((value) => matchesSkillEffectTag(value, tag)),
         ),
       }))
       .filter(({ options }) => options.length);

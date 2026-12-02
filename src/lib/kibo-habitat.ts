@@ -400,12 +400,10 @@ export function openKiboHabitat(
   button: HTMLButtonElement,
   {
     name,
-    language,
     gameId,
     habitats,
   }: {
     name: string;
-    language: string;
     gameId: string;
     habitats: KiboHabitat[];
   },
@@ -417,7 +415,6 @@ export function openKiboHabitat(
 
   trigger = button;
   title.textContent = name;
-  title.lang = language;
   if (available.length === 1) {
     regionControls.replaceChildren(
       element("span", "habitat-region-name", regions[first[0]].name),

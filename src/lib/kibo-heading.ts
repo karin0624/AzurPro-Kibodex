@@ -4,23 +4,14 @@ import { formatKiboNumber } from "./kibo";
 export type KiboHeading = {
   number: string;
   name: string;
-  language: "ja" | "zh-CN";
   elements: string[];
   type: string | null;
 };
 
-export function kiboHeading({
-  number,
-  name,
-  language,
-  elements,
-  type,
-}: KiboHeading) {
+export function kiboHeading({ number, name, elements, type }: KiboHeading) {
   const heading = element("div", "kibo-heading");
   const identity = element("div", "kibo-identity");
-  const title = element("h2", undefined, name);
-  title.lang = language;
-  identity.append(title);
+  identity.append(element("h2", undefined, name));
 
   const icons = element("div", "kibo-elements");
   for (const value of elements.length ? elements : ["未確認"]) {

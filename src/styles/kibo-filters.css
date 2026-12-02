@@ -73,10 +73,13 @@
   font-size: 0.8rem;
 }
 .filter-summary-label {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.3rem;
   font-weight: 700;
+}
+.filter-summary-item {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
 }
 .filter-summary-mode {
   color: #48685f;
@@ -262,8 +265,13 @@
   cursor: pointer;
   font-size: 0.87rem;
 }
-.filter-chips label[data-trait] {
+.filter-chips label:has(.filter-chip-icon) {
   gap: 0.3rem;
+}
+.filter-chip-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
 }
 .filter-chips input {
   position: absolute;
