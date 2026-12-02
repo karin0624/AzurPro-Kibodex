@@ -3,9 +3,6 @@ import type { Locator, Page } from "@playwright/test";
 import initSqlJs from "sql.js";
 import { expect, test } from "./fixtures";
 
-const tilePattern =
-  "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ap/map/**/1.0/G/*/tile-*.png";
-
 function kiboCard(page: Page, name: string) {
   return page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name, exact: true }),
@@ -28,6 +25,16 @@ async function findHabitat(page: Page, name: string) {
 
 function mapScale(basemap: Locator, initialWidth: number) {
   return async () => ((await basemap.boundingBox())?.width ?? 0) / initialWidth;
+}
+
+function observeTileRequests(page: Page, baseURL: string | undefined) {
+  const directory = new URL("habitat/tiles/", baseURL).href;
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (url.startsWith(directory)) requests.push(url);
+  });
+  return requests;
 }
 
 test("幅320pxの図鑑から生息地を開き、地域を切り替えて同じカードに戻れる", async ({
@@ -99,7 +106,6 @@ test("昼夜を切り替えるとその時間帯のピンが表示され、地�
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.route(tilePattern, (route) => route.abort());
   await page.goto("./");
   const { dialog } = await findHabitat(page, "スキャーク");
   const basemap = dialog.locator(".habitat-basemap");
@@ -136,13 +142,12 @@ test("昼夜を切り替えるとその時間帯のピンが表示され、地�
   expect(await positions()).toEqual(dayPositions);
 });
 
-test("拡大・縮小してもピンが底図上の同じ座標を指す", async ({ page }) => {
+test("拡大・縮小してもピンが底図上の同じ座標を指す", async ({
+  baseURL,
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  let tileRequests = 0;
-  await page.route(tilePattern, (route) => {
-    tileRequests += 1;
-    return route.abort();
-  });
+  const tileRequests = observeTileRequests(page, baseURL);
   await page.goto("./");
   const { dialog, trigger } = await findHabitat(page, "フルネフィ");
   const basemap = dialog.locator(".habitat-basemap");
@@ -177,7 +182,7 @@ test("拡大・縮小してもピンが底図上の同じ座標を指す", async
 
   await zoomIn.click();
   await expect.poll(scale).toBeCloseTo(1.5, 2);
-  expect(tileRequests).toBe(0);
+  expect(tileRequests).toHaveLength(0);
   const enlarged = await positions();
   original.forEach(([x, y], index) => {
     const [zoomedX, zoomedY] = enlarged[index];
@@ -198,7 +203,6 @@ test("拡大・縮小してもピンが底図上の同じ座標を指す", async
 
 test("ズームの連打や選択操作で底図に選択色が付かない", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.route(tilePattern, (route) => route.abort());
   await page.goto("./");
   const { dialog } = await findHabitat(page, "ニィトール");
   const map = dialog.getByRole("img", { name: /^芽吹の谷の地図/ });
@@ -243,7 +247,6 @@ test("拡大した地図とピンを一緒にドラッグし、地図の端で�
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.route(tilePattern, (route) => route.abort());
   await page.goto("./");
   const { dialog } = await findHabitat(page, "ニィトール");
   const map = dialog.getByRole("img", { name: /^芽吹の谷の地図/ });
@@ -303,7 +306,6 @@ test("ホイールで芽吹の谷は2.5倍、フリスは2.85倍から詳細地�
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.route(tilePattern, (route) => route.abort());
   await page.goto("./");
   const { dialog } = await findHabitat(page, "ニィトール");
   const basemap = dialog.locator(".habitat-basemap");
@@ -373,7 +375,6 @@ test.describe("タッチ操作", () => {
   test("地図をピンチで拡大したあと、残した指で移動して元の倍率に戻せる", async ({
     page,
   }) => {
-    await page.route(tilePattern, (route) => route.abort());
     await page.goto("./");
     const { dialog } = await findHabitat(page, "ニィトール");
     const map = dialog.getByRole("img", { name: /^芽吹の谷の地図/ });
@@ -428,18 +429,12 @@ test.describe("高解像度の底図", () => {
   test.use({ deviceScaleFactor: 3, viewport: { width: 320, height: 640 } });
 
   test("拡大時の表示範囲にタイルを読み込み、失敗時も底図を表示する", async ({
+    baseURL,
     page,
   }) => {
-    const requests: string[] = [];
-    await page.route(tilePattern, (route) => {
-      const url = route.request().url();
-      requests.push(url);
-      if (!url.includes("/xysg/")) return route.fulfill({ status: 503 });
-      return route.fulfill({
-        contentType: "image/svg+xml",
-        body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><path fill="#406050" d="M0 0h256v256H0z"/></svg>',
-      });
-    });
+    const requests = observeTileRequests(page, baseURL);
+    const fleeceTile = "habitat/tiles/tc-101000/*/tile-*.webp";
+    await page.route(fleeceTile, (route) => route.fulfill({ status: 503 }));
     await page.goto("./");
     const { dialog } = await findHabitat(page, "ニィトール");
     const basemap = dialog.locator(".habitat-basemap");
@@ -458,9 +453,10 @@ test.describe("高解像度の底図", () => {
     await zoomIn.click();
     await expect.poll(scale).toBeCloseTo(1.5, 2);
     expect(width * 3 * (await scale())).toBeGreaterThan(sourcePixels);
-    await expect.poll(() => requests.length).toBeGreaterThan(0);
     await expect(tiles.first()).toBeVisible();
-    const zoom = Number(new URL(requests[0]).pathname.split("/").at(-2));
+    const tilePath = new URL(requests[0]).pathname;
+    expect(tilePath).toContain("/habitat/tiles/tc-100000/");
+    const zoom = Number(tilePath.split("/").at(-2));
     const columns = 2 ** (zoom - 2);
     expect(requests.length).toBeLessThan(columns ** 2);
     const tilePixels = 256 * columns;
@@ -487,14 +483,10 @@ test.describe("高解像度の底図", () => {
     await expect(tiles).toHaveCount(0);
     expect(requests).toHaveLength(countAtReset);
 
-    const failedTile = page.waitForResponse(
-      (response) =>
-        /\/1\.0\/G\/\d+\/tile-/.test(response.url()) &&
-        response.status() === 503,
-    );
+    const failedTile = page.waitForResponse(fleeceTile);
     await zoomIn.click();
     await expect.poll(scale).toBeCloseTo(1.5, 2);
-    await failedTile;
+    expect((await failedTile).status()).toBe(503);
     await expect(tiles).toHaveCount(0);
     await expect(basemap).toBeVisible();
     expect(

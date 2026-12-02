@@ -27,6 +27,8 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="x-dns-prefetch-control" content="off" />
+    {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'" />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#eaf2ee" />
     <title>{pageTitle}</title>
