@@ -1,10 +1,12 @@
 ---
-import { BookOpen, ChevronDown, Clock, Crosshair, ExternalLink, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, Search, Swords, X, Zap } from '@lucide/astro'
+import '@fontsource-variable/noto-sans-jp'
+import { ChevronDown, Clock, Crosshair, ExternalLink, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, Search, Swords, X, Zap } from '@lucide/astro'
 import imageSources from '../../data/kibo-image-sources.json'
 import KiboFilters from '../components/KiboFilters.astro'
 import KiboHabitat from '../components/KiboHabitat.astro'
 import '../styles/kibo.css'
 
+const pageTitle = 'アズールプロミリア キボ図鑑'
 const elements = {
   火: ['huo', '#ff5f64'],
   風: ['feng', '#ff9434'],
@@ -27,18 +29,19 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#eaf2ee" />
-    <title>キボ図鑑 | アズールプロミリア</title>
+    <title>{pageTitle}</title>
   </head>
   <body>
     <main>
       <header>
-        <div class="game"><BookOpen size={22} aria-hidden="true" />アズールプロミリア</div>
-        <h1>キボ図鑑</h1>
+        <h1>{pageTitle}</h1>
       </header>
       <div class="kibo-search-controls">
         <search class="search">
-          <Search size={22} aria-hidden="true" />
-          <input id="kibo-search" type="search" aria-label="キボの名前で検索" placeholder="キボの名前で検索" autocomplete="off" />
+          <label class="search-field">
+            <Search size={20} aria-hidden="true" />
+            <input id="kibo-search" type="search" aria-label="キボの名前で検索" placeholder="キボの名前で検索" autocomplete="off" />
+          </label>
           <button id="clear" type="button" aria-label="検索をクリア" hidden><X size={18} aria-hidden="true" /></button>
         </search>
         <KiboFilters />
@@ -83,8 +86,8 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
         <details class="kibo-skills">
           <summary>スキル<ChevronDown size={18} aria-hidden="true" /></summary>
           <div role="tablist" aria-label="スキルの種類">
-            <button type="button" role="tab">キボ戦闘スキル</button>
-            <button type="button" role="tab">キボファイトスキル</button>
+            <button type="button" role="tab" aria-label="キボ戦闘スキル">キボ戦闘<wbr /><br />スキル</button>
+            <button type="button" role="tab" aria-label="キボファイトスキル">キボファイト<wbr /><br />スキル</button>
           </div>
           <div role="tabpanel"></div>
           <div role="tabpanel" hidden></div>

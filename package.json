@@ -34,6 +34,7 @@
     "yaml": "^2.9.1"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-jp": "^5.3.1",
     "@lucide/astro": "^1.85.0",
     "astro": "^7.4.13",
     "interestfor": "^1.0.14",

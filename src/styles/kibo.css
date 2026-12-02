@@ -1,5 +1,7 @@
 :root {
-  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  font-family:
+    "Noto Sans JP Variable", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo,
+    sans-serif;
   color: #223e49;
   background: #eaf2ee;
   font-synthesis: none;
@@ -15,23 +17,13 @@ body {
 main {
   max-width: 78rem;
   margin: 0 auto;
-  padding: clamp(2rem, 5vw, 4.5rem) clamp(1rem, 4vw, 3rem) 2rem;
-}
-.game {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  font-size: 0.83rem;
-  letter-spacing: 0.08em;
-  font-weight: 700;
-  color: #3e6568;
+  padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem;
 }
 h1 {
-  margin: 0.65rem 0 1.5rem;
-  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
-  font-size: clamp(2.55rem, 6vw, 4.65rem);
-  letter-spacing: 0.045em;
-  line-height: 1.22;
+  margin: 0 0 1rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.45;
 }
 .kibo-search-controls {
   display: grid;
@@ -41,16 +33,28 @@ h1 {
   gap: 0.65rem;
 }
 .search {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: 38rem;
-  height: 3.5rem;
-  padding: 0 0.5rem 0 1.25rem;
+  min-height: 3.5rem;
   background: #fbfdf9;
-  border: 1px solid #92afab;
+  border: 1px solid #5f817c;
   border-radius: 2rem;
   color: #48696d;
+}
+.search-field {
+  grid-area: 1 / 1;
+  display: flex;
+  gap: 0.5rem;
+  padding-inline: 0.75rem;
+  cursor: text;
+}
+.search-field:has(+ #clear:not([hidden])) {
+  padding-inline-end: 3.25rem;
+}
+.search-field > svg {
+  align-self: center;
+  flex: none;
 }
 .search:focus-within {
   outline: 3px solid #387b7f;
@@ -59,7 +63,7 @@ h1 {
 .search input {
   min-width: 0;
   flex: 1;
-  height: 100%;
+  padding: 0;
   border: 0;
   outline: 0;
   background: transparent;
@@ -79,10 +83,14 @@ button {
   cursor: pointer;
 }
 #clear {
+  grid-area: 1 / 1;
   display: grid;
   place-items: center;
+  align-self: center;
+  justify-self: end;
   width: 2.75rem;
   height: 2.75rem;
+  margin-inline-end: 0.25rem;
   background: transparent;
   border: none;
   border-radius: 50%;
@@ -111,7 +119,6 @@ button {
   padding: 0.25rem 0.75rem;
   border: 1px solid transparent;
   border-radius: 0.55rem;
-  font-size: 0.87rem;
   line-height: 1.35;
   text-align: start;
   overflow-wrap: anywhere;
@@ -143,15 +150,16 @@ button {
   transform: translateY(-0.08rem) rotate(-45deg);
 }
 main > section {
-  margin-top: 2rem;
+  margin-top: 1.5rem;
 }
 #count {
   display: flex;
   align-items: center;
   gap: 1rem;
   color: #456064;
-  font-size: 0.85rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   min-height: 1.35rem;
 }
 #count::after {
@@ -196,12 +204,12 @@ main > section {
   gap: 0.65rem;
   min-height: 1rem;
   color: #536761;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.3;
 }
 .number {
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
+  font-weight: 500;
 }
 .kibo-type {
   gap: 0.22rem;
@@ -223,7 +231,7 @@ main > section {
 }
 h2 {
   margin: 0;
-  font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -236,7 +244,6 @@ h2 {
   border-radius: 0.4rem;
   background: #eef1e7;
   color: #3e6260;
-  font-size: 0.85rem;
   text-underline-offset: 0.22em;
 }
 .portrait[href]:hover {
@@ -276,7 +283,6 @@ h2 {
   min-height: 2.75rem;
   padding: 0 0.2rem;
   color: #294c4b;
-  font-size: 0.93rem;
   font-weight: 700;
   cursor: pointer;
   list-style: none;
@@ -305,8 +311,7 @@ h2 {
   grid-template-columns: max-content 1fr;
   align-items: center;
   gap: 0.45rem 1.25rem;
-  font-size: 0.87rem;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 .kibo-facts dt {
   color: #55675c;
@@ -314,7 +319,7 @@ h2 {
 .kibo-facts dd {
   margin: 0;
   color: #263e3c;
-  font-weight: 600;
+  font-weight: 500;
 }
 .kibo-evolution {
   container-type: inline-size;
@@ -322,8 +327,8 @@ h2 {
 .kibo-evolution h3 {
   margin: 0 0 0.65rem;
   color: #55675c;
-  font-size: 0.87rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 700;
 }
 .kibo-evolution ol {
   display: grid;
@@ -339,8 +344,7 @@ h2 {
   gap: 0.55rem;
   min-width: 0;
   color: #263e3c;
-  font-size: 0.87rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.45;
 }
 .kibo-evolution li + li::before {
@@ -370,7 +374,7 @@ h2 {
 .kibo-evolution-condition {
   display: block;
   color: #55675c;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 400;
 }
 @container (min-width: 24rem) {
@@ -439,7 +443,7 @@ footer {
   padding-top: 1rem;
   border-top: 1px solid #b7c9c1;
   color: #516b6c;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 footer span {
   font-weight: bold;
@@ -466,7 +470,7 @@ footer a {
 [hidden] {
   display: none;
 }
-@media (max-width: 22rem) {
+@media (max-width: 30rem) {
   .kibo-search-controls {
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
