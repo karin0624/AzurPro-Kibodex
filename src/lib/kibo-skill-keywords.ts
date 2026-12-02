@@ -61,10 +61,19 @@ function keywordReferences(
   );
 }
 
-function matchRanges(text: string, matches: string[], references: TextRange[]) {
-  const ranges: TextRange[] = [];
+function matchRanges(
+  text: string,
+  matches: string[],
+  references: TextRange[],
+  amounts: TextRange[],
+) {
   const containingTerm = (offset: number) =>
     references.find(({ start, end }) => start < offset && offset < end);
+  const expand = ({ start, end }: TextRange): TextRange => ({
+    start: containingTerm(start)?.start ?? start,
+    end: containingTerm(end)?.end ?? end,
+  });
+  const ranges = amounts.map(expand);
   for (const match of new Set(matches)) {
     if (!match) continue;
     for (
@@ -72,11 +81,7 @@ function matchRanges(text: string, matches: string[], references: TextRange[]) {
       start !== -1;
       start = text.indexOf(match, start + match.length)
     ) {
-      const end = start + match.length;
-      ranges.push({
-        start: containingTerm(start)?.start ?? start,
-        end: containingTerm(end)?.end ?? end,
-      });
+      ranges.push(expand({ start, end: start + match.length }));
     }
   }
   const merged: typeof ranges = [];
@@ -95,6 +100,7 @@ export function appendSkillDescription(
   primary: boolean,
   matches: string[],
   keywords: Readonly<Record<string, string>> = {},
+  amounts: TextRange[] = [],
 ) {
   const references = Object.keys(keywords).length
     ? keywordReferences(text, keywords)
@@ -122,7 +128,12 @@ export function appendSkillDescription(
     offset = end;
   }
 
-  for (const { start, end } of matchRanges(text, matches, references)) {
+  for (const { start, end } of matchRanges(
+    text,
+    matches,
+    references,
+    amounts,
+  )) {
     appendDescriptionText(description, start);
     const mark = element("mark", "skill-match");
     appendDescriptionText(mark, end);

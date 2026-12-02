@@ -5,10 +5,16 @@ import {
   type KiboSearchEntry,
   type KiboSkill,
   type KiboSkillCategory,
+  type KiboSkillSelection,
+  matchesSkillAmount,
   matchesSkillEffectTag,
+  maximumSkillLevel,
   sameFilterValues,
+  sameSkillAmounts,
+  tagOnlySkillEffects,
 } from "./kibo-search";
 import { appendSkillDescription } from "./kibo-skill-keywords";
+import { skillValues } from "./kibo-skill-values";
 
 const categoryNames: Record<KiboSkillCategory, string> = {
   special: "特殊スキル",
@@ -23,11 +29,12 @@ type SkillLevelDisplay = Pick<
   "description" | "power" | "keywords"
 > & {
   matches: string[];
+  amountMatches: { start: number; end: number }[];
 };
 
 function levelGroup(
   label: string,
-  { description, keywords, matches, power }: SkillLevelDisplay,
+  { description, keywords, matches, amountMatches, power }: SkillLevelDisplay,
   primary: boolean,
 ) {
   const row = element("div", primary ? "skill-effects" : "skill-level");
@@ -35,7 +42,14 @@ function levelGroup(
   const content = element("div", "skill-level-content");
   if (power !== undefined)
     content.append(element("p", undefined, `エネルギー ${power}`));
-  appendSkillDescription(content, description, primary, matches, keywords);
+  appendSkillDescription(
+    content,
+    description,
+    primary,
+    matches,
+    keywords,
+    amountMatches,
+  );
   row.append(content);
   return row;
 }
@@ -44,11 +58,14 @@ function skillLevels(
   row: HTMLElement,
   skill: KiboSkill,
   includeEnergy: boolean,
-  selectedTags: string[],
+  selection: KiboSkillSelection,
 ) {
+  const selectedTags = tagOnlySkillEffects(selection);
+  const amounts = selection.amounts ?? [];
   const history: { label: string; display: SkillLevelDisplay }[] = [];
   const variants = new Set<string>();
   for (const { levels } of skill.variants) {
+    const maximum = amounts.length ? maximumSkillLevel(levels) : undefined;
     const groups: {
       first?: number;
       last?: number;
@@ -70,6 +87,14 @@ function skillLevels(
             ),
           )
           .map(({ text }) => text),
+        amountMatches:
+          level === maximum
+            ? skillValues(level)
+                .filter((value) =>
+                  amounts.some((amount) => matchesSkillAmount(value, amount)),
+                )
+                .map(({ start, end }) => ({ start, end }))
+            : [],
       };
       const key = JSON.stringify(display);
       const previous = groups.at(-1);
@@ -138,7 +163,7 @@ function skillStat(label: string, value: string) {
   return stat;
 }
 
-function skillRow(skill: KiboSkill, selectedTags: string[]) {
+function skillRow(skill: KiboSkill, selection: KiboSkillSelection) {
   const row = element("li", "skill-row");
   const heading = element("div", "skill-row-heading");
   const name = skill.titleJa;
@@ -165,7 +190,7 @@ function skillRow(skill: KiboSkill, selectedTags: string[]) {
     heading.append(skillStat("エネルギー", String(energy)));
   }
   row.append(heading);
-  skillLevels(row, skill, energy === undefined, selectedTags);
+  skillLevels(row, skill, energy === undefined, selection);
   return row;
 }
 
@@ -177,7 +202,8 @@ export function setupKiboSkills(
   const skills = [kibo.battleSkills, kibo.fightSkills];
   const tabs = details.querySelectorAll<HTMLButtonElement>('[role="tab"]');
   const panels = details.querySelectorAll<HTMLElement>('[role="tabpanel"]');
-  let tags: string[][] = [[], []];
+  const unfiltered: KiboSkillSelection = { values: [], mode: "and" };
+  let selections = [unfiltered, unfiltered];
   let selected = 0;
 
   function showSkills() {
@@ -185,7 +211,7 @@ export function setupKiboSkills(
     if (!details.open || panel.hasChildNodes()) return;
     const rows = element("ul", "skill-rows");
     for (const skill of skills[selected])
-      rows.append(skillRow(skill, tags[selected]));
+      rows.append(skillRow(skill, selections[selected]));
     panel.append(
       rows.childElementCount
         ? rows
@@ -230,17 +256,19 @@ export function setupKiboSkills(
     battleEffects,
     fightEffects,
   }: KiboFilters) {
-    const nextTags = [battleEffects.values, fightEffects.values];
-    for (const [i, values] of nextTags.entries()) {
-      if (!sameFilterValues(values, tags[i])) {
+    const next = [battleEffects, fightEffects];
+    for (const [i, selection] of next.entries()) {
+      if (
+        !sameFilterValues(selection.values, selections[i].values) ||
+        !sameSkillAmounts(selection.amounts, selections[i].amounts)
+      ) {
         panels[i].replaceChildren();
       }
     }
-    tags = nextTags;
-    details.open =
-      battleEffects.values.length > 0 || fightEffects.values.length > 0;
-    selectTab(
-      !battleEffects.values.length && fightEffects.values.length ? 1 : 0,
-    );
+    selections = next;
+    const battle = battleEffects.values.length || battleEffects.amounts?.length;
+    const fight = fightEffects.values.length || fightEffects.amounts?.length;
+    details.open = !!(battle || fight);
+    selectTab(!battle && fight ? 1 : 0);
   };
 }

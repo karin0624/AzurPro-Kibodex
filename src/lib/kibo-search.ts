@@ -1,10 +1,20 @@
 import { kiboElements, kiboJobs, matchesKiboName } from "./kibo.ts";
+import {
+  type SkillValue,
+  type SkillValueMetric,
+  skillValueMetrics,
+  skillValues,
+} from "./kibo-skill-values.ts";
 
 const jobOrder = Object.values(kiboJobs);
 const growthStages = ["幼体期", "成長期", "成熟期", "超限体"];
 
 export const growthStageComparisons = ["以上", "一致", "以下"] as const;
 export const defaultGrowthStageComparison = "一致";
+export const skillAmountComparisons = growthStageComparisons;
+const skillAmountFormatter = new Intl.NumberFormat("ja-JP", {
+  maximumFractionDigits: 20,
+});
 export const selectionModes = ["and", "or"] as const;
 export const [defaultSelectionMode] = selectionModes;
 
@@ -48,6 +58,23 @@ export type KiboSelection = {
   mode: (typeof selectionModes)[number];
 };
 
+export type SkillAmountFilter = {
+  tag: string;
+  metric: SkillValueMetric;
+  amount: number;
+  comparison: (typeof skillAmountComparisons)[number];
+};
+
+export type KiboSkillSelection = KiboSelection & {
+  amounts?: SkillAmountFilter[];
+};
+export const anyMarkGrant = "刻印付与";
+
+export type SkillAmountCategory = {
+  title: string;
+  options: { tag: string; metrics: SkillValueMetric[]; tags?: string[] }[];
+};
+
 export type KiboFilters = {
   elements: KiboSelection;
   jobs: KiboSelection;
@@ -56,8 +83,8 @@ export type KiboFilters = {
   rideable: string;
   starColor: string;
   type: string;
-  battleEffects: KiboSelection;
-  fightEffects: KiboSelection;
+  battleEffects: KiboSkillSelection;
+  fightEffects: KiboSkillSelection;
 };
 
 export type KiboMarkEffect = { element: string; action: "付与" | "消費" };
@@ -192,6 +219,8 @@ export type KiboFilterOptions = {
   types: string[];
   battleEffects: SkillEffectOptionCategory[];
   fightEffects: SkillEffectOptionCategory[];
+  battleAmounts: SkillAmountCategory[];
+  fightAmounts: SkillAmountCategory[];
 };
 
 export type KiboSearchEntry = {
@@ -224,18 +253,69 @@ export function sameFilterValues(a: string[], b: string[]) {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
+export function parseSkillAmount(raw: string, metric: SkillValueMetric) {
+  const { unit, integer } = skillValueMetrics[metric];
+  let value = raw.normalize("NFKC").trim();
+  if (!value) return null;
+  if (unit && value.endsWith(unit)) value = value.slice(0, -unit.length).trim();
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/u.test(value)) return NaN;
+  const amount = Number(value.replaceAll(",", ""));
+  return Number.isFinite(amount) && (!integer || Number.isSafeInteger(amount))
+    ? amount
+    : NaN;
+}
+
+export function formatSkillAmount({
+  amount,
+  metric,
+  comparison,
+}: SkillAmountFilter) {
+  return `${skillAmountFormatter.format(amount)}${skillValueMetrics[metric].unit}${comparison}`;
+}
+
+export function sameSkillAmounts(
+  a: readonly SkillAmountFilter[] = [],
+  b: readonly SkillAmountFilter[] = [],
+) {
+  return (
+    a.length === b.length &&
+    a.every(({ tag, metric, amount, comparison }, index) => {
+      const other = b[index];
+      return (
+        tag === other.tag &&
+        metric === other.metric &&
+        amount === other.amount &&
+        comparison === other.comparison
+      );
+    })
+  );
+}
+
+export function tagOnlySkillEffects({
+  values,
+  amounts = [],
+}: KiboSkillSelection) {
+  return values.filter((tag) => !amounts.some((amount) => amount.tag === tag));
+}
+
 function matchesSelection(
   values: string[],
   selection: KiboSelection,
   matches = (value: string, selected: string) => value === selected,
 ) {
-  const includes = (selected: string) =>
-    values.some((value) => matches(value, selected));
+  return matchesCriteria(selection.values, selection.mode, (selected) =>
+    values.some((value) => matches(value, selected)),
+  );
+}
+
+function matchesCriteria<T>(
+  criteria: T[],
+  mode: KiboSelection["mode"],
+  matches: (criterion: T) => boolean,
+) {
   return (
-    selection.values.length === 0 ||
-    (selection.mode === "and"
-      ? selection.values.every(includes)
-      : selection.values.some(includes))
+    !criteria.length ||
+    (mode === "and" ? criteria.every(matches) : criteria.some(matches))
   );
 }
 
@@ -264,20 +344,61 @@ function skillEffects(skill: KiboSkill) {
 }
 
 export function matchesSkillEffectTag(effectTag: string, selectedTag: string) {
+  if (selectedTag === anyMarkGrant) {
+    return kiboElements.some((element) => effectTag === `${element}の刻印付与`);
+  }
   return (
     hpRecoveryFilters.get(selectedTag)?.includes(effectTag) ??
     effectTag === selectedTag
   );
 }
 
-function matchesEffects(skills: KiboSkill[], selection: KiboSelection) {
-  return (
-    selection.values.length === 0 ||
-    matchesSelection(
-      skills.flatMap(skillEffects).map(({ tag }) => tag),
-      selection,
-      matchesSkillEffectTag,
-    )
+type SkillLevel = KiboSkill["variants"][number]["levels"][number];
+
+export function maximumSkillLevel(levels: SkillLevel[]) {
+  if (levels.length === 1) return levels[0];
+  return levels.reduce<SkillLevel | undefined>(
+    (highest, level) =>
+      level.level !== undefined && level.level > (highest?.level ?? -Infinity)
+        ? level
+        : highest,
+    undefined,
+  );
+}
+
+function maximumSkillValues(skills: KiboSkill[]) {
+  return skills.flatMap(({ variants }) =>
+    variants.flatMap(({ levels }) => {
+      const level = maximumSkillLevel(levels);
+      return level ? skillValues(level) : [];
+    }),
+  );
+}
+
+export function matchesSkillAmount(
+  value: SkillValue,
+  filter: SkillAmountFilter,
+) {
+  if (
+    value.metric !== filter.metric ||
+    !matchesSkillEffectTag(value.tag, filter.tag)
+  )
+    return false;
+  if (filter.comparison === "以上") return value.amount >= filter.amount;
+  if (filter.comparison === "以下") return value.amount <= filter.amount;
+  return value.amount === filter.amount;
+}
+
+function matchesEffects(skills: KiboSkill[], selection: KiboSkillSelection) {
+  const { amounts = [], mode, values } = selection;
+  if (!values.length && !amounts.length) return true;
+  const tags = amounts.length ? tagOnlySkillEffects(selection) : values;
+  const effects = tags.length ? skills.flatMap(skillEffects) : [];
+  const available = amounts.length ? maximumSkillValues(skills) : [];
+  return matchesCriteria([...tags, ...amounts], mode, (criterion) =>
+    typeof criterion === "string"
+      ? effects.some(({ tag }) => matchesSkillEffectTag(tag, criterion))
+      : available.some((value) => matchesSkillAmount(value, criterion)),
   );
 }
 
@@ -358,9 +479,45 @@ function effectOptions(skills: KiboSkill[]): SkillEffectOptionCategory[] {
   return categories.filter(({ groups }) => groups.length > 0);
 }
 
+function skillAmountOptions(
+  skills: KiboSkill[],
+  categories: SkillEffectOptionCategory[],
+): SkillAmountCategory[] {
+  const metricsByTag = new Map(
+    [...Map.groupBy(maximumSkillValues(skills), ({ tag }) => tag)].map(
+      ([tag, values]) => [tag, new Set(values.map(({ metric }) => metric))],
+    ),
+  );
+  function metricsFor(tag: string) {
+    const matching = [...metricsByTag].filter(([effect]) =>
+      matchesSkillEffectTag(effect, tag),
+    );
+    return (Object.keys(skillValueMetrics) as SkillValueMetric[]).filter(
+      (metric) => matching.some(([, metrics]) => metrics.has(metric)),
+    );
+  }
+  return categories.flatMap(({ title, groups }) => {
+    const options: SkillAmountCategory["options"] = [];
+    const markTags: string[] = [];
+    for (const { tag, mark } of groups.flatMap(({ options }) => options)) {
+      const metrics = metricsFor(tag);
+      if (mark?.action === "付与" && metrics.includes("count"))
+        markTags.push(tag);
+      if (metrics.length && !mark) options.push({ tag, metrics });
+    }
+    if (markTags.length)
+      options.push({ tag: anyMarkGrant, metrics: ["count"], tags: markTags });
+    return options.length ? [{ title, options }] : [];
+  });
+}
+
 export function kiboFilterOptions(kibos: KiboSearchEntry[]): KiboFilterOptions {
   const types = new Set(kibos.map((kibo) => kibo.type));
   const stages = new Set(kibos.map((kibo) => kibo.growthStage));
+  const battleSkills = kibos.flatMap((kibo) => kibo.battleSkills);
+  const fightSkills = kibos.flatMap((kibo) => kibo.fightSkills);
+  const battleEffects = effectOptions(battleSkills);
+  const fightEffects = effectOptions(fightSkills);
   return {
     elements: sortedOptions(
       kibos.flatMap((kibo) => kibo.elements),
@@ -369,7 +526,9 @@ export function kiboFilterOptions(kibos: KiboSearchEntry[]): KiboFilterOptions {
     jobs: sortedKiboJobs(kibos.flatMap((kibo) => kibo.jobs)),
     growthStages: growthStages.filter((stage) => stages.has(stage)),
     types: ["攻撃", "一撃", "回復", "支援"].filter((type) => types.has(type)),
-    battleEffects: effectOptions(kibos.flatMap((kibo) => kibo.battleSkills)),
-    fightEffects: effectOptions(kibos.flatMap((kibo) => kibo.fightSkills)),
+    battleEffects,
+    fightEffects,
+    battleAmounts: skillAmountOptions(battleSkills, battleEffects),
+    fightAmounts: skillAmountOptions(fightSkills, fightEffects),
   };
 }

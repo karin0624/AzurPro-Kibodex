@@ -598,7 +598,10 @@ test("スマートフォンで同じカードの基本情報と両モードの�
   await apply.click();
   await expect(battleTab).toHaveAttribute("aria-selected", "true");
   await expect(fight).toBeHidden();
-  const activeMark = page.getByText("刻印付与", { exact: true }).locator("..");
+  const activeMark = page
+    .getByRole("list", { name: "検索条件" })
+    .getByText("刻印付与", { exact: true })
+    .locator("..");
   await expect(activeMark.getByRole("img", { name: "木" })).toBeVisible();
   const activeIcon = activeMark.locator(".kibo-element");
   await expect(activeIcon).toBeVisible();
@@ -633,7 +636,9 @@ test("スマートフォンで同じカードの基本情報と両モードの�
 
   await open.click();
   await dialog.getByText(fightName, { exact: true }).click();
-  await dialog.getByText("配置コスト回復", { exact: true }).click();
+  await dialog
+    .getByRole("checkbox", { name: "配置コスト回復", exact: true })
+    .check();
   await apply.click();
 
   await expect(cards).toHaveCount(2);
@@ -759,7 +764,9 @@ test("戦闘とファイトで特殊スタックを個別に選び、該当の�
   ]) {
     const toggle = dialog.getByText(skill, { exact: true });
     await toggle.click();
-    const section = toggle.locator("..");
+    const section = dialog
+      .locator("details.filter-skills")
+      .filter({ has: page.getByText(skill, { exact: true }) });
     const stacks = section.getByRole("group", {
       name: "特殊スタック",
       exact: true,
@@ -1258,5 +1265,129 @@ test.describe("タッチ操作", () => {
     expect((rect?.x ?? 0) + (rect?.width ?? 0)).toBeLessThanOrEqual(320);
     await page.touchscreen.tap(4, 4);
     await expect(tooltip).toBeHidden();
+  });
+});
+
+test("最大Lvのダメージを絞り込み、一致した数値とURLを共有できる", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByRole("searchbox").fill("ニートミット");
+  const open = page.getByRole("button", { name: "絞り込み" });
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const search = dialog.getByRole("button", { name: "検索", exact: true });
+  const catalog = dialog.getByRole("button", { name: "数値で絞り込む" });
+  const damage = dialog
+    .locator("summary")
+    .getByText("ダメージ", { exact: true })
+    .filter({ visible: true });
+  const amount = dialog.getByRole("textbox", { name: "ダメージの数値" });
+  const comparison = dialog.getByRole("combobox", {
+    name: "ダメージの比較条件",
+  });
+  const applied = page.getByRole("list", { name: "検索条件" });
+
+  await open.click();
+  await dialog.getByText("キボ戦闘スキル", { exact: true }).click();
+  await expect(catalog).toHaveAttribute("aria-expanded", "false");
+  await expect(dialog.getByRole("searchbox")).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "ダメージ", exact: true }).check();
+  await dialog
+    .getByRole("combobox", { name: "キボ戦闘スキルの一致条件" })
+    .selectOption("or");
+  await catalog.click();
+  await damage.click();
+  await amount.fill("１０００");
+  await search.click();
+
+  await expect(page.getByRole("status")).toHaveText("1件");
+  await expect(applied).toContainText("ダメージ（攻撃力比） 1,000%以上");
+  const skill = kiboCard(page, "ニートミット")
+    .getByRole("tabpanel", { name: "キボ戦闘スキル" })
+    .getByRole("listitem")
+    .filter({
+      has: page.getByRole("heading", { name: "暗影の鎌", exact: true }),
+    });
+  await expect(skill.locator("mark")).toHaveText(["1027.5%"]);
+
+  const shared = page.url();
+  await page.reload();
+  await expect(applied).toContainText("1,000%以上");
+  await expect(skill.locator("mark")).toHaveText(["1027.5%"]);
+  expect(page.url()).toBe(shared);
+
+  await open.click();
+  await dialog.getByText("キボ戦闘スキル", { exact: true }).click();
+  await catalog.click();
+  await damage.click();
+  await expect(amount).toHaveValue("1000");
+  await amount.fill("924.8");
+  await comparison.selectOption("一致");
+  await search.click();
+  await expect(page.getByRole("status")).toHaveText("0件");
+
+  await page.goBack();
+  await expect(skill.locator("mark")).toHaveText(["1027.5%"]);
+  await open.click();
+  await amount.fill("900");
+  await page.keyboard.press("Escape");
+  await applied.getByRole("button", { name: /ダメージ.*を解除/ }).click();
+  await expect(applied).toBeHidden();
+  await expect(page.getByRole("status")).toHaveText("1件");
+  await open.click();
+  await expect(amount).toHaveValue("900");
+});
+
+test.describe("タッチ操作のスキル数値検索", () => {
+  test.use({ hasTouch: true });
+
+  test("比較レベルをタップで確認し、光の刻印の付与数で絞り込める", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("./");
+    await page.getByRole("button", { name: "絞り込み" }).tap();
+    const dialog = page.getByRole("dialog", { name: "絞り込み" });
+    const help = dialog.getByRole("button", {
+      name: "キボ戦闘スキルの比較レベルの説明",
+    });
+    const tooltip = dialog.getByRole("tooltip");
+    await dialog.getByText("キボ戦闘スキル", { exact: true }).tap();
+    await expect(help).toHaveAccessibleDescription(
+      "最大Lvの記載値で比較します。",
+    );
+    await help.tap();
+    await expect(tooltip).toBeVisible();
+    await help.tap();
+    await expect(tooltip).toHaveCount(0);
+
+    const catalog = dialog.getByRole("button", { name: "数値で絞り込む" });
+    await catalog.tap();
+    await dialog
+      .locator("summary")
+      .getByText("刻印付与", { exact: true })
+      .tap();
+    await dialog
+      .getByRole("combobox", { name: "刻印の属性" })
+      .selectOption("光の刻印付与");
+    const amount = dialog.getByRole("textbox", { name: "刻印付与の数値" });
+    await amount.fill("2.5");
+    await catalog.tap();
+    const search = dialog.getByRole("button", { name: "検索", exact: true });
+    await search.tap();
+    await expect(amount).toBeFocused();
+    await expect(
+      dialog.getByText("0以上の整数を入力してください。"),
+    ).toBeVisible();
+    await amount.fill("2");
+    await dialog
+      .getByRole("combobox", { name: "刻印付与の比較条件" })
+      .selectOption("一致");
+    await search.tap();
+
+    await expect(page.getByRole("status")).toHaveText("1件");
+    await expect(kiboCard(page, "モフリーネ").locator("mark")).toHaveText([
+      "2つ",
+    ]);
   });
 });
