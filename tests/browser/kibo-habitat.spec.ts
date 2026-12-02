@@ -177,6 +177,49 @@ test("拡大・縮小してもピンが底図上の同じ座標を指す", async
   await expect(trigger).toBeFocused();
 });
 
+test("ズームの連打や選択操作で底図に選択色が付かない", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route(tilePattern, (route) => route.abort());
+  await page.goto("./");
+  const { dialog } = await findHabitat(page, "ニィトール");
+  const map = dialog.getByRole("img", { name: /^芽吹の谷の地図/ });
+  const basemap = map.locator(".habitat-basemap");
+  await basemap.evaluate((image) => (image as HTMLImageElement).decode());
+  const isBasemapSelected = () =>
+    basemap.evaluate(
+      (image) => window.getSelection()?.containsNode(image, true) ?? false,
+    );
+
+  for (const name of ["拡大", "縮小"]) {
+    await dialog.getByRole("button", { name, exact: true }).click({
+      clickCount: 3,
+    });
+    expect(await isBasemapSelected()).toBe(false);
+  }
+
+  const bounds = await map.boundingBox();
+  if (!bounds) throw new Error("地図が表示されていません");
+  const { x, y, width, height } = bounds;
+  await page.mouse.move(x + width * 0.12, y + height * 0.15);
+  await page.mouse.down();
+  await page.mouse.move(x + width * 0.86, y + height * 0.86, { steps: 10 });
+  await page.mouse.up();
+  expect(await isBasemapSelected()).toBe(false);
+
+  const clip = {
+    x: x + width / 4,
+    y: y + height / 4,
+    width: width / 2,
+    height: height / 2,
+  };
+  const unselectedMap = await page.screenshot({ clip });
+  await page.keyboard.press("ControlOrMeta+a");
+  expect(
+    await page.evaluate(() => window.getSelection()?.toString()),
+  ).toContain("夜のみ・出現候補");
+  expect((await page.screenshot({ clip })).equals(unselectedMap)).toBe(true);
+});
+
 test("ホイールで芽吹の谷は2.5倍、フリスは2.85倍から詳細地名を表示する", async ({
   page,
 }) => {
