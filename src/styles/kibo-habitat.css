@@ -143,6 +143,11 @@
   gap: 0.45rem;
   margin-inline-start: auto;
 }
+.habitat-zoom,
+.habitat-viewport {
+  -webkit-user-select: none;
+  user-select: none;
+}
 .habitat-zoom-steps {
   display: flex;
 }
@@ -165,6 +170,9 @@
   border: 1px solid #8ca494;
   border-radius: 0.65rem;
   background: #eaf2ee;
+}
+.habitat-viewport::selection {
+  background-color: transparent;
 }
 .habitat-surface,
 .habitat-tile,
