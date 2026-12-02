@@ -1,11 +1,13 @@
 ---
 import { BookOpen, ChevronDown, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
+import imageSources from '../../data/kibo-image-sources.json'
 import KiboFilters from '../components/KiboFilters.astro'
 import KiboHabitat from '../components/KiboHabitat.astro'
 import '../styles/kibo.css'
 
 const elements = { 火: Flame, 風: Wind, 地: Mountain, 木: Sprout, 氷: Snowflake, 水: Droplet, 雷: Zap, 光: Sun, 闇: Moon }
 const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支援: HandHelping }
+const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage }]) => [gameId, sourcePage])
 ---
 <!doctype html>
 <html lang="ja">
@@ -31,7 +33,7 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
       </div>
       <section aria-label="キボ一覧">
         <div id="count" role="status" aria-live="polite" tabindex="-1"></div>
-        <ul id="kibo-list"></ul>
+        <ul id="kibo-list" data-portrait-sources={JSON.stringify(portraitSources)}></ul>
         <div class="message" id="message">読み込み中…</div>
         <button id="retry" type="button" hidden>再読み込み</button>
         <noscript><p>図鑑の表示には JavaScript を有効にしてください。</p></noscript>

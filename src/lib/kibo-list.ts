@@ -19,7 +19,6 @@ import { setupKiboSkills } from "./kibo-skill-results";
 
 type Kibo = KiboSearchEntry &
   KiboHeading & {
-    imageUrl: string;
     sourceUrl: string;
     gameId: string;
     habitats: KiboHabitat[];
@@ -32,6 +31,9 @@ const list = requireElement<HTMLUListElement>("#kibo-list");
 const count = requireElement("#count");
 const message = requireElement("#message");
 const template = requireElement<HTMLTemplateElement>("#kibo-card");
+const portraitSources = new Map<string, string>(
+  JSON.parse(list.dataset.portraitSources ?? "[]"),
+);
 const baseUrl = new URL(
   import.meta.env.BASE_URL.replace(/\/?$/, "/"),
   location.origin,
@@ -42,10 +44,11 @@ let filterRevision = 0;
 
 function setPortrait(
   card: HTMLLIElement,
-  { number, name, language, sourceUrl, imageUrl }: Kibo,
+  { number, name, language, sourceUrl, gameId }: Kibo,
 ) {
   const label = requireElement(".portrait-label", card);
-  const articleUrl = URL.parse(sourceUrl);
+  const portraitSource = portraitSources.get(gameId);
+  const articleUrl = URL.parse(portraitSource ?? sourceUrl);
   let portrait: HTMLElement;
   if (articleUrl?.protocol === "https:") {
     const link = element("a", "portrait");
@@ -71,19 +74,14 @@ function setPortrait(
     label.prepend(silhouette);
   }
 
-  const portraitUrl = imageUrl && URL.parse(imageUrl, baseUrl);
-  if (
-    portraitUrl &&
-    (portraitUrl.protocol === "https:" ||
-      portraitUrl.origin === location.origin)
-  ) {
+  if (portraitSource) {
     const image = element("img");
     image.alt = "";
     image.loading = "lazy";
     image.decoding = "async";
     image.addEventListener("error", () => image.remove(), { once: true });
     portrait.prepend(image);
-    image.src = portraitUrl.href;
+    image.src = new URL(`kibo-images/${gameId}.webp`, baseUrl).href;
   }
 }
 
@@ -182,7 +180,6 @@ function kiboFromRow(
     nameZhCn,
     elements,
     type,
-    imageUrl,
     sourceUrl,
     growthStage,
     jobs,
@@ -207,7 +204,6 @@ function kiboFromRow(
     language: nameJa === null ? "zh-CN" : "ja",
     elements: JSON.parse(String(elements)),
     type: type === null ? null : String(type),
-    imageUrl: String(imageUrl ?? ""),
     sourceUrl: String(sourceUrl ?? ""),
     growthStage: growthStage === null ? null : String(growthStage),
     jobs: sortedKiboJobs(JSON.parse(String(jobs))),
@@ -238,7 +234,7 @@ async function loadKibo() {
     const db = new SQL.Database(new Uint8Array(data));
     try {
       const [result] = db.exec(
-        `SELECT number, name_ja, name_zh_cn, elements, type, image_url, source_url,
+        `SELECT number, name_ja, name_zh_cn, elements, type, source_url,
           growth_stage, jobs, rideable, star_color,
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel'), game_id
           FROM kibo ORDER BY number IS NULL, number, COALESCE(name_ja, name_zh_cn)`,
