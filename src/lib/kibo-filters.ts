@@ -7,6 +7,7 @@ import {
 import { kiboElementIcon } from "./kibo-element-icon";
 import {
   defaultGrowthStageComparison,
+  defaultSelectionMode,
   emptyKiboFilters,
   growthStageComparisons,
   type KiboFilterOptions,
@@ -53,6 +54,38 @@ const summaryOrder = [
   ...filterControls.fields,
   ...filterControls.skills,
 ];
+
+export function writeKiboFilterParams(
+  params: URLSearchParams,
+  filters: KiboFilters,
+) {
+  for (const { key } of selections) {
+    const { mode, values } = filters[key];
+    const previous = new Set(params.getAll(key));
+    if (
+      previous.size !== values.length ||
+      values.some((value) => !previous.has(value))
+    ) {
+      params.delete(key);
+      for (const value of values) params.append(key, value);
+    }
+    const modeKey = `${key}Mode`;
+    if (mode === defaultSelectionMode) params.delete(modeKey);
+    else params.set(modeKey, mode);
+  }
+  for (const { key } of filterControls.fields) {
+    if (filters[key]) params.set(key, filters[key]);
+    else params.delete(key);
+  }
+  if (
+    filters.growthStage &&
+    filters.growthStageComparison !== defaultGrowthStageComparison
+  ) {
+    params.set("growthStageComparison", filters.growthStageComparison);
+  } else {
+    params.delete("growthStageComparison");
+  }
+}
 
 function chip(
   name: string,
@@ -213,13 +246,13 @@ export function setupKiboFilters(
           growthStageComparison.disabled = true;
         }
       }
-      apply(remaining);
+      commit(remaining);
     } else {
       const checkbox = form.querySelector<HTMLInputElement>(
         `input[name="${key}"][value="${CSS.escape(value)}"]`,
       );
       if (checkbox) checkbox.checked = false;
-      apply({
+      commit({
         ...applied,
         [key]: {
           ...criterion,
@@ -231,7 +264,7 @@ export function setupKiboFilters(
     (buttons[Math.min(index, buttons.length - 1)] ?? open).focus();
   }
 
-  function apply(filters: KiboFilters) {
+  function renderAppliedFilters(filters: KiboFilters) {
     applied = filters;
     const groups: HTMLLIElement[] = [];
     for (const control of summaryOrder) {
@@ -275,21 +308,14 @@ export function setupKiboFilters(
     }
     activeList.replaceChildren(...groups);
     summary.hidden = groups.length === 0;
+  }
+
+  function commit(filters: KiboFilters) {
+    renderAppliedFilters(filters);
     onApply(filters);
   }
-  open.addEventListener("click", () => dialog.showModal());
-  growthStage.addEventListener("change", () => {
-    growthStageComparison.disabled = growthStage.value === "";
-  });
-  form.addEventListener("reset", () => {
-    growthStageComparison.disabled = true;
-  });
-  requireElement(".dialog-close", dialog).addEventListener("click", () =>
-    dialog.close(),
-  );
-  closeDialogOnBackdrop(dialog);
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+
+  function readFormFilters() {
     const values = new FormData(form);
     const filters = emptyKiboFilters();
     for (const { key } of selections) {
@@ -306,14 +332,59 @@ export function setupKiboFilters(
     filters.growthStageComparison =
       growthStageComparisons.find((option) => option === comparison) ??
       defaultGrowthStageComparison;
-    apply(filters);
+    return filters;
+  }
+
+  function restoreFilters(params: URLSearchParams) {
+    form.reset();
+    for (const { key } of selections) {
+      const values = new Set(params.getAll(key));
+      for (const checkbox of form.querySelectorAll<HTMLInputElement>(
+        `input[name="${key}"]`,
+      )) {
+        checkbox.checked = values.has(checkbox.value);
+      }
+    }
+    for (const select of form.querySelectorAll("select")) {
+      const value = params.get(select.name);
+      if (
+        value !== null &&
+        [...select.options].some((option) => option.value === value)
+      ) {
+        select.value = value;
+      }
+    }
+    growthStageComparison.disabled = growthStage.value === "";
+    if (growthStageComparison.disabled) {
+      growthStageComparison.value = defaultGrowthStageComparison;
+    }
+    const filters = readFormFilters();
+    renderAppliedFilters(filters);
+    return filters;
+  }
+
+  open.addEventListener("click", () => dialog.showModal());
+  growthStage.addEventListener("change", () => {
+    growthStageComparison.disabled = growthStage.value === "";
+  });
+  form.addEventListener("reset", () => {
+    growthStageComparison.disabled = true;
+  });
+  requireElement(".dialog-close", dialog).addEventListener("click", () =>
+    dialog.close(),
+  );
+  closeDialogOnBackdrop(dialog);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    commit(readFormFilters());
     dialog.close();
     requireElement("#count").focus();
   });
   requireElement("#kibo-filter-reset").addEventListener("click", () => {
     form.reset();
-    apply(emptyKiboFilters());
+    commit(emptyKiboFilters());
     open.focus();
   });
   open.disabled = false;
+  return restoreFilters;
 }

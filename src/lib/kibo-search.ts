@@ -6,7 +6,7 @@ const growthStages = ["幼体期", "成長期", "成熟期", "超限体"];
 export const growthStageComparisons = ["以上", "一致", "以下"] as const;
 export const defaultGrowthStageComparison = "一致";
 export const selectionModes = ["and", "or"] as const;
-const [defaultSelectionMode] = selectionModes;
+export const [defaultSelectionMode] = selectionModes;
 
 const hpRecoveryFilters = new Map([
   ["味方のHP回復", ["味方のHP回復", "敵味方全員のHP回復"]],
