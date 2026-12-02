@@ -14,13 +14,7 @@ import {
   kiboSettingsSource,
   parseKiboSettings,
 } from "../scripts/kibo-filters.ts";
-import {
-  matchNumber,
-  mergeCatalog,
-  parseGame8Detail,
-  parseGame8Index,
-  parseGameTier,
-} from "../scripts/scrape-kibo.ts";
+import { mergeCatalog } from "../scripts/scrape-kibo.ts";
 import {
   japaneseKiboNamesSource,
   japaneseSkillDescriptionsSource,
@@ -36,70 +30,6 @@ test("保存したキボ画像に取得元がある", () => {
       .map((id) => `${id}.webp`)
       .sort(),
   );
-});
-
-test("同じ記事にある同名の個体を画像情報で別々の図鑑番号に照合する", () => {
-  const detailUrl = "https://game8.jp/azurpromilia/847709";
-  const firstPortrait = "https://img.game8.jp/10/aaaa.webp/show";
-  const secondPortrait = "https://img.game8.jp/20/bbbb.webp/show";
-  const row = (portrait: string) => `
-    <tr>
-      <td><a href="${detailUrl}"><img data-src="${portrait}">キャベッコ</a></td>
-      <td>木</td>
-      <td><template><table><tr><td>畑仕事</td></tr></table></template></td>
-      <td class="hidden">木雷</td>
-      <td class="hidden">攻撃</td>
-      <td class="hidden">畑仕事</td>
-      <td class="hidden">滑空</td>
-    </tr>
-  `;
-  const detail = (portrait: string, number: string) => `
-    <table><tr><td rowspan="5"><b><img data-src="${portrait}">キャベッコ</b><hr>図鑑No.${number}</td></tr></table>
-  `;
-
-  const entries = parseGame8Index(
-    `<table class="table--fixed flexible-cell">${row(secondPortrait)}${row(firstPortrait)}</table>`,
-  );
-  const details = parseGame8Detail(
-    `${detail(firstPortrait, "12")}${detail(secondPortrait, "12A")}`,
-  );
-
-  assert.equal(entries.length, 2);
-  assert.deepEqual(entries[0].elements, ["木", "雷"]);
-  assert.deepEqual(
-    entries.map((entry) => matchNumber(entry, details, entries.length)),
-    ["012A", "012"],
-  );
-  assert.equal(
-    matchNumber(
-      { ...entries[0], portraitReference: null },
-      details,
-      entries.length,
-    ),
-    null,
-  );
-});
-
-test("照合先の資料から図鑑番号・属性・タイプを取得できる", () => {
-  const facts = parseGameTier(`
-    <h3>モーモ</h3>
-    <p>紹介</p>
-    <table><tr><th>属性</th><td>火</td></tr><tr><th>役割</th><td>攻撃</td></tr></table>
-    <h3>シュネルフ</h3>
-    <table><tr><th>図鑑No.</th><td>No.56</td></tr><tr><th>属性</th><td>風</td></tr><tr><th>役割</th><td>攻撃</td></tr></table>
-    <h2>図鑑一覧</h2>
-    <table><tr><th>No.</th><th>キボ</th></tr><tr><td>4</td><td>モーモ</td></tr></table>
-  `);
-  assert.deepEqual(facts.get("モーモ"), {
-    number: "004",
-    elements: ["火"],
-    type: "攻撃",
-  });
-  assert.deepEqual(facts.get("シュネルフ"), {
-    number: "056",
-    elements: ["風"],
-    type: "攻撃",
-  });
 });
 
 test("単一の図鑑に全個体と同名の別形態を収録し、出典も保持する", () => {
@@ -181,27 +111,14 @@ test("単一の図鑑に全個体と同名の別形態を収録し、出典も�
       ["手作業", "鍛造"].sort(),
     );
     const sourceLinks = db
-      .prepare(
-        "SELECT number, source_url FROM kibo WHERE source_url IS NOT NULL",
-      )
+      .prepare("SELECT game_id, name_ja_source_url, source_url FROM kibo")
       .all();
-    for (const row of sourceLinks)
-      assert.match(
-        String(row.source_url),
-        /^https:\/\/(?:game8\.jp\/azurpromilia|promilia\.wiki\/pet)\/\d+$/u,
-      );
-    assert.equal(
-      sourceLinks.find((row) => row.number === "009")?.source_url,
-      "https://promilia.wiki/pet/500263",
-    );
-    assert.equal(
-      sourceLinks.find((row) => row.number === "004")?.source_url,
-      "https://game8.jp/azurpromilia/847789",
-    );
-    assert.equal(
-      sourceLinks.find((row) => row.number === "056")?.source_url,
-      "https://game8.jp/azurpromilia/847756",
-    );
+    for (const row of sourceLinks) {
+      const gameId = String(row.game_id);
+      assert.equal(row.name_ja_source_url, japaneseKiboNamesSource, gameId);
+      if (row.source_url !== null || Object.hasOwn(imageSources, gameId))
+        assert.equal(row.source_url, `https://promilia.wiki/pet/${gameId}`);
+    }
   } finally {
     db.close();
   }
@@ -253,16 +170,13 @@ test("同じ図鑑に原語の名前・詳細・出典の版を収録する", ()
       },
     );
     const original = db
-      .prepare(
-        "SELECT name_ja, name_zh_cn, name_ja_source_url FROM kibo WHERE number = '011A'",
-      )
+      .prepare("SELECT name_ja, name_zh_cn FROM kibo WHERE number = '011A'")
       .get();
     assert.deepEqual(
       { ...original },
       {
         name_ja: "糖啾",
         name_zh_cn: "糖啾啾",
-        name_ja_source_url: japaneseKiboNamesSource,
       },
     );
   } finally {
@@ -355,46 +269,42 @@ test("公開図鑑では全個体の星彩に判定と現行版の出典があ�
   }
 });
 
-test("図鑑番号が同じでも属性が異なる資料を統合しない", () => {
+test("ゲームIDに対応する日本語名と図鑑番号が一致する設定を必要とする", () => {
+  const details = {
+    gameId: "500244",
+    number: "004",
+    name: "焰哞哞",
+    sourceUrl: "https://promilia.wiki/pet/500244",
+    hasPortrait: true,
+    build: "3217420",
+    facts: { classification: { 元素: ["火"], 战斗定位: ["输出"] } },
+  };
+  const names = new Map([[details.gameId, "モーモ"]]);
+  const settings = {
+    number: "004",
+    elements: ["火"],
+    type: "攻撃",
+    growthStage: "幼体期",
+    starColor: false,
+  };
+  const settingsById = new Map([[details.gameId, settings]]);
+  assert.deepEqual(mergeCatalog([details], names, settingsById), [
+    { nameJa: "モーモ", details, settings },
+  ]);
   assert.throws(
-    () =>
-      mergeCatalog(
-        [
-          {
-            number: "004",
-            name: "モーモ",
-            elements: ["火"],
-            type: "攻撃",
-            sourceUrl: null,
-            nameSourceUrl: "https://game8.jp/azurpromilia/847789",
-          },
-        ],
-        [
-          {
-            gameId: "500244",
-            number: "004",
-            name: "焰哞哞",
-            sourceUrl: "https://promilia.wiki/pet/500244",
-            hasPortrait: true,
-            build: "3217420",
-            facts: { classification: { 元素: ["火"], 战斗定位: ["输出"] } },
-          },
-        ],
-        new Map(),
-        new Map([
-          [
-            "500244",
-            {
-              number: "004",
-              elements: ["水"],
-              type: "攻撃",
-              growthStage: "幼体期",
-              starColor: false,
-            },
-          ],
-        ]),
-      ),
-    /一致しません/u,
+    () => mergeCatalog([details], new Map(), settingsById),
+    /日本語名/u,
+  );
+  assert.throws(
+    () => mergeCatalog([details], names, new Map([["500243", settings]])),
+    /キボ設定/u,
+  );
+  const mismatchedSettings = new Map([
+    [details.gameId, { ...settings, number: "005" }],
+  ]);
+  assert.throws(
+    () => mergeCatalog([details], names, mismatchedSettings),
+    /キボ設定/u,
   );
 });
 

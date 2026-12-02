@@ -311,8 +311,8 @@ test("幅320pxで成長段階を比較し、解除時に編集中の条件を保
   const apply = dialog.getByRole("button", { name: "検索" });
   const applied = page.getByRole("list", { name: "検索条件" });
   const matureKibo = kiboCard(page, "クローネック");
-  const growingKibo = kiboCard(page, "アイシェル");
-  const overlimitKibo = kiboCard(page, "アマルティア");
+  const growingKibo = kiboCard(page, "アイシエル");
+  const overlimitKibo = kiboCard(page, "アマルテイア");
   const basicStage = matureKibo.getByText("成熟期", { exact: true });
   const removeStage = (value: string) =>
     applied.getByRole("button", { name: `成長段階「${value}」を解除` });
@@ -1148,7 +1148,7 @@ test("スマートフォンで基本情報の末尾に進化ルート全段階�
   await expect(stages).toHaveText([
     "ハルウ",
     "ハルシィLv. 30で進化",
-    "ハルションLv. 45で進化",
+    "ハルシヨンLv. 45で進化",
     "モルフォーレLv. 60で「蝶変の鏡」を使って進化",
   ]);
   await expect(stages.last()).toHaveAttribute("aria-current", "true");
