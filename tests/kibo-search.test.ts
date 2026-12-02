@@ -31,7 +31,7 @@ const kibo: KiboSearchEntry = {
   jobs: ["畑仕事", "世話"],
   growthStage: "幼体期",
   rideable: true,
-  starColor: null,
+  starColor: true,
   type: "攻撃",
   battleSkills: [],
   fightSkills: [],
@@ -48,7 +48,7 @@ test("属性と職種それぞれのAND・ORを切り替えられる", () => {
   assert.equal(matchesKibo(kibo, "キャベ", filters), false);
 });
 
-test("成長段階・騎乗・星彩・タイプを併用し、星彩の指定時は欠損値を除く", () => {
+test("成長段階・騎乗・星彩・タイプを併用し、星彩の有無で絞り込む", () => {
   const filters = {
     ...emptyKiboFilters(),
     growthStage: "幼体期",
@@ -61,10 +61,13 @@ test("成長段階・騎乗・星彩・タイプを併用し、星彩の指定�
     ["no", false],
   ] as const) {
     const selected = { ...filters, starColor };
-    assert.equal(matchesKibo(kibo, "苗鸡", selected), false);
     assert.equal(
       matchesKibo({ ...kibo, starColor: available }, "苗鸡", selected),
       true,
+    );
+    assert.equal(
+      matchesKibo({ ...kibo, starColor: !available }, "苗鸡", selected),
+      false,
     );
   }
   assert.equal(matchesKibo(kibo, "苗鸡", { ...filters, type: "回復" }), false);

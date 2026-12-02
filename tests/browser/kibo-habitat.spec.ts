@@ -398,7 +398,7 @@ test("データが欠けたカードは収録済みの項目だけを表示す�
   db.run(`
     UPDATE kibo
     SET elements = '[]', type = NULL, growth_stage = NULL, jobs = '[]',
-      rideable = NULL, star_color = NULL, facts_json = NULL
+      rideable = NULL, facts_json = NULL
     WHERE name_ja = 'リーフォ'
   `);
   const body = Buffer.from(db.export());
@@ -412,7 +412,11 @@ test("データが欠けたカードは収録済みの項目だけを表示す�
   await expect(card.getByRole("heading", { name: "リーフォ" })).toBeVisible();
   await expect(card.getByText("生息地なし")).toBeHidden();
   await expect(card.getByRole("button", { name: "生息地" })).toHaveCount(0);
-  await expect(card.getByText("基本情報", { exact: true })).toBeHidden();
+  await card.getByText("基本情報", { exact: true }).click();
+  await expect(card.getByText("星彩", { exact: true })).toBeVisible();
+  for (const label of ["成長段階", "職種", "騎乗"]) {
+    await expect(card.getByText(label, { exact: true })).toHaveCount(0);
+  }
   await card.getByText("スキル", { exact: true }).click();
   await expect(card.getByText("スキル情報なし")).toBeVisible();
   await page.getByRole("button", { name: "絞り込み" }).click();

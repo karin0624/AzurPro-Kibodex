@@ -1,7 +1,7 @@
-import { load } from "cheerio";
 import { kiboJobs } from "../src/lib/kibo.ts";
 
-const betaStarColorSource = "https://wiki.biligame.com/ap/奇波一览";
+export const starColorSource =
+  "https://raw.githubusercontent.com/X-Zero-L/AzurPromiliaData/629eb112976d309c0f288b7fa77594ff2ee618a3/JP/tables/pet.json";
 
 const stages = {
   幼年期: "幼体期",
@@ -15,16 +15,7 @@ const rideTypes = new Set(["陆行", "游泳", "飞行", "滑翔伞"]);
 export type StarColorEvidence = {
   number: string;
   available: boolean;
-  sourceUrl: string;
-  basis: "current" | "beta";
 };
-
-const currentStarColors = [
-  ["500134", "058", "https://game-tier.com/azurpromilia/azupro-kibo/"],
-  ["500117", "115", "https://kiboadventure.azurpromilia.jp/"],
-  ["500399", "127", "https://azurpromilia.jp/news/5190"],
-  ["500932", "135", "https://game8.jp/azurpromilia/847890"],
-] as const;
 
 function record(value: unknown) {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -44,10 +35,7 @@ function lookup<T extends Record<string, string>>(mapping: T, key: unknown) {
     : undefined;
 }
 
-export function deriveKiboFilters(
-  facts: Record<string, unknown>,
-  starColor?: StarColorEvidence,
-) {
+export function deriveKiboFilters(facts: Record<string, unknown>) {
   const classification = record(facts.classification);
   const rawStages = strings(classification.阶段);
   const growthStage =
@@ -69,66 +57,47 @@ export function deriveKiboFilters(
     growthStage,
     jobs: [...new Set(jobNames)],
     rideable,
-    starColor: starColor ?? null,
   };
 }
 
-export function parseBetaStarColors(html: string) {
-  const $ = load(html);
-  const starColorFilter = $(".ap-filter-group").filter(
-    (_, group) => $(group).find(".ap-filter-label").text().trim() === "星彩",
-  );
-  if (!starColorFilter.find('[data-group="7"]').length)
-    throw new Error("テスト版図鑑の星彩項目を確認できません。");
-
+export function parseStarColors(data: unknown) {
+  const { rows } = record(data);
+  if (!Array.isArray(rows)) throw new Error("星彩設定表が不正です。");
   const entries = new Map<string, StarColorEvidence>();
-  $(".ap-kibo-child[data-param7]").each((_, element) => {
-    const row = $(element);
-    const gameId = row
-      .find("img")
-      .first()
-      .attr("alt")
-      ?.match(/\b(\d+)\.png$/u)?.[1];
-    const number = /^NO\.(\d{1,3})([A-Z]?)$/iu.exec(
-      row.find(".kibo-number").text().trim(),
-    );
-    const value = row.attr("data-param7");
+  for (const row of rows) {
+    const {
+      id,
+      iconographyshow,
+      iconographyNum,
+      iconographyNumSuffix,
+      petColorParam,
+    } = record(row);
+    if (iconographyshow !== 1) continue;
+    const gameId = String(id);
     if (
-      !gameId ||
-      !number ||
-      (value !== "有" && value !== "无") ||
+      !Number.isSafeInteger(id) ||
+      !Number.isSafeInteger(iconographyNum) ||
+      typeof iconographyNumSuffix !== "string" ||
+      typeof petColorParam !== "string" ||
       entries.has(gameId)
     )
-      throw new Error("テスト版図鑑の星彩記録が不正です。");
+      throw new Error(`ゲームID ${gameId} の星彩設定が不正です。`);
     entries.set(gameId, {
-      number: number[1].padStart(3, "0") + number[2].toUpperCase(),
-      available: value === "有",
-      sourceUrl: betaStarColorSource,
-      basis: "beta",
+      number: String(iconographyNum).padStart(3, "0") + iconographyNumSuffix,
+      available: petColorParam !== "",
     });
-  });
-  if (!entries.size)
-    throw new Error("テスト版図鑑から星彩記録を取得できません。");
+  }
+  if (!entries.size) throw new Error("星彩設定表に図鑑の個体がありません。");
   return entries;
 }
 
-export async function scrapeStarColors(): Promise<
-  Map<string, StarColorEvidence>
-> {
-  const response = await fetch(betaStarColorSource, {
+export async function scrapeStarColors() {
+  const response = await fetch(starColorSource, {
     signal: AbortSignal.timeout(25_000),
   });
   if (!response.ok)
     throw new Error(
-      `テスト版図鑑の星彩記録の取得に失敗しました（HTTP ${response.status}）。`,
+      `星彩設定表の取得に失敗しました（HTTP ${response.status}）。`,
     );
-  const entries = parseBetaStarColors(await response.text());
-  for (const [gameId, number, sourceUrl] of currentStarColors)
-    entries.set(gameId, {
-      number,
-      available: true,
-      sourceUrl,
-      basis: "current",
-    });
-  return entries;
+  return parseStarColors(await response.json());
 }

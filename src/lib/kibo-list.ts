@@ -99,7 +99,7 @@ function createCard(kibo: Kibo, index: number, habitatsComplete: boolean) {
     ["成長段階", kibo.growthStage],
     ["職種", kibo.jobs.join("・")],
     ["騎乗", availability(kibo.rideable, "可", "不可")],
-    ["星彩", availability(kibo.starColor, "あり", "なし")],
+    ["星彩", kibo.starColor ? "あり" : "なし"],
   ] as const) {
     if (!value) continue;
     facts.append(
@@ -107,7 +107,6 @@ function createCard(kibo: Kibo, index: number, habitatsComplete: boolean) {
       element("dd", undefined, value),
     );
   }
-  basic.hidden = facts.childElementCount === 0;
   const applySkillFilters = setupKiboSkills(
     requireElement<HTMLDetailsElement>(".kibo-skills", card),
     kibo,
@@ -180,6 +179,9 @@ function kiboFromRow(
   if (typeof nameJa !== "string" || !nameJa) {
     throw new Error("キボの日本語名がありません");
   }
+  if (starColor !== 0 && starColor !== 1) {
+    throw new Error(`${nameJa}の星彩データが不正です`);
+  }
   const id = typeof gameId === "string" ? gameId.trim() : "";
   return {
     number: String(number ?? ""),
@@ -191,7 +193,7 @@ function kiboFromRow(
     growthStage: growthStage === null ? null : String(growthStage),
     jobs: sortedKiboJobs(JSON.parse(String(jobs))),
     rideable: rideable === null ? null : rideable === 1,
-    starColor: starColor === null ? null : starColor === 1,
+    starColor: starColor === 1,
     battleSkills: JSON.parse(String(battleSkills ?? "[]")),
     fightSkills: JSON.parse(String(fightSkills ?? "[]")),
     gameId: id,

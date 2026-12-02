@@ -164,7 +164,7 @@ export type KiboSearchEntry = {
   jobs: string[];
   growthStage: string | null;
   rideable: boolean | null;
-  starColor: boolean | null;
+  starColor: boolean;
   type: string | null;
   battleSkills: KiboSkill[];
   fightSkills: KiboSkill[];

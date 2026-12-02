@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import imageSources from "../data/kibo-image-sources.json" with {
   type: "json",
 };
+import { parseStarColors, starColorSource } from "../scripts/kibo-filters.ts";
 import {
   matchNumber,
   mergeCatalog,
@@ -252,6 +253,63 @@ test("同じ図鑑に原語の名前・詳細・出典の版を収録する", ()
         name_ja_source_url: japaneseKiboNamesSource,
       },
     );
+  } finally {
+    db.close();
+  }
+});
+
+test("図鑑の星彩設定で配色の有無を判定し、設定欄の欠落を拒む", () => {
+  const flamy = {
+    id: 500747,
+    iconographyshow: 1,
+    iconographyNum: 49,
+    iconographyNumSuffix: "A",
+  };
+  const garlic = {
+    id: 500896,
+    iconographyshow: 1,
+    iconographyNum: 16,
+    iconographyNumSuffix: "",
+    petColorParam: "1001#50",
+  };
+  const rows = [garlic, { ...flamy, petColorParam: "" }];
+  assert.deepEqual(
+    parseStarColors({ rows }),
+    new Map([
+      ["500896", { number: "016", available: true }],
+      ["500747", { number: "049A", available: false }],
+    ]),
+  );
+  assert.throws(() => parseStarColors({ rows: [garlic, flamy] }), /500747/u);
+});
+
+test("公開図鑑では全個体の星彩に判定と現行版の出典があり、追加した10件も一致する", () => {
+  const db = new DatabaseSync(
+    fileURLToPath(new URL("../public/kibo.sqlite", import.meta.url)),
+    { readOnly: true },
+  );
+  try {
+    const rows = db
+      .prepare(
+        "SELECT number, star_color, star_color_basis, star_color_source_url FROM kibo",
+      )
+      .all();
+    assert.ok(rows.length >= 215);
+    for (const row of rows) {
+      assert.ok(
+        row.star_color === 0 || row.star_color === 1,
+        String(row.number),
+      );
+      assert.equal(row.star_color_basis, "current");
+      assert.equal(row.star_color_source_url, starColorSource);
+    }
+    const byNumber = new Map(rows.map((row) => [row.number, row.star_color]));
+    for (const number of ["016", "017", "136", "157", "158", "159", "198"]) {
+      assert.equal(byNumber.get(number), 1, number);
+    }
+    for (const number of ["049A", "057A", "083B"]) {
+      assert.equal(byNumber.get(number), 0, number);
+    }
   } finally {
     db.close();
   }

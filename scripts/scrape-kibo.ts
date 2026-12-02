@@ -8,6 +8,7 @@ import {
   deriveKiboFilters,
   type StarColorEvidence,
   scrapeStarColors,
+  starColorSource,
 } from "./kibo-filters.ts";
 import {
   type KiboHabitat,
@@ -41,6 +42,10 @@ const supplementalNumbers = new Map([
   ["大狼ウル", { number: "083B", source: "https://promilia.wiki/pet/500356" }],
   ["スターミィ", { number: "116", source: azurPromiliaDatabase }],
   ["小黒小白", { number: "122", source: azurPromiliaDatabase }],
+  [
+    "アマルティア",
+    { number: "197", source: "https://game8.jp/azurpromilia/848478" },
+  ],
   ["モフリーネ", { number: "200", source: azurPromiliaDatabase }],
 ]);
 
@@ -345,7 +350,7 @@ function mergeSources(
 function writeKibo(
   db: DatabaseSync,
   entries: Kibo[],
-  starColors: Map<string, StarColorEvidence>,
+  starColors: ReadonlyMap<string, StarColorEvidence>,
 ) {
   db.exec(`
         BEGIN;
@@ -358,9 +363,9 @@ function writeKibo(
           growth_stage TEXT,
           jobs TEXT NOT NULL CHECK (json_valid(jobs)),
           rideable INTEGER CHECK (rideable IN (0, 1)),
-          star_color INTEGER CHECK (star_color IN (0, 1)),
-          star_color_basis TEXT CHECK (star_color_basis IN ('current', 'beta')),
-          star_color_source_url TEXT,
+          star_color INTEGER NOT NULL CHECK (star_color IN (0, 1)),
+          star_color_basis TEXT NOT NULL CHECK (star_color_basis IN ('current', 'beta')),
+          star_color_source_url TEXT NOT NULL,
           source_url TEXT,
           name_ja_source_url TEXT NOT NULL,
           game_id TEXT UNIQUE,
@@ -377,13 +382,14 @@ function writeKibo(
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   for (const entry of entries) {
-    const evidence = entry.details
-      ? starColors.get(entry.details.gameId)
-      : undefined;
-    const { growthStage, jobs, rideable, starColor } = deriveKiboFilters(
-      entry.details?.facts ?? {},
-      evidence?.number === entry.number ? evidence : undefined,
-    );
+    const { details } = entry;
+    const evidence = details && starColors.get(details.gameId);
+    if (!details || !evidence || evidence.number !== entry.number) {
+      throw new Error(
+        `${entry.number ?? ""} ${entry.nameJa}（ゲームID ${details?.gameId ?? "なし"}）の星彩設定を照合できません。`,
+      );
+    }
+    const { growthStage, jobs, rideable } = deriveKiboFilters(details.facts);
     insert.run(
       entry.number,
       entry.nameJa,
@@ -393,15 +399,15 @@ function writeKibo(
       growthStage,
       JSON.stringify(jobs),
       rideable === null ? null : Number(rideable),
-      starColor ? Number(starColor.available) : null,
-      starColor?.basis ?? null,
-      starColor?.sourceUrl ?? null,
+      Number(evidence.available),
+      "current",
+      starColorSource,
       entry.sourceUrl,
       entry.nameJaSourceUrl,
-      entry.details?.gameId ?? null,
-      entry.details ? JSON.stringify(entry.details.facts) : null,
-      entry.details?.sourceUrl ?? null,
-      entry.details?.build ?? null,
+      details.gameId,
+      JSON.stringify(details.facts),
+      details.sourceUrl,
+      details.build,
     );
   }
   db.exec("COMMIT");
@@ -438,7 +444,7 @@ function coverage(db: DatabaseSync) {
 function writeDatabase(
   path: string,
   entries: Kibo[],
-  starColors: Map<string, StarColorEvidence>,
+  starColors: ReadonlyMap<string, StarColorEvidence>,
   habitats: KiboHabitat[],
 ) {
   const db = new DatabaseSync(path);
@@ -621,6 +627,7 @@ async function main() {
             "https://promilia.wiki/map",
             japaneseKiboNamesSource,
             japaneseSkillNamesSource,
+            starColorSource,
           ]),
         ],
         sourceBuild: zhCn[0]?.build,
