@@ -1037,6 +1037,64 @@ test("烈陽の効果をホバーとキーボードで確認できる", async ({
   await expect(tooltip).toBeVisible();
 });
 
+test("同名の別個体ごとに進化レベルを表示し、進化しないキボでは省く", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const search = page.getByRole("searchbox", { name: "キボの名前で検索" });
+  await search.fill("キャベッコ");
+  for (const [number, level] of [
+    ["12", 40],
+    ["12A", 30],
+  ] as const) {
+    const card = kiboCard(page, "キャベッコ").filter({
+      has: page.getByText(`No. ${number}`, { exact: true }),
+    });
+    await card.getByText("基本情報", { exact: true }).click();
+    await expect(
+      card.getByRole("heading", { name: "進化ルート" }),
+    ).toBeVisible();
+    await expect(card.getByText(`Lv. ${level}で進化`)).toBeVisible();
+  }
+
+  await search.fill("ドゥル");
+  const singleStage = kiboCard(page, "ドゥル");
+  await singleStage.getByText("基本情報", { exact: true }).click();
+  await expect(singleStage.getByText("進化ルート")).toHaveCount(0);
+});
+
+test("スマートフォンで基本情報の末尾に進化ルート全段階と条件を表示する", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("./");
+  await page.getByRole("searchbox").fill("モルフォーレ");
+  const card = kiboCard(page, "モルフォーレ");
+  await card.getByText("基本情報", { exact: true }).click();
+  const route = card.getByRole("list");
+  const stages = route.getByRole("listitem");
+  await expect(stages).toHaveText([
+    "ハルウ",
+    "ハルシィLv. 30で進化",
+    "ハルションLv. 45で進化",
+    "モルフォーレLv. 60で「蝶変の鏡」を使って進化",
+  ]);
+  await expect(stages.last()).toHaveAttribute("aria-current", "true");
+  const pictures = route.locator("img");
+  await expect(pictures).toHaveCount(4);
+  for (const picture of await pictures.all()) {
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+  }
+  const factsBottom = await card
+    .getByText("星彩", { exact: true })
+    .evaluate((label) => label.getBoundingClientRect().bottom);
+  const bounds = await route.boundingBox();
+  expect(bounds?.y).toBeGreaterThan(factsBottom);
+  expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(320);
+});
+
 test.describe("タッチ操作", () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 800 } });
 

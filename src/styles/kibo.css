@@ -293,15 +293,18 @@ h2 {
 .card > details > summary:hover {
   color: #09645a;
 }
+.kibo-facts,
+.kibo-evolution {
+  margin: 0 0 0.7rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.3rem;
+  background: #f2f3e9;
+}
 .kibo-facts {
   display: grid;
   grid-template-columns: max-content 1fr;
   align-items: center;
   gap: 0.45rem 1.25rem;
-  margin: 0 0 0.7rem;
-  padding: 0.7rem 0.8rem;
-  border-radius: 0.3rem;
-  background: #f2f3e9;
   font-size: 0.87rem;
   line-height: 1.5;
 }
@@ -312,6 +315,78 @@ h2 {
   margin: 0;
   color: #263e3c;
   font-weight: 600;
+}
+.kibo-evolution {
+  container-type: inline-size;
+}
+.kibo-evolution h3 {
+  margin: 0 0 0.65rem;
+  color: #55675c;
+  font-size: 0.87rem;
+  font-weight: 600;
+}
+.kibo-evolution ol {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kibo-evolution li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  color: #263e3c;
+  font-size: 0.87rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+.kibo-evolution li + li::before {
+  position: absolute;
+  inset: -0.75rem auto auto 1.32rem;
+  width: 0.35rem;
+  height: 0.35rem;
+  border-right: 2px solid #58766b;
+  border-bottom: 2px solid #58766b;
+  transform: rotate(45deg);
+  content: "";
+}
+.kibo-evolution img {
+  flex: none;
+  width: 3.15rem;
+  height: 3.15rem;
+  padding: 0.2rem;
+  border: 1px solid #c3d1c4;
+  border-radius: 0.45rem;
+  background: #fffdf5;
+  object-fit: contain;
+}
+.kibo-evolution [aria-current] img {
+  border-color: #557f74;
+  background: #dcece5;
+}
+.kibo-evolution-condition {
+  display: block;
+  color: #55675c;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+@container (min-width: 24rem) {
+  .kibo-evolution ol {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .kibo-evolution li {
+    flex-direction: column;
+    gap: 0.35rem;
+    text-align: center;
+  }
+  .kibo-evolution li + li::before {
+    inset: 1.35rem auto auto -0.78rem;
+    transform: rotate(-45deg);
+  }
 }
 .kibo-element {
   display: inline-grid;
