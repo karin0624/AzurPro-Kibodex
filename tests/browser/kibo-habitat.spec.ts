@@ -220,6 +220,66 @@ test("ズームの連打や選択操作で底図に選択色が付かない", as
   expect((await page.screenshot({ clip })).equals(unselectedMap)).toBe(true);
 });
 
+test("拡大した地図とピンを一緒にドラッグし、地図の端で止まる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route(tilePattern, (route) => route.abort());
+  await page.goto("./");
+  const { dialog } = await findHabitat(page, "ニィトール");
+  const map = dialog.getByRole("img", { name: /^芽吹の谷の地図/ });
+  const basemap = map.locator(".habitat-basemap");
+  const pin = map.locator(".habitat-pin").first();
+  const viewport = await map.boundingBox();
+  const original = await basemap.boundingBox();
+  if (!viewport || !original) throw new Error("地図がありません");
+  await expect(map).toHaveCSS("cursor", "auto");
+
+  await map.hover();
+  await page.mouse.wheel(0, -160);
+  await expect.poll(mapScale(basemap, original.width)).toBeCloseTo(Math.SQRT2);
+  await expect(map).toHaveCSS("cursor", "grab");
+  const zoomed = await basemap.boundingBox();
+  const pinBefore = await pin.boundingBox();
+  if (!zoomed || !pinBefore) throw new Error("底図またはピンがありません");
+  const x = viewport.x + viewport.width / 2;
+  const y = viewport.y + viewport.height / 2;
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect(map).toHaveCSS("cursor", "grabbing");
+  await page.mouse.move(x + 55, y + 40, { steps: 5 });
+  await expect
+    .poll(async () => (await basemap.boundingBox())?.x)
+    .toBeCloseTo(zoomed.x + 55, 0);
+  await expect
+    .poll(async () => (await basemap.boundingBox())?.y)
+    .toBeCloseTo(zoomed.y + 40, 0);
+  const pinAfter = await pin.boundingBox();
+  if (!pinAfter) throw new Error("ピンがありません");
+  expect(pinAfter.x - pinBefore.x).toBeCloseTo(55, 0);
+  expect(pinAfter.y - pinBefore.y).toBeCloseTo(40, 0);
+  expect(
+    await basemap.evaluate((image) =>
+      window.getSelection()?.containsNode(image, true),
+    ),
+  ).toBe(false);
+
+  await page.mouse.move(0, 0, { steps: 5 });
+  await page.mouse.up();
+  await expect(map).toHaveCSS("cursor", "grab");
+  await page.mouse.move(x, y);
+  const end = await basemap.boundingBox();
+  if (!end) throw new Error("底図がありません");
+  expect(end.width).toBe(zoomed.width);
+  expect(end.x + end.width).toBeCloseTo(original.x + original.width, 0);
+  expect(end.y + end.height).toBeCloseTo(original.y + original.height, 0);
+
+  await dialog.getByRole("button", { name: "元の倍率に戻す" }).click();
+  await expect.poll(() => basemap.boundingBox()).toEqual(original);
+  await expect(map).toHaveCSS("cursor", "auto");
+});
+
 test("ホイールで芽吹の谷は2.5倍、フリスは2.85倍から詳細地名を表示する", async ({
   page,
 }) => {
@@ -291,7 +351,7 @@ test("地図の見出しや背景をスクロールしても図鑑の閲覧位�
 test.describe("タッチ操作", () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 640 } });
 
-  test("地図をピンチで拡大し、指を離したあと元の倍率に戻せる", async ({
+  test("地図をピンチで拡大したあと、残した指で移動して元の倍率に戻せる", async ({
     page,
   }) => {
     await page.route(tilePattern, (route) => route.abort());
@@ -320,9 +380,26 @@ test.describe("タッチ操作", () => {
     });
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchEnd",
-      touchPoints: [],
+      touchPoints: [touches(60)[0]],
     });
     await expect.poll(scale).toBeCloseTo(2, 2);
+    const zoomed = await basemap.boundingBox();
+    if (!zoomed) throw new Error("底図がありません");
+    const remaining = touches(60)[1];
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ ...remaining, x: remaining.x + 32, y: remaining.y + 40 }],
+    });
+    await expect
+      .poll(async () => (await basemap.boundingBox())?.x)
+      .toBeCloseTo(zoomed.x + 32, 0);
+    await expect
+      .poll(async () => (await basemap.boundingBox())?.y)
+      .toBeCloseTo(zoomed.y + 40, 0);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
     await dialog.getByRole("button", { name: "元の倍率に戻す" }).tap();
     await expect.poll(scale).toBeCloseTo(1, 2);
   });
