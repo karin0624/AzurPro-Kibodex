@@ -175,7 +175,7 @@ test("対象別のHP回復は敵味方全員の回復に一致し、別の効果
       "HP回復",
       "エネルギー回復",
       "配置コスト回復",
-      "受けるHP回復効果上昇",
+      "味方のHP回復効果上昇",
       "敵のHP回復",
     ]) {
       assert.equal(matchesSkillEffectTag(tag, target), false);

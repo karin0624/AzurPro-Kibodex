@@ -28,8 +28,8 @@ const stats: Record<string, string> = {
   奇波特技伤害: "特殊スキルダメージ",
   奇波特技造成的伤害: "特殊スキルダメージ",
   治疗效果: "HP回復効果",
-  受治疗效果: "受けるHP回復効果",
-  获得的治疗效果: "受けるHP回復効果",
+  受治疗效果: "HPの被回復量",
+  获得的治疗效果: "HPの被回復量",
   能量恢复效率: "エネルギー回復効率",
 };
 const statNames = Object.keys(stats)
@@ -48,6 +48,7 @@ const damageShapes: Record<string, string> = {
   直线: "直線",
   大范围: "広範囲",
 };
+const allyAffinity = /^若友方(?:奇波)?为([火水木地冰风雷光暗])属性$/;
 const scalingStats: Record<string, string> = {
   攻击: "攻撃力",
   超限强度: "超限強度",
@@ -288,7 +289,7 @@ function activationCondition(
     )
   )
     return "腐食状態の敵に命中した時";
-  const affinity = /^若友方(?:奇波)?为([火水木地冰风雷光暗])属性$/.exec(clause);
+  const affinity = allyAffinity.exec(clause);
   if (affinity) return `味方が${elements[affinity[1]]}属性の場合`;
   const stackThreshold =
     /^当「(怒火|蓄风)」(?:累积达到|效果叠至)一定层数后$/.exec(clause);
@@ -875,22 +876,46 @@ export function readSkillEffects(
         const name = stat || reverseStat || leadingStat;
         const reduce =
           (direction || reverseDirection || leadingDirection) === "降低";
-        const tag = stats[name] + (reduce ? "低下" : "上昇");
-        const statTarget =
-          target ||
-          (name === "获得的治疗效果" ? recipient(previousClause) : "");
+        const affinity = allyAffinity.exec(previousClause);
+        const receivedRecovery =
+          name === "受治疗效果" || name === "获得的治疗效果";
+        const statTarget = receivedRecovery
+          ? (clauses
+              .slice(0, i + 1)
+              .filter((part) => !part.startsWith("若"))
+              .map((part) =>
+                /(?:范围|领域)内友方/.test(part)
+                  ? "範囲内の味方"
+                  : recipient(part),
+              )
+              .findLast(Boolean) ?? (affinity ? "味方" : ""))
+          : target;
         const harmful = name === "受到的伤害" ? !reduce : reduce;
         const next = /下次奇波特技/.test(clause)
           ? "次回の"
           : /本次奇波特技/.test(clause)
             ? "今回の"
             : "";
-        const affinity = /^(?:若友方)(?:奇波)?为/.test(previousClause);
+        const change = reduce ? "低下" : "上昇";
+        let statLabel = stats[name];
+        let statDetail = `${statTarget ? `${statTarget}の` : ""}${next}${statLabel}`;
+        if (receivedRecovery) {
+          if (statTarget.includes("味方")) statLabel = "味方のHP回復効果";
+          const subject = affinity
+            ? statTarget.replace(/味方$/u, `${elements[affinity[1]]}属性の味方`)
+            : statTarget || "対象";
+          statDetail = `${subject}が受ける${next}HP回復量`;
+        } else if (name === "治疗效果") {
+          const healer = statTarget || "自身";
+          statLabel = `${healer}のHP回復効果`;
+          statDetail = `${healer}が与える${next}HP回復量`;
+        }
         add(
-          tag,
+          statLabel + change,
           harmful ? "弱体・妨害" : "強化",
-          `${statTarget ? `${statTarget}の` : ""}${next}${stats[name]}が${amount || reverseAmount || leadingAmount}%${clause.includes("额外") || affinity ? "追加で" : ""}${reduce ? "低下" : "上昇"}`,
+          `${statDetail}が${amount || reverseAmount || leadingAmount}%${clause.includes("额外") || affinity ? "追加で" : ""}${change}`,
           true,
+          receivedRecovery && affinity ? "" : condition,
         );
       }
       const elementChange =
