@@ -2,6 +2,11 @@ import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { element, requireElement } from "./dom";
 import {
+  type KiboEvolutionNode,
+  type KiboEvolutionStep,
+  kiboEvolution,
+} from "./kibo-evolution";
+import {
   filterControls,
   setupKiboFilters,
   writeKiboFilterParams,
@@ -25,6 +30,8 @@ type Kibo = KiboSearchEntry &
     sourceUrl: string;
     gameId: string;
     habitats: KiboHabitat[];
+    evolutionNodes: KiboEvolutionNode[];
+    evolutionSteps: KiboEvolutionStep[];
   };
 
 const search = requireElement<HTMLInputElement>("#kibo-search");
@@ -48,6 +55,17 @@ let restoreFilters: ReturnType<typeof setupKiboFilters> | undefined;
 const searchEditInterval = 500;
 let lastSearchInput = -Infinity;
 
+function portraitFor(gameId: string) {
+  if (!portraitSources.has(gameId)) return;
+  const image = element("img");
+  image.alt = "";
+  image.loading = "lazy";
+  image.decoding = "async";
+  image.addEventListener("error", () => image.remove(), { once: true });
+  image.src = new URL(`kibo-images/${gameId}.webp`, baseUrl).href;
+  return image;
+}
+
 function setPortrait(card: HTMLLIElement, { name, sourceUrl, gameId }: Kibo) {
   const label = requireElement(".portrait-label", card);
   const portraitSource = portraitSources.get(gameId);
@@ -67,15 +85,8 @@ function setPortrait(card: HTMLLIElement, { name, sourceUrl, gameId }: Kibo) {
   label.replaceWith(portrait);
   portrait.append(label);
 
-  if (portraitSource) {
-    const image = element("img");
-    image.alt = "";
-    image.loading = "lazy";
-    image.decoding = "async";
-    image.addEventListener("error", () => image.remove(), { once: true });
-    portrait.prepend(image);
-    image.src = new URL(`kibo-images/${gameId}.webp`, baseUrl).href;
-  }
+  const image = portraitFor(gameId);
+  if (image) portrait.prepend(image);
 }
 
 function availability(value: boolean | null, yes: string, no: string) {
@@ -83,7 +94,12 @@ function availability(value: boolean | null, yes: string, no: string) {
   return value ? yes : no;
 }
 
-function createCard(kibo: Kibo, index: number, habitatsComplete: boolean) {
+function createCard(
+  kibo: Kibo,
+  index: number,
+  habitatsComplete: boolean,
+  namesById: ReadonlyMap<string, string>,
+) {
   const card = requireElement<HTMLLIElement>(
     "li",
     template.content.cloneNode(true) as DocumentFragment,
@@ -114,6 +130,14 @@ function createCard(kibo: Kibo, index: number, habitatsComplete: boolean) {
       element("dd", undefined, value),
     );
   }
+  const evolution = kiboEvolution(
+    kibo.gameId,
+    kibo.evolutionNodes,
+    kibo.evolutionSteps,
+    namesById,
+    portraitFor,
+  );
+  if (evolution) basic.append(evolution);
   const applySkillFilters = setupKiboSkills(
     requireElement<HTMLDetailsElement>(".kibo-skills", card),
     kibo,
@@ -226,6 +250,8 @@ function kiboFromRow(
     battleSkills,
     fightSkills,
     gameId,
+    evolutionNodes,
+    evolutionSteps,
   ]: SqlValue[],
   habitats: Map<string, KiboHabitat[]>,
 ): Kibo {
@@ -251,6 +277,8 @@ function kiboFromRow(
     fightSkills: JSON.parse(String(fightSkills ?? "[]")),
     gameId: id,
     habitats: habitats.get(id) ?? [],
+    evolutionNodes: JSON.parse(String(evolutionNodes ?? "[]")),
+    evolutionSteps: JSON.parse(String(evolutionSteps ?? "[]")),
   };
 }
 
@@ -274,16 +302,21 @@ async function loadKibo() {
       const [result] = db.exec(
         `SELECT number, name_ja, name_zh_cn, elements, type, source_url,
           growth_stage, jobs, rideable, star_color,
-          json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel'), game_id
+          json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel'), game_id,
+          json_extract(facts_json, '$.evolution'), json_extract(facts_json, '$.evolutionSteps')
           FROM kibo ORDER BY number IS NULL, number, name_ja`,
       );
       const { byKibo, complete } = loadHabitats(db);
-      kibos = (result?.values ?? [])
-        .map((row) => kiboFromRow(row, byKibo))
-        .map((kibo, index) => ({
-          ...kibo,
-          ...createCard(kibo, index, complete),
-        }));
+      const entries = (result?.values ?? []).map((row) =>
+        kiboFromRow(row, byKibo),
+      );
+      const namesById = new Map(
+        entries.map(({ gameId, name }) => [gameId, name]),
+      );
+      kibos = entries.map((kibo, index) => ({
+        ...kibo,
+        ...createCard(kibo, index, complete, namesById),
+      }));
     } finally {
       db.close();
     }
