@@ -1,6 +1,6 @@
 ---
 import { publicDir } from 'astro:config/server'
-import { Minus, Plus, RotateCcw } from '@lucide/astro'
+import { Check, Minus, Moon, Plus, RotateCcw, Sun } from '@lucide/astro'
 import { checkHabitatTiles } from '../../scripts/check-habitat-tiles'
 import DialogClose from './DialogClose.astro'
 import '../styles/kibo-habitat.css'
@@ -29,10 +29,20 @@ if (import.meta.env.PROD) checkHabitatTiles(publicDir)
         </button>
       </fieldset>
     </div>
-    <div class="habitat-conditions" hidden>
-      <p class="habitat-common-conditions" hidden></p>
-      <fieldset class="habitat-filters" aria-label="出現条件" hidden></fieldset>
-    </div>
+    <fieldset class="habitat-time" aria-label="出現時間帯" hidden>
+      <label>
+        <input type="radio" name="habitat-time" value="day" checked aria-controls="habitat-map" />
+        <Sun size={18} aria-hidden="true" />
+        昼
+        <Check class="habitat-time-check" size={16} aria-hidden="true" />
+      </label>
+      <label>
+        <input type="radio" name="habitat-time" value="night" aria-controls="habitat-map" />
+        <Moon size={18} aria-hidden="true" />
+        夜
+        <Check class="habitat-time-check" size={16} aria-hidden="true" />
+      </label>
+    </fieldset>
     <figure id="habitat-map" class="habitat-viewport" role="img" aria-label="地図">
       <div class="habitat-surface" aria-hidden="true">
         <div class="habitat-tiles"></div>
@@ -41,7 +51,7 @@ if (import.meta.env.PROD) checkHabitatTiles(publicDir)
       <div class="habitat-areas" aria-hidden="true"></div>
     </figure>
     <p class="habitat-image-error" role="status" hidden>底図を読み込めませんでした。</p>
-    <p class="habitat-empty" role="status" hidden>表示条件に合う地点がありません。</p>
+    <p class="habitat-empty" role="status" hidden>この時間帯に出現する地点はありません。</p>
     <div class="habitat-credits">
       <a class="habitat-map-source" href="https://promilia.wiki/map" target="_blank" rel="noopener">底図 © Manjuu</a>
       <a class="habitat-point-source" href="https://promilia.wiki/map" target="_blank" rel="noopener">出現データ <span lang="zh-CN">星原档案室</span></a>

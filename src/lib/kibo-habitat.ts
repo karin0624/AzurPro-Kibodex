@@ -8,12 +8,6 @@ import {
 import { createHabitatTiles, type HabitatView } from "./kibo-habitat-tiles";
 
 type Position = readonly [number, number];
-const conditionNames = {
-  昼: "昼のみ",
-  夜: "夜のみ",
-  出現候補: "出現候補",
-} as const;
-type Condition = keyof typeof conditionNames;
 
 type HabitatRegionView = {
   region: (typeof regions)[KiboHabitatRegionId];
@@ -34,9 +28,9 @@ const areaLayer = requireElement(".habitat-areas", dialog);
 const pinLayer = requireElement(".habitat-pins", dialog);
 const imageError = requireElement(".habitat-image-error", dialog);
 const empty = requireElement(".habitat-empty", dialog);
-const conditions = requireElement(".habitat-conditions", dialog);
-const commonConditions = requireElement(".habitat-common-conditions", dialog);
-const filters = requireElement(".habitat-filters", dialog);
+const timeControls = requireElement(".habitat-time", dialog);
+const day = requireElement<HTMLInputElement>('[value="day"]', timeControls);
+const night = requireElement<HTMLInputElement>('[value="night"]', timeControls);
 const mapSource = requireElement<HTMLAnchorElement>(
   ".habitat-map-source",
   dialog,
@@ -332,10 +326,6 @@ function trackTouch(event: TouchEvent) {
   );
 }
 
-function conditionText(keys: Condition[]) {
-  return keys.map((key) => conditionNames[key]).join("・");
-}
-
 function toggleButton(name: string, className: string, pressed: boolean) {
   const button = element("button", className, name);
   button.type = "button";
@@ -351,14 +341,12 @@ function showRegion(
 ) {
   const region = regions[id];
   const [west, south, east, north] = region.bounds;
-  const points = habitats.map(({ x, z, conditions }) => ({
+  const points = habitats.map(({ x, z, time }) => ({
     position: [
       (x - west) / (east - west),
       (north - z) / (north - south),
     ] as const,
-    conditions: conditions.filter((condition): condition is Condition =>
-      Object.hasOwn(conditionNames, condition),
-    ),
+    time,
   }));
   const positions = points.map(({ position }) => position);
   const current = {
@@ -398,52 +386,19 @@ function showRegion(
   surface.prepend(background);
   background.src = new URL(`habitat/${region.image}`, baseUrl).href;
 
-  const common = points[0].conditions.filter((condition) =>
-    points.every((point) => point.conditions.includes(condition)),
-  );
-  const differences = new Set(
-    points.flatMap((point) =>
-      point.conditions.filter((condition) => !common.includes(condition)),
-    ),
-  );
-  const byMembership = Map.groupBy(differences, (condition) =>
-    points
-      .map((point) => Number(point.conditions.includes(condition)))
-      .join(""),
-  );
-  const excluded = new Set<Condition>();
-  commonConditions.textContent = conditionText(common);
-  commonConditions.hidden = !common.length;
-  filters.hidden = differences.size === 0;
-  conditions.hidden = commonConditions.hidden && filters.hidden;
-  filters.replaceChildren(
-    ...Array.from(byMembership.values(), (keys) => {
-      const choice = toggleButton(
-        `${conditionText(keys)}を除く`,
-        "filter-chip filter-choice",
-        false,
-      );
-      choice.addEventListener("click", () => {
-        const exclude = !excluded.has(keys[0]);
-        for (const key of keys) {
-          if (exclude) excluded.add(key);
-          else excluded.delete(key);
-        }
-        choice.setAttribute("aria-pressed", String(exclude));
-        drawPins(
-          points
-            .filter(
-              (point) => !point.conditions.some((key) => excluded.has(key)),
-            )
-            .map(({ position }) => position),
-        );
-      });
-      return choice;
-    }),
-  );
+  timeControls.hidden = points.every(({ time }) => time === null);
+  const drawTimePins = () => {
+    const time = day.checked ? "day" : "night";
+    drawPins(
+      points
+        .filter((point) => point.time === null || point.time === time)
+        .map(({ position }) => position),
+    );
+  };
+  timeControls.onchange = drawTimePins;
 
   body.scrollTop = 0;
-  drawPins(positions);
+  drawTimePins();
   showMapView();
 }
 
@@ -464,6 +419,8 @@ export function openKiboHabitat(
   const first = available[0];
   if (!first) return;
 
+  if (first[1].every(({ time }) => time === "night")) night.checked = true;
+  else day.checked = true;
   trigger = button;
   title.textContent = name;
   if (available.length === 1) {

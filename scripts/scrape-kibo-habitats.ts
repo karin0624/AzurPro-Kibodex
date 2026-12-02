@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { gunzipSync } from "node:zlib";
+import type { HabitatTime } from "../src/lib/kibo-habitat-data.ts";
 import { kiboHabitatRegions } from "../src/lib/kibo-habitat-regions.ts";
 import { nonBlankText } from "./kibo-database.ts";
 
@@ -7,26 +8,18 @@ const mapOrigin = "https://promilia.wiki/interactive-map/";
 const captureCategories = new Set(["capturable_kibo", "kibo_spawn", "boss"]);
 
 type CaptureBranch = {
-  branch: "default" | "condition_complete";
   probability: { day: number | null; night: number | null };
 };
 
 type CaptureEntry = {
   petId: string;
   branches: CaptureBranch[];
-  randomGroupId?: string;
 };
 
 type MapPoint = {
   id: string;
   xyz: [number, number, number];
   category: string;
-  raw?: {
-    appearCond?: string;
-    disappearCond?: string;
-    initStatus?: number;
-    isstory?: number;
-  };
   randomPool?: { controlPointId: string };
   capture?: { entries: CaptureEntry[] };
 };
@@ -37,51 +30,16 @@ export type KiboHabitat = {
   pointId: string;
   x: number;
   z: number;
-  conditions: string[];
+  time: HabitatTime | null;
   sourceUrl: string;
   sourceBuild: string;
 };
 
-function conditionsFor(
-  point: MapPoint,
-  { branches, randomGroupId }: CaptureEntry,
-  groupsWithCompletion: Set<string>,
-) {
-  const conditions = [];
-  const times = new Set(
-    branches.map(({ probability: { day, night } }) => {
-      if ((day ?? 0) > 0 && night === 0) return "昼";
-      if ((night ?? 0) > 0 && day === 0) return "夜";
-      return null;
-    }),
-  );
-  const [time] = times;
-  if (times.size === 1 && time) conditions.push(time);
-  const before = branches.some(({ branch }) => branch === "default");
-  const after = branches.some(({ branch }) => branch === "condition_complete");
-  const { appearCond, disappearCond, initStatus, isstory } = point.raw ?? {};
-  if (
-    [appearCond, disappearCond].some((value) => value && value !== "0") ||
-    (initStatus && isstory) ||
-    (after && (!before || times.size > 1)) ||
-    (before &&
-      !after &&
-      randomGroupId &&
-      groupsWithCompletion.has(randomGroupId))
-  )
-    conditions.push("進行条件あり");
-  if (
-    point.category === "kibo_spawn" ||
-    randomGroupId ||
-    branches.some(({ probability: { day, night } }) =>
-      [day, night].some(
-        (chance) => chance !== null && chance > 0 && chance < 100,
-      ),
-    )
-  )
-    conditions.push("出現候補");
-
-  return conditions;
+function habitatTime(branches: CaptureBranch[]): HabitatTime | null {
+  const day = branches.some(({ probability }) => probability.day !== 0);
+  const night = branches.some(({ probability }) => probability.night !== 0);
+  if (day === night) return null;
+  return day ? "day" : "night";
 }
 
 function parseHabitatMap(
@@ -136,14 +94,6 @@ function parseHabitatMap(
       map: mapId,
       point: point.id,
     }).toString();
-    const groupsWithCompletion = new Set(
-      entries.flatMap(({ randomGroupId, branches }) =>
-        randomGroupId &&
-        branches.some(({ branch }) => branch === "condition_complete")
-          ? [randomGroupId]
-          : [],
-      ),
-    );
     return entries.map((entry) => {
       if (
         typeof entry.petId !== "string" ||
@@ -157,7 +107,7 @@ function parseHabitatMap(
         pointId: point.id,
         x,
         z,
-        conditions: conditionsFor(point, entry, groupsWithCompletion),
+        time: habitatTime(entry.branches),
         sourceUrl: sourceUrl.href,
         sourceBuild,
       };
@@ -192,14 +142,14 @@ export function writeKiboHabitats(db: DatabaseSync, habitats: KiboHabitat[]) {
       ${nonBlankText("point_id")} NOT NULL,
       x REAL NOT NULL,
       z REAL NOT NULL,
-      ${nonBlankText("conditions")} NOT NULL CHECK (json_type(conditions) = 'array'),
+      time TEXT CHECK (time IN ('day', 'night')),
       ${nonBlankText("source_url")} NOT NULL,
       ${nonBlankText("source_build")} NOT NULL,
       PRIMARY KEY (game_id, map_id, point_id)
     ) STRICT, WITHOUT ROWID;
   `);
   const insert = db.prepare(`
-    INSERT INTO kibo_habitat (game_id, map_id, point_id, x, z, conditions, source_url, source_build)
+    INSERT INTO kibo_habitat (game_id, map_id, point_id, x, z, time, source_url, source_build)
     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM kibo WHERE game_id = ?)
   `);
   for (const point of habitats)
@@ -209,7 +159,7 @@ export function writeKiboHabitats(db: DatabaseSync, habitats: KiboHabitat[]) {
       point.pointId,
       point.x,
       point.z,
-      JSON.stringify(point.conditions),
+      point.time,
       point.sourceUrl,
       point.sourceBuild,
       point.gameId,

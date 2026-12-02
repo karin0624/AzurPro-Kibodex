@@ -23,13 +23,12 @@ function species(
   return { petId, branches: [{ branch, probability: { day, night } }] };
 }
 
-test("地図出典の地点を既存のキボに結び付け、時間帯と個体・地点それぞれの出現条件を示す", async () => {
+test("進行条件や出現率にかかわらず地点を保持し、出現が昼か夜に限られる地点を記録する", async () => {
   const gatedPoint = "worldmap_100.json:6101410";
   const nightPoint = "worldmap_100.json:6100406";
-  const bothBranchesPoint = "worldmap_100.json:4500033";
   const branchChangesTimePoint = "worldmap_100.json:4500099";
   const controlPoint = "worldmap_100.json:200940";
-  const candidatePoint = `${controlPoint}:path:0`;
+  const spawnPoint = `${controlPoint}:path:0`;
   const maps: Record<string, unknown[]> = {
     "tc-100000": [
       {
@@ -41,7 +40,7 @@ test("地図出典の地点を既存のキボに結び付け、時間帯と個�
           entries: [
             { ...species("500124"), randomGroupId: "3036" },
             {
-              ...species("500125", "condition_complete"),
+              ...species("500125", "condition_complete", 100, 0),
               randomGroupId: "3036",
             },
           ],
@@ -62,38 +61,25 @@ test("地図出典の地点を既存のキボに結び付け、時間帯と個�
           ],
         },
       },
-      ...[bothBranchesPoint, branchChangesTimePoint].map((id) => ({
-        id,
+      {
+        id: branchChangesTimePoint,
         xyz: [-205, 105, -198],
         category: "capturable_kibo",
         capture: {
           entries: [
-            { ...species("500046"), randomGroupId: "3002" },
             {
               petId: "500047",
-              randomGroupId: "3002",
               branches: [
-                ...species(
-                  "500047",
-                  "default",
-                  100,
-                  id === bothBranchesPoint ? 100 : 0,
-                ).branches,
-                ...species(
-                  "500047",
-                  "condition_complete",
-                  id === bothBranchesPoint ? 100 : 0,
-                  100,
-                ).branches,
+                { branch: "default", probability: { day: 100, night: 0 } },
+                {
+                  branch: "condition_complete",
+                  probability: { day: 0, night: 100 },
+                },
               ],
-            },
-            {
-              ...species("500048", "condition_complete"),
-              randomGroupId: "3002",
             },
           ],
         },
-      })),
+      },
       {
         id: controlPoint,
         xyz: [-230, 102, -246],
@@ -101,7 +87,7 @@ test("地図出典の地点を既存のキボに結び付け、時間帯と個�
         capture: { entries: [species("500220", "default", null, null)] },
       },
       {
-        id: candidatePoint,
+        id: spawnPoint,
         xyz: [-231.33, 102.23, -248.83],
         category: "kibo_spawn",
         randomPool: { controlPointId: controlPoint },
@@ -139,61 +125,31 @@ test("地図出典の地点を既存のキボに結び付け、時間帯と個�
     db.exec(`
       CREATE TABLE kibo (game_id TEXT UNIQUE) STRICT;
       INSERT INTO kibo VALUES ('500124'), ('500125'), ('500354'), ('500355'),
-        ('500220'), ('500025'), ('500046'), ('500047'), ('500048');
+        ('500220'), ('500025'), ('500047');
     `);
     writeKiboHabitats(db, habitats);
     const rows = db
       .prepare(
-        `SELECT game_id, map_id, point_id, x, z, conditions, source_url, source_build
+        `SELECT game_id, map_id, point_id, x, z, time, source_url, source_build
          FROM kibo_habitat ORDER BY game_id, map_id, point_id`,
       )
       .all();
     assert.deepEqual(
-      rows.map(({ game_id, map_id, point_id, conditions }) => [
+      rows.map(({ game_id, map_id, point_id, time }) => [
         game_id,
         map_id,
         point_id,
-        JSON.parse(String(conditions)),
+        time,
       ]),
       [
-        ["500025", "tc-200000", "worldmap_200.json:600008", []],
-        [
-          "500046",
-          "tc-100000",
-          bothBranchesPoint,
-          ["進行条件あり", "出現候補"],
-        ],
-        [
-          "500046",
-          "tc-100000",
-          branchChangesTimePoint,
-          ["進行条件あり", "出現候補"],
-        ],
-        ["500047", "tc-100000", bothBranchesPoint, ["出現候補"]],
-        [
-          "500047",
-          "tc-100000",
-          branchChangesTimePoint,
-          ["進行条件あり", "出現候補"],
-        ],
-        [
-          "500048",
-          "tc-100000",
-          bothBranchesPoint,
-          ["進行条件あり", "出現候補"],
-        ],
-        [
-          "500048",
-          "tc-100000",
-          branchChangesTimePoint,
-          ["進行条件あり", "出現候補"],
-        ],
-        ["500124", "tc-100000", gatedPoint, ["進行条件あり", "出現候補"]],
-        ["500125", "tc-100000", gatedPoint, ["進行条件あり", "出現候補"]],
-        ["500220", "tc-100000", candidatePoint, ["出現候補"]],
-        ["500354", "tc-100000", nightPoint, ["夜", "進行条件あり", "出現候補"]],
-        ["500355", "tc-100000", nightPoint, ["夜", "進行条件あり", "出現候補"]],
-        ["500355", "tc-101000", "worldmap_101.json:6500618", ["夜"]],
+        ["500025", "tc-200000", "worldmap_200.json:600008", null],
+        ["500047", "tc-100000", branchChangesTimePoint, null],
+        ["500124", "tc-100000", gatedPoint, null],
+        ["500125", "tc-100000", gatedPoint, "day"],
+        ["500220", "tc-100000", spawnPoint, null],
+        ["500354", "tc-100000", nightPoint, "night"],
+        ["500355", "tc-100000", nightPoint, "night"],
+        ["500355", "tc-101000", "worldmap_101.json:6500618", "night"],
       ],
     );
     const gatedRow = rows.find((row) => row.game_id === "500124");
