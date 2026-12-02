@@ -87,6 +87,61 @@ button {
   border: none;
   border-radius: 50%;
 }
+.dialog-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #345c60;
+}
+.dialog-close:hover {
+  background: #d4e5dc;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  font-size: 0.87rem;
+  line-height: 1.35;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.filter-choice {
+  position: relative;
+  border-color: #a5b6ac;
+  color: #344d51;
+  background: #fffef9;
+  cursor: pointer;
+}
+.filter-choice:hover {
+  background: #e8f0e8;
+}
+.filter-choice:is(:has(:checked), [aria-pressed="true"]) {
+  padding-inline: 0.375rem;
+  background: #d0e5da;
+  border-color: #557f74;
+  color: #234c46;
+}
+.filter-choice:is(:has(:checked), [aria-pressed="true"])::before {
+  content: "";
+  box-sizing: border-box;
+  flex: none;
+  width: 0.5rem;
+  height: 0.3125rem;
+  border-left: 2px solid;
+  border-bottom: 2px solid;
+  transform: translateY(-0.08rem) rotate(-45deg);
+}
 main > section {
   margin-top: 2rem;
 }
@@ -241,6 +296,7 @@ h2 {
 .kibo-facts {
   display: grid;
   grid-template-columns: max-content 1fr;
+  align-items: center;
   gap: 0.45rem 1.25rem;
   margin: 0 0 0.7rem;
   padding: 0.7rem 0.8rem;
@@ -257,49 +313,46 @@ h2 {
   color: #263e3c;
   font-weight: 600;
 }
-.kibo-element,
-:where(.filter-chip-icon)[data-trait] svg {
-  box-sizing: content-box;
-  padding: 0.26rem;
-  border-radius: 100%;
-  color: white;
-  background: var(--element-color, #69736b);
-}
 .kibo-element {
-  display: grid;
+  display: inline-grid;
   place-items: center;
-  padding: 0.2rem;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  color: #172330;
+  background: var(--element-color, #b4beb8);
 }
 .kibo-element svg {
-  width: 0.84rem;
-  height: 0.84rem;
+  width: 0.875rem;
+  height: 0.875rem;
 }
 [data-trait="火"] {
-  --element-color: #bc523f;
+  --element-color: #fa7776;
 }
 [data-trait="水"] {
-  --element-color: #397fba;
+  --element-color: #63adf7;
 }
 [data-trait="風"] {
-  --element-color: #398a77;
+  --element-color: #f8b03f;
 }
 [data-trait="地"] {
-  --element-color: #94723f;
+  --element-color: #d1a071;
 }
 [data-trait="氷"] {
-  --element-color: #448899;
+  --element-color: #66d6df;
 }
 [data-trait="雷"] {
-  --element-color: #8863ab;
+  --element-color: #9490f7;
 }
 [data-trait="木"] {
-  --element-color: #5a813f;
+  --element-color: #a8cd62;
 }
 [data-trait="光"] {
-  --element-color: #a07518;
+  --element-color: #f4d56b;
 }
 [data-trait="闇"] {
-  --element-color: #575171;
+  --element-color: #bd8cec;
 }
 [data-trait="攻撃"] svg {
   color: #ae513b;
@@ -356,6 +409,15 @@ footer a {
 .card[hidden],
 [hidden] {
   display: none;
+}
+@media (max-width: 22rem) {
+  .kibo-search-controls {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .kibo-search-controls .search {
+    width: 100%;
+  }
 }
 @media (min-width: 52.5rem) {
   #kibo-list {

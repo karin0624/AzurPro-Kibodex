@@ -1,13 +1,12 @@
 ---
-import { Minus, Plus, RotateCcw, X } from '@lucide/astro'
+import { Minus, Plus, RotateCcw } from '@lucide/astro'
+import DialogClose from './DialogClose.astro'
 import '../styles/kibo-habitat.css'
 ---
 <dialog id="kibo-habitat-dialog" aria-labelledby="kibo-habitat-title" closedby="any">
   <header class="habitat-header">
     <h2 id="kibo-habitat-title"><span></span>の生息地</h2>
-    <button class="habitat-icon-button habitat-close" type="button" aria-label="閉じる" autofocus>
-      <X size={22} aria-hidden="true" />
-    </button>
+    <DialogClose />
   </header>
   <div class="habitat-body">
     <div class="habitat-toolbar">

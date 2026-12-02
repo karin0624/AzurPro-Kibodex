@@ -1,11 +1,11 @@
 ---
-import { BookOpen, ChevronDown, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
+import { BookOpen, ChevronDown, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image as ImageIcon, Leaf, MapPin, MapPinOff, Mountain, Search, Shell, Snowflake, Sparkle, Swords, Wind, X, Zap } from '@lucide/astro'
 import imageSources from '../../data/kibo-image-sources.json'
 import KiboFilters from '../components/KiboFilters.astro'
 import KiboHabitat from '../components/KiboHabitat.astro'
 import '../styles/kibo.css'
 
-const elements = { 火: Flame, 風: Wind, 地: Mountain, 木: Sprout, 氷: Snowflake, 水: Droplet, 雷: Zap, 光: Sun, 闇: Moon }
+const elements = { 火: Flame, 風: Wind, 地: Mountain, 木: Leaf, 氷: Snowflake, 水: Droplet, 雷: Zap, 光: Sparkle, 闇: Shell }
 const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支援: HandHelping }
 const iconViewBoxTop = new Map([[HeartPulse, 0.5], [HandHelping, 1]])
 const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage }]) => [gameId, sourcePage])

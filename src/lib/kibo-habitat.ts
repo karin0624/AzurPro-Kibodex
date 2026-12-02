@@ -369,7 +369,7 @@ function showRegion(
     ...Array.from(byMembership.values(), (keys) => {
       const choice = toggleButton(
         `${conditionText(keys)}を除く`,
-        "habitat-condition",
+        "filter-chip filter-choice",
         false,
       );
       choice.addEventListener("click", () => {
@@ -441,7 +441,7 @@ export function openKiboHabitat(
   showRegion(...first, baseUrl, gameId);
 }
 
-requireElement(".habitat-close", dialog).addEventListener("click", () =>
+requireElement(".dialog-close", dialog).addEventListener("click", () =>
   dialog.close(),
 );
 closeDialogOnBackdrop(dialog);

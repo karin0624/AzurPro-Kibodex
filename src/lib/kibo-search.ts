@@ -5,16 +5,24 @@ const growthStages = ["幼体期", "成長期", "成熟期", "超限体"];
 
 export const growthStageComparisons = ["以上", "一致", "以下"] as const;
 export const defaultGrowthStageComparison = "一致";
+export const selectionModes = ["and", "or"] as const;
+const [defaultSelectionMode] = selectionModes;
 
 const hpRecoveryFilters = new Map([
-  ["HP回復", ["HP回復", "味方HP回復", "自身HP回復", "敵味方全体HP回復"]],
-  ["味方HP回復", ["味方HP回復", "敵味方全体HP回復"]],
-  ["自身HP回復", ["自身HP回復", "敵味方全体HP回復"]],
+  ["味方のHP回復", ["味方のHP回復", "敵味方全員のHP回復"]],
+  ["自身のHP回復", ["自身のHP回復", "敵味方全員のHP回復"]],
 ]);
 
 export type KiboSkillEffect = {
   tag: string;
-  category: "攻撃" | "回復" | "強化" | "弱体・妨害" | "刻印" | "その他";
+  category:
+    | "攻撃"
+    | "回復"
+    | "強化"
+    | "弱体・妨害"
+    | "刻印"
+    | "特殊スタック"
+    | "その他";
   detail: string;
 };
 
@@ -33,7 +41,10 @@ export type KiboSkill = {
   }[];
 };
 
-export type KiboSelection = { values: string[]; mode: "or" | "and" };
+export type KiboSelection = {
+  values: string[];
+  mode: (typeof selectionModes)[number];
+};
 
 export type KiboFilters = {
   elements: KiboSelection;
@@ -58,10 +69,11 @@ type SkillEffectOptionGroup = { title?: string; options: SkillEffectOption[] };
 type SkillEffectOptionCategory = {
   title: string;
   groups: SkillEffectOptionGroup[];
+  wrapGroups?: boolean;
 };
 
-function effectGroup(tags: string[]): SkillEffectOptionGroup {
-  return { options: tags.map((tag) => ({ tag })) };
+function effectGroup(tags: string[], title?: string): SkillEffectOptionGroup {
+  return { title, options: tags.map((tag) => ({ tag })) };
 }
 
 function markGroup(action: KiboMarkEffect["action"]): SkillEffectOptionGroup {
@@ -74,53 +86,62 @@ function markGroup(action: KiboMarkEffect["action"]): SkillEffectOptionGroup {
   };
 }
 
-const wetOptions = ["付与", "消費", "解除"].map((label) => ({
-  tag: `湿気${label}`,
-  label,
-}));
+function stackGroup(name: string, actions: string[]): SkillEffectOptionGroup {
+  return {
+    title: name,
+    options: actions.map((label) => ({
+      tag: `${name}${label}`,
+      label,
+    })),
+  };
+}
 
-const effectLayout = new Map<string, SkillEffectOptionGroup[]>([
-  ["攻撃", [effectGroup(["ダメージ", "体勢ゲージダメージ"])]],
-  [
-    "回復",
-    [
-      {
-        options: [...hpRecoveryFilters.keys(), "敵HP回復"].map((tag) => ({
-          tag,
-          label: tag.replace(/HP回復$/u, "") || tag,
-        })),
-      },
-      effectGroup(["エネルギー回復", "配置コスト回復"]),
+const effectLayout: SkillEffectOptionCategory[] = [
+  { title: "攻撃", groups: [effectGroup(["ダメージ", "体勢ゲージダメージ"])] },
+  {
+    title: "強化",
+    groups: [
+      effectGroup(
+        [
+          "攻撃力上昇",
+          "与ダメージ上昇",
+          "特殊スキルダメージ上昇",
+          "会心率上昇",
+          "会心ダメージ上昇",
+          "防御貫通上昇",
+          "ブレイク効率上昇",
+        ],
+        "攻撃",
+      ),
+      effectGroup(
+        [
+          "防御力上昇",
+          "被ダメージ低下",
+          "シールド付与",
+          "シールド効果上昇",
+          "最大HP上昇",
+          "HP回復効果上昇",
+          "受けるHP回復効果上昇",
+          "自身のHP回復",
+          "味方のHP回復",
+        ],
+        "防御",
+      ),
+      effectGroup(
+        [
+          "エネルギー回復",
+          "エネルギー回復量上昇",
+          "エネルギー回復効率上昇",
+          "配置コスト回復",
+          "移動速度上昇",
+        ],
+        "その他",
+      ),
     ],
-  ],
-  [
-    "強化",
-    [
-      effectGroup([
-        "攻撃力上昇",
-        "与ダメージ上昇",
-        "特殊スキルダメージ上昇",
-        "会心率上昇",
-        "会心ダメージ上昇",
-        "防御貫通上昇",
-        "ブレイク効率上昇",
-        "防御力上昇",
-        "被ダメージ低下",
-        "シールド付与",
-        "シールド効果上昇",
-        "最大HP上昇",
-        "回復効果上昇",
-        "被回復効果上昇",
-        "エネルギー回復量上昇",
-        "エネルギー回復効率上昇",
-        "移動速度上昇",
-        "スタック獲得",
-      ]),
-    ],
-  ],
-  [
-    "弱体・妨害",
-    [
+  },
+  {
+    title: "弱体・妨害",
+    groups: [
       effectGroup([
         "攻撃力低下",
         "防御力低下",
@@ -132,6 +153,9 @@ const effectLayout = new Map<string, SkillEffectOptionGroup[]>([
         "引き寄せ",
         "ノックバック",
         "挑発",
+        "敵のHP回復",
+      ]),
+      effectGroup([
         "着火",
         "燃焼",
         "寒冷",
@@ -143,11 +167,21 @@ const effectLayout = new Map<string, SkillEffectOptionGroup[]>([
         "裂傷",
       ]),
     ],
-  ],
-  ["刻印", [markGroup("付与"), markGroup("消費")]],
-  ["特殊スタック", [{ title: "湿気", options: wetOptions }]],
-  ["その他", [effectGroup(["自傷", "天候変化"])]],
-]);
+  },
+  { title: "刻印", groups: [markGroup("付与"), markGroup("消費")] },
+  {
+    title: "特殊スタック",
+    wrapGroups: true,
+    groups: [
+      stackGroup("湿気", ["付与", "消費", "解除"]),
+      stackGroup("縁", ["獲得"]),
+      stackGroup("くすぶる怒火", ["獲得"]),
+      stackGroup("怒火", ["獲得"]),
+      stackGroup("蓄風", ["獲得"]),
+    ],
+  },
+  { title: "その他", groups: [effectGroup(["自傷", "天候変化"])] },
+];
 
 export type KiboFilterOptions = {
   elements: string[];
@@ -172,15 +206,15 @@ export type KiboSearchEntry = {
 
 export function emptyKiboFilters(): KiboFilters {
   return {
-    elements: { values: [], mode: "or" },
-    jobs: { values: [], mode: "or" },
+    elements: { values: [], mode: defaultSelectionMode },
+    jobs: { values: [], mode: defaultSelectionMode },
     growthStage: "",
     growthStageComparison: defaultGrowthStageComparison,
     rideable: "",
     starColor: "",
     type: "",
-    battleEffects: { values: [], mode: "or" },
-    fightEffects: { values: [], mode: "or" },
+    battleEffects: { values: [], mode: defaultSelectionMode },
+    fightEffects: { values: [], mode: defaultSelectionMode },
   };
 }
 
@@ -277,43 +311,49 @@ export function sortedKiboJobs(values: string[]) {
 }
 
 function effectOptions(skills: KiboSkill[]): SkillEffectOptionCategory[] {
-  const tagsByCategory = new Map<string, Set<string>>();
-  for (const effect of skills.flatMap(skillEffects)) {
-    const { tag } = effect;
-    const category = wetOptions.some((wet) => wet.tag === tag)
-      ? "特殊スタック"
-      : effect.category;
-    const tags = tagsByCategory.get(category) ?? new Set<string>();
-    tags.add(tag);
-    tagsByCategory.set(category, tags);
-  }
-  const categories = sortedOptions(
-    [...tagsByCategory.keys()].filter((category) => category !== "その他"),
-    effectLayout.keys(),
+  const categoriesByTag = new Map(
+    skills.flatMap(skillEffects).map(({ tag, category }) => [tag, category]),
   );
-  if (tagsByCategory.has("その他")) categories.push("その他");
-  return categories.map((title) => {
-    const tags = Array.from(tagsByCategory.get(title) ?? []);
-    const groups: SkillEffectOptionGroup[] = (effectLayout.get(title) ?? [])
-      .map(({ title, options }) => ({
-        title,
-        options: options.filter(
-          ({ tag, mark }) =>
-            mark || tags.some((value) => matchesSkillEffectTag(value, tag)),
-        ),
-      }))
-      .filter(({ options }) => options.length);
-    const shown = groups.flatMap(({ options }) => options);
-    const remaining = tags.filter(
-      (value) => !shown.some(({ tag }) => matchesSkillEffectTag(value, tag)),
+  const tags = [...categoriesByTag.keys()];
+  const hasMarks = [...categoriesByTag.values()].includes("刻印");
+  const categories: SkillEffectOptionCategory[] = effectLayout.map(
+    (category) => ({
+      ...category,
+      groups: category.groups
+        .map(({ title, options }) => ({
+          title,
+          options: options.filter(
+            ({ tag, mark }) =>
+              (mark && hasMarks) ||
+              tags.some((value) => matchesSkillEffectTag(value, tag)),
+          ),
+        }))
+        .filter(({ options }) => options.length),
+    }),
+  );
+  const options = categories.flatMap(({ groups }) =>
+    groups.flatMap(({ options }) => options),
+  );
+  const remaining = [...categoriesByTag].filter(
+    ([tag]) =>
+      tag !== "HP回復" &&
+      !options.some((option) => matchesSkillEffectTag(tag, option.tag)),
+  );
+  for (const [title, entries] of Map.groupBy(
+    remaining,
+    ([, category]) => category,
+  )) {
+    const group = effectGroup(
+      sortedOptions(
+        entries.map(([tag]) => tag),
+        [],
+      ),
     );
-    if (remaining.length) {
-      groups.push(
-        effectGroup(remaining.sort((a, b) => a.localeCompare(b, "ja"))),
-      );
-    }
-    return { title, groups };
-  });
+    const category = categories.find((category) => category.title === title);
+    if (category) category.groups.push(group);
+    else categories.splice(-1, 0, { title, groups: [group] });
+  }
+  return categories.filter(({ groups }) => groups.length > 0);
 }
 
 export function kiboFilterOptions(kibos: KiboSearchEntry[]): KiboFilterOptions {
