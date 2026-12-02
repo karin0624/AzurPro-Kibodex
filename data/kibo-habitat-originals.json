@@ -1,0 +1,285 @@
+{
+  "source": "https://github.com/KiboTL/text/tree/c78a7b02d1af1569a77e48b32302773fc682b49c/official/table",
+  "rows": [
+    {
+      "id": "area:4294967808",
+      "locale": "jp",
+      "text": "芽吹の谷"
+    },
+    {
+      "id": "world_area:429501024567552",
+      "locale": "jp",
+      "text": "風導の森"
+    },
+    {
+      "id": "world_area:429505319534848",
+      "locale": "jp",
+      "text": "霧隠れの森"
+    },
+    {
+      "id": "world_area:429509614502144",
+      "locale": "jp",
+      "text": "鷹の連峰"
+    },
+    {
+      "id": "world_area:429513909469440",
+      "locale": "jp",
+      "text": "遠吠え平原"
+    },
+    {
+      "id": "world_area:429518204436736",
+      "locale": "jp",
+      "text": "影蝕の崖"
+    },
+    {
+      "id": "world_borthpos:43207370998016",
+      "locale": "jp",
+      "text": "狼の獣道"
+    },
+    {
+      "id": "world_borthpos:43215960932608",
+      "locale": "jp",
+      "text": "遺構の渓流"
+    },
+    {
+      "id": "world_borthpos:43220255899904",
+      "locale": "jp",
+      "text": "狩影の丘"
+    },
+    {
+      "id": "world_borthpos:43224550867200",
+      "locale": "jp",
+      "text": "灰石遺跡"
+    },
+    {
+      "id": "world_borthpos:43228845834496",
+      "locale": "jp",
+      "text": "カルマーナの畔"
+    },
+    {
+      "id": "world_borthpos:43233140801792",
+      "locale": "jp",
+      "text": "風浴び小道"
+    },
+    {
+      "id": "world_borthpos:43237435769088",
+      "locale": "jp",
+      "text": "風林遺跡"
+    },
+    {
+      "id": "world_borthpos:43241730736384",
+      "locale": "jp",
+      "text": "風鳴りの森"
+    },
+    {
+      "id": "world_borthpos:43246025703680",
+      "locale": "jp",
+      "text": "ムジャカ台地"
+    },
+    {
+      "id": "world_borthpos:43250320670976",
+      "locale": "jp",
+      "text": "滝の森"
+    },
+    {
+      "id": "world_borthpos:43254615638272",
+      "locale": "jp",
+      "text": "エヴァーガーデン"
+    },
+    {
+      "id": "world_borthpos:43258910605568",
+      "locale": "jp",
+      "text": "河畔の屋根つき橋"
+    },
+    {
+      "id": "world_borthpos:43263205572864",
+      "locale": "jp",
+      "text": "霧幻の幽境"
+    },
+    {
+      "id": "world_borthpos:43267500540160",
+      "locale": "jp",
+      "text": "屹湖の湾"
+    },
+    {
+      "id": "world_borthpos:43271795507456",
+      "locale": "jp",
+      "text": "飛翼の高台"
+    },
+    {
+      "id": "world_borthpos:43276090474752",
+      "locale": "jp",
+      "text": "炎涙の山麓"
+    },
+    {
+      "id": "world_borthpos:43280385442048",
+      "locale": "jp",
+      "text": "天道の塔の遺跡"
+    },
+    {
+      "id": "world_borthpos:43284680409344",
+      "locale": "jp",
+      "text": "堅岩の隧道"
+    },
+    {
+      "id": "world_borthpos:43288975376640",
+      "locale": "jp",
+      "text": "風障りの山砦"
+    },
+    {
+      "id": "world_borthpos:43293270343936",
+      "locale": "jp",
+      "text": "雲峰の岩崖"
+    },
+    {
+      "id": "world_borthpos:43310450213120",
+      "locale": "jp",
+      "text": "風隠れ岩の崖"
+    },
+    {
+      "id": "world_borthpos:43336220016896",
+      "locale": "jp",
+      "text": "源流の地"
+    },
+    {
+      "id": "world_borthpos:43340514984192",
+      "locale": "jp",
+      "text": "ティナトゥム"
+    },
+    {
+      "id": "world_borthpos:43344809951488",
+      "locale": "jp",
+      "text": "幽湾の白き洞"
+    },
+    {
+      "id": "world_borthpos:43349104918784",
+      "locale": "jp",
+      "text": "招雷の遺跡"
+    },
+    {
+      "id": "world_borthpos:43353399886080",
+      "locale": "jp",
+      "text": "隠された廃墟"
+    },
+    {
+      "id": "world_borthpos:43357694853376",
+      "locale": "jp",
+      "text": "鷹の断崖"
+    },
+    {
+      "id": "world_borthpos:43361989820672",
+      "locale": "jp",
+      "text": "羽根落ち山峡"
+    },
+    {
+      "id": "area:8589937664",
+      "locale": "jp",
+      "text": "フリス"
+    },
+    {
+      "id": "world_area:433795991863552",
+      "locale": "jp",
+      "text": "ハーベストバレー"
+    },
+    {
+      "id": "world_area:433800286830848",
+      "locale": "jp",
+      "text": "メルトレイク"
+    },
+    {
+      "id": "world_area:433804581798144",
+      "locale": "jp",
+      "text": "迷跡の森"
+    },
+    {
+      "id": "world_area:433808876765440",
+      "locale": "jp",
+      "text": "戦禍の痕"
+    },
+    {
+      "id": "world_borthpos:43589623087360",
+      "locale": "jp",
+      "text": "カラフルパレード団"
+    },
+    {
+      "id": "world_borthpos:43593918054656",
+      "locale": "jp",
+      "text": "オチャドゥ農園"
+    },
+    {
+      "id": "world_borthpos:43598213021952",
+      "locale": "jp",
+      "text": "イオーク大風車"
+    },
+    {
+      "id": "world_borthpos:43602507989248",
+      "locale": "jp",
+      "text": "森の番人の家"
+    },
+    {
+      "id": "world_borthpos:43606802956544",
+      "locale": "jp",
+      "text": "繁花の冠"
+    },
+    {
+      "id": "world_borthpos:43611097923840",
+      "locale": "jp",
+      "text": "託言の祭壇"
+    },
+    {
+      "id": "world_borthpos:43615392891136",
+      "locale": "jp",
+      "text": "ランプブラック"
+    },
+    {
+      "id": "world_borthpos:43619687858432",
+      "locale": "jp",
+      "text": "都市国家フリス"
+    },
+    {
+      "id": "world_borthpos:43623982825728",
+      "locale": "jp",
+      "text": "繁花の冠"
+    },
+    {
+      "id": "world_borthpos:43632572760320",
+      "locale": "jp",
+      "text": "ゴンドーロ"
+    },
+    {
+      "id": "world_borthpos:43636867727616",
+      "locale": "jp",
+      "text": "望郷沢"
+    },
+    {
+      "id": "world_borthpos:43641162694912",
+      "locale": "jp",
+      "text": "壬陽関"
+    },
+    {
+      "id": "world_borthpos:43645457662208",
+      "locale": "jp",
+      "text": "試練の石"
+    },
+    {
+      "id": "world_borthpos:43649752629504",
+      "locale": "jp",
+      "text": "花林の幽境"
+    },
+    {
+      "id": "world_borthpos:43654047596800",
+      "locale": "jp",
+      "text": "追憶の原野"
+    },
+    {
+      "id": "world_borthpos:43658342564096",
+      "locale": "jp",
+      "text": "先駆者の前哨地"
+    },
+    {
+      "id": "area:25769804288",
+      "locale": "jp",
+      "text": "シャルル村"
+    }
+  ]
+}
