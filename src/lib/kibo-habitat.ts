@@ -63,6 +63,8 @@ let trigger: HTMLButtonElement | undefined;
 let active: HabitatRegionView | undefined;
 let frame = 0;
 let pinch: { distance: number; anchor: Position } | undefined;
+let drag: { pointerId: number; x: number; y: number } | undefined;
+let touch: Touch | undefined;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
@@ -205,6 +207,7 @@ function showMapView() {
   surface.style.width = `${100 / view.size}%`;
   zoomIn.disabled = view.size === minViewSize;
   zoomOut.disabled = zoomReset.disabled = view.size === 1;
+  viewport.classList.toggle("is-pannable", view.size < 1);
   tiles.render(region.tileUrl, view, viewport.clientWidth * devicePixelRatio);
   drawAreas(active);
 }
@@ -219,6 +222,7 @@ function queueRender() {
 
 function setView(view: HabitatView) {
   if (!active) return;
+  if (view.size === 1) endDrag();
   active.view = view;
   queueRender();
 }
@@ -251,8 +255,35 @@ function mapAnchor(clientX?: number, clientY?: number): Position {
   ];
 }
 
+function panBy(x: number, y: number) {
+  if (!active || active.view.size === 1 || viewport.hidden) return false;
+  const { left, top, size } = active.view;
+  const nextLeft = clamp(left - (x / viewport.clientWidth) * size, 0, 1 - size);
+  const nextTop = clamp(top - (y / viewport.clientHeight) * size, 0, 1 - size);
+  if (nextLeft !== left || nextTop !== top) {
+    setView({ left: nextLeft, top: nextTop, size });
+  }
+  return true;
+}
+
+function endDrag() {
+  if (!drag) return;
+  const { pointerId } = drag;
+  drag = undefined;
+  viewport.classList.remove("is-dragging");
+  if (viewport.hasPointerCapture(pointerId)) {
+    viewport.releasePointerCapture(pointerId);
+  }
+}
+
 function endPinch() {
   pinch = undefined;
+}
+
+function endGestures() {
+  endDrag();
+  endPinch();
+  touch = undefined;
 }
 
 function trackPinch(distance: number, anchor: Position) {
@@ -267,9 +298,26 @@ function trackPinch(distance: number, anchor: Position) {
   }
 }
 
-function touchPinch(event: TouchEvent) {
+function trackTouch(event: TouchEvent) {
+  if (event.type === "touchstart") endDrag();
   const fingers = event.targetTouches;
-  if (fingers.length !== 2 || !event.cancelable) {
+  const previous = touch;
+  touch = fingers.length === 1 ? fingers[0] : undefined;
+  if (
+    event.type === "touchmove" &&
+    event.cancelable &&
+    touch &&
+    previous?.identifier === touch.identifier &&
+    panBy(touch.clientX - previous.clientX, touch.clientY - previous.clientY)
+  ) {
+    event.preventDefault();
+  }
+  if (
+    fingers.length !== 2 ||
+    !event.cancelable ||
+    event.type === "touchend" ||
+    event.type === "touchcancel"
+  ) {
     endPinch();
     return;
   }
@@ -320,7 +368,7 @@ function showRegion(
     detailLabels: rankLabels(region.details?.labels ?? [], positions),
   };
   active = current;
-  endPinch();
+  endGestures();
   viewport.hidden = false;
   imageError.hidden = true;
   mapSource.href = region.sourceUrl;
@@ -335,6 +383,7 @@ function showRegion(
     "error",
     () => {
       if (active !== current) return;
+      endGestures();
       viewport.hidden = true;
       imageError.hidden = false;
       empty.hidden = true;
@@ -446,7 +495,7 @@ requireElement(".dialog-close", dialog).addEventListener("click", () =>
 );
 closeDialogOnBackdrop(dialog);
 dialog.addEventListener("close", () => {
-  endPinch();
+  endGestures();
   active = undefined;
   tiles.clear();
   trigger?.focus({ preventScroll: true });
@@ -463,6 +512,36 @@ zoomOut.addEventListener("click", () => {
   if (active) zoomTo(active.view.size * zoomStep);
 });
 zoomReset.addEventListener("click", () => setView(fullView));
+
+viewport.addEventListener("pointerdown", (event) => {
+  if (
+    !active ||
+    active.view.size === 1 ||
+    pinch ||
+    drag ||
+    touch ||
+    event.pointerType === "touch" ||
+    !event.isPrimary ||
+    event.button !== 0
+  )
+    return;
+  const { pointerId, clientX: x, clientY: y } = event;
+  viewport.setPointerCapture(pointerId);
+  drag = { pointerId, x, y };
+  viewport.classList.add("is-dragging");
+});
+
+viewport.addEventListener("pointermove", ({ pointerId, clientX, clientY }) => {
+  if (drag?.pointerId !== pointerId) return;
+  const { x, y } = drag;
+  drag.x = clientX;
+  drag.y = clientY;
+  panBy(clientX - x, clientY - y);
+});
+
+viewport.addEventListener("lostpointercapture", ({ pointerId }) => {
+  if (drag?.pointerId === pointerId) endDrag();
+});
 
 viewport.addEventListener(
   "wheel",
@@ -486,10 +565,10 @@ viewport.addEventListener(
   },
   { passive: false },
 );
-viewport.addEventListener("touchstart", touchPinch, { passive: false });
-viewport.addEventListener("touchmove", touchPinch, { passive: false });
-viewport.addEventListener("touchend", endPinch);
-viewport.addEventListener("touchcancel", endPinch);
+viewport.addEventListener("touchstart", trackTouch, { passive: false });
+viewport.addEventListener("touchmove", trackTouch, { passive: false });
+viewport.addEventListener("touchend", trackTouch);
+viewport.addEventListener("touchcancel", trackTouch);
 
 if (navigator.maxTouchPoints === 0) {
   const trackpadPinch = (event: Event) => {
