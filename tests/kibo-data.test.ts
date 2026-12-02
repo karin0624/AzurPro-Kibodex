@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import imageSources from "../data/kibo-image-sources.json" with {
+  type: "json",
+};
 import {
   matchNumber,
   mergeCatalog,
@@ -10,6 +14,16 @@ import {
   parseGameTier,
 } from "../scripts/scrape-kibo.ts";
 import { kiboElements } from "../src/lib/kibo.ts";
+
+test("保存したキボ画像に取得元がある", () => {
+  const files = readdirSync(new URL("../public/kibo-images/", import.meta.url));
+  assert.deepEqual(
+    files.filter((file) => file.endsWith(".webp")).sort(),
+    Object.keys(imageSources)
+      .map((id) => `${id}.webp`)
+      .sort(),
+  );
+});
 
 test("同じ記事にある同名の個体を画像情報で別々の図鑑番号に照合する", () => {
   const detailUrl = "https://game8.jp/azurpromilia/847709";

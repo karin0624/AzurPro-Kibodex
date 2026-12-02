@@ -28,8 +28,14 @@ async function expectAttributesBesideName(kibo: Locator, attributes: string[]) {
 }
 
 test("配信された図鑑でキボの一覧表示・名前検索・クリアができる", async ({
+  baseURL,
   page,
 }) => {
+  const imageOrigins = new Set<string>();
+  page.on("request", (request) => {
+    if (request.resourceType() === "image")
+      imageOrigins.add(new URL(request.url()).origin);
+  });
   const downloaded = page.waitForResponse("**/kibo.sqlite");
   await page.goto("./");
   expect((await downloaded).ok()).toBe(true);
@@ -43,8 +49,16 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   await expect(image).toContainText("画像を見る");
   await expect(image).toHaveAttribute(
     "href",
-    "https://game8.jp/azurpromilia/847789",
+    "https://promilia.wiki/pet/500244",
   );
+  const momoImage = image.locator("img");
+  await expect(momoImage).toHaveAttribute(
+    "src",
+    new URL("kibo-images/500244.webp", baseURL).href,
+  );
+  await expect
+    .poll(() => momoImage.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
 
   await expect(momo.getByText("No. 4", { exact: true })).toBeVisible();
   await search.fill("焰哞哞");
@@ -69,7 +83,14 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
     exact: true,
   });
   await expect(unconfirmedImage).toBeVisible();
-  await expect(unconfirmed.locator(".kibo-silhouette")).toBeVisible();
+  await expect
+    .poll(() =>
+      unconfirmedImage
+        .locator("img")
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await expect(unconfirmed.locator(".kibo-silhouette")).toBeHidden();
   await expect(unconfirmedImage).toContainText("画像を見る");
   await expect(unconfirmedImage).toHaveAttribute(
     "href",
@@ -86,6 +107,22 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   await expect(search).toBeFocused();
   await expect(search).toHaveValue("");
   await expect(momo).toBeVisible();
+  expect(imageOrigins).toEqual(new Set([new URL(page.url()).origin]));
+});
+
+test("画像の読み込みに失敗しても出典とシルエットを表示する", async ({
+  page,
+}) => {
+  await page.route("**/kibo-images/500748.webp", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await page.goto("./");
+  await page.getByRole("searchbox", { name: "キボの名前で検索" }).fill("糖啾");
+  const card = kiboCard(page, "糖啾啾?");
+  await expect(card.locator(".kibo-silhouette")).toBeVisible();
+  await expect(
+    card.getByRole("link", { name: "No. 11A の画像を出典で見る" }),
+  ).toHaveAttribute("href", "https://promilia.wiki/pet/500748");
 });
 
 test("WebAssemblyの通信が復旧したあと図鑑を再読み込みできる", async ({

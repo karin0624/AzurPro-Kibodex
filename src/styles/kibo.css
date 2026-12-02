@@ -207,9 +207,6 @@ h2 {
   padding: 0.2rem 0.35rem;
   background: #eef1e7;
 }
-.portrait:not([href]) img + .portrait-label {
-  display: none;
-}
 .kibo-silhouette {
   display: block;
   width: 74px;
@@ -218,6 +215,9 @@ h2 {
   clip-path: path(
     "M 10 40 C 2 41 2 31 7 30 Q 10 28 14 32 C 16 22 24 18 35 20 Q 40 17 45 17 C 40 8 42 2 45 3 Q 49 4 53 15 C 55 4 60 0 62 3 Q 65 8 61 19 Q 67 22 67 28 L 71 31 Q 72 36 63 38 Q 59 42 54 45 Q 56 49 60 50 Q 62 54 57 54 L 47 54 Q 44 52 43 49 L 31 49 Q 33 52 31 54 L 19 54 Q 13 53 13 47 Q 10 45 10 40 Z"
   );
+}
+.portrait img + .portrait-label .kibo-silhouette {
+  display: none;
 }
 :is(button, a, summary, [role="tabpanel"]):focus-visible {
   outline: 3px solid #387b7f;
