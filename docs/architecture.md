@@ -2,8 +2,7 @@
 flowchart TB
     Archive["星原档案室"]
     Japanese["KiboTL（GitHub）"]
-    Settings["AzurPromiliaData（GitHub）"]
-    Wiki["BWIKI"]
+    GameData["AzurPromiliaData（GitHub）"]
 
     subgraph Kibodex["キボ図鑑"]
         Update["手動のデータ更新"]
@@ -20,8 +19,8 @@ flowchart TB
 
     Archive -->|"スクレイピング<br/>キボ一覧・個体詳細・生息地点"| Update
     Japanese -->|"固定版ファイルの直接取得<br/>キボ名・スキル名・スキル説明の日本語原文"| Update
-    Settings -->|"固定版ファイルの直接取得<br/>属性・タイプなどのゲーム設定とスキル数値"| Update
+    GameData -->|"固定版ファイルの直接取得<br/>属性・タイプなどのゲーム設定とスキル数値"| Update
     Archive -->|"別途保存<br/>キボ画像・属性アイコン・シャルル村の底図"| Assets
     Japanese -->|"別途保存<br/>日本語の地名・進化素材名"| Assets
-    Wiki -->|"別途保存<br/>芽吹の谷・フリスの地形画像"| Assets
+    GameData -->|"別途保存<br/>芽吹の谷・フリスの地形画像"| Assets
 ```

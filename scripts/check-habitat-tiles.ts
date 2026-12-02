@@ -13,29 +13,34 @@ import {
 
 const regionChecksums: Readonly<Record<string, string | undefined>> = checksums;
 
+function imageChecksum(url: URL) {
+  try {
+    return createHash("sha256").update(readFileSync(url)).digest();
+  } catch (cause) {
+    throw new Error(`地図画像を読み込めません。${url.pathname}`, { cause });
+  }
+}
+
 export function checkHabitatTiles(publicDir: URL) {
-  for (const [id, { name, tilePath }] of Object.entries(kiboHabitatRegions)) {
+  for (const [id, { name, image, tilePath }] of Object.entries(
+    kiboHabitatRegions,
+  )) {
     if (!tilePath) continue;
     const directory = new URL(tilePath, publicDir);
-    const checksum = createHash("sha256");
+    const checksum = createHash("sha256").update(
+      imageChecksum(new URL(`habitat/${image}`, publicDir)),
+    );
     for (let level = overviewTileLevel + 1; level <= maxTileLevel; level++) {
       const half = tilesPerSide(level) / 2;
       for (let y = -half; y < half; y++) {
         for (let x = -half; x < half; x++) {
-          const file = tileFile(level, x, y);
-          try {
-            const bytes = readFileSync(new URL(file, directory));
-            checksum.update(createHash("sha256").update(bytes).digest());
-          } catch (cause) {
-            throw new Error(
-              `${name} の詳細タイルを読み込めません。${tilePath}${file}`,
-              { cause },
-            );
-          }
+          checksum.update(
+            imageChecksum(new URL(tileFile(level, x, y), directory)),
+          );
         }
       }
     }
     if (checksum.digest("hex") !== regionChecksums[id])
-      throw new Error(`${name} の詳細タイルが検証済み画像と一致しません。`);
+      throw new Error(`${name} の地図画像が検証済み画像と一致しません。`);
   }
 }
