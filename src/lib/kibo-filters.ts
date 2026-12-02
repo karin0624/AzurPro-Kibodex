@@ -9,13 +9,21 @@ import {
   defaultGrowthStageComparison,
   defaultSelectionMode,
   emptyKiboFilters,
+  formatSkillAmount,
   growthStageComparisons,
   type KiboFilterOptions,
   type KiboFilters,
   type KiboMarkEffect,
   type KiboSelection,
+  type KiboSkillSelection,
+  type SkillAmountCategory,
+  type SkillAmountFilter,
+  sameFilterValues,
   selectionModes,
+  skillAmountComparisons,
 } from "./kibo-search";
+import { setupSkillValueFilters } from "./kibo-skill-value-filters";
+import { skillValueMetrics } from "./kibo-skill-values";
 
 export const filterControls = {
   groups: [
@@ -55,6 +63,60 @@ const summaryOrder = [
   ...filterControls.skills,
 ];
 
+type SkillFilterKey = (typeof filterControls.skills)[number]["key"];
+
+function isSkillFilter(key: string): key is SkillFilterKey {
+  return key === "battleEffects" || key === "fightEffects";
+}
+
+function readSkillAmountParams(
+  params: URLSearchParams,
+  key: SkillFilterKey,
+  categories: SkillAmountCategory[],
+) {
+  const options = categories.flatMap(({ options }) => options);
+  const result = new Map<string, SkillAmountFilter>();
+  for (const entry of params.getAll(`${key}Amount`)) {
+    let decoded: unknown;
+    try {
+      decoded = JSON.parse(entry);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(decoded) || decoded.length !== 4) continue;
+    const [tag, rawMetric, amount, rawComparison] = decoded;
+    if (typeof tag !== "string") continue;
+    const option = options.find(
+      (item) => item.tag === tag || item.tags?.includes(tag),
+    );
+    const metric = option?.metrics.find((value) => value === rawMetric);
+    const comparison = skillAmountComparisons.find(
+      (value) => value === rawComparison,
+    );
+    if (
+      !option ||
+      !metric ||
+      !comparison ||
+      typeof amount !== "number" ||
+      !Number.isFinite(amount) ||
+      amount < 0 ||
+      (skillValueMetrics[metric].integer && !Number.isSafeInteger(amount))
+    )
+      continue;
+    result.set(option.tag, { tag, metric, amount, comparison });
+  }
+  return [...result.values()];
+}
+
+function withSkillAmounts(
+  selection: KiboSkillSelection,
+  amounts: SkillAmountFilter[],
+): KiboSkillSelection {
+  return amounts.length
+    ? { ...selection, amounts }
+    : { values: selection.values, mode: selection.mode };
+}
+
 export function writeKiboFilterParams(
   params: URLSearchParams,
   filters: KiboFilters,
@@ -72,6 +134,16 @@ export function writeKiboFilterParams(
     const modeKey = `${key}Mode`;
     if (mode === defaultSelectionMode) params.delete(modeKey);
     else params.set(modeKey, mode);
+  }
+  for (const { key } of filterControls.skills) {
+    const name = `${key}Amount`;
+    const amounts = (filters[key].amounts ?? []).map(
+      ({ tag, metric, amount, comparison }) =>
+        JSON.stringify([tag, metric, amount, comparison]),
+    );
+    if (sameFilterValues(params.getAll(name), amounts)) continue;
+    params.delete(name);
+    for (const amount of amounts) params.append(name, amount);
   }
   for (const { key } of filterControls.fields) {
     if (filters[key]) params.set(key, filters[key]);
@@ -108,7 +180,12 @@ function chip(
   return label;
 }
 
-type SummaryValue = { value: string; label?: string; icon?: HTMLElement };
+type SummaryValue = {
+  value: string;
+  label?: string;
+  icon?: HTMLElement;
+  removeLabel?: string;
+};
 
 function summaryGroup(
   title: string,
@@ -119,7 +196,7 @@ function summaryGroup(
   const group = element("li", "filter-summary-group");
   group.append(element("span", "filter-summary-label", title));
   const chips = element("ul");
-  for (const { value, label, icon } of values) {
+  for (const { value, label, icon, removeLabel } of values) {
     const item = element("li", "filter-summary-item");
     if (chips.childElementCount && mode) {
       item.append(element("span", "filter-summary-mode", mode.toUpperCase()));
@@ -129,7 +206,10 @@ function summaryGroup(
     chip.append(element("span", undefined, label ?? value));
     const button = element("button", "filter-summary-remove");
     button.type = "button";
-    button.setAttribute("aria-label", `${title}「${value}」を解除`);
+    button.setAttribute(
+      "aria-label",
+      `${title}「${removeLabel ?? value}」を解除`,
+    );
     const removeIcon = cloneKiboIcon("filter-remove");
     if (removeIcon) button.append(removeIcon);
     button.addEventListener("click", () => onRemove(value, button));
@@ -162,6 +242,15 @@ export function setupKiboFilters(
   );
   let applied = emptyKiboFilters();
   const marks = new Map<string, KiboMarkEffect>();
+  const manualSkillTags = new Map<SkillFilterKey, Set<string>>();
+  const skillEditors = new Map<
+    SkillFilterKey,
+    ReturnType<typeof setupSkillValueFilters>
+  >();
+  const skillAmountOptions = {
+    battleEffects: options.battleAmounts,
+    fightEffects: options.fightAmounts,
+  };
 
   for (const { key } of filterControls.groups) {
     requireElement(`#kibo-options-${key}`).replaceChildren(
@@ -209,6 +298,30 @@ export function setupKiboFilters(
       }
       container.append(category);
     }
+    const manual = new Set<string>();
+    manualSkillTags.set(key, manual);
+    const checkboxes = container.querySelectorAll<HTMLInputElement>(
+      "input[type=checkbox]",
+    );
+    const editor = setupSkillValueFilters(
+      key,
+      skillAmountOptions[key],
+      (numeric) => {
+        for (const checkbox of checkboxes) {
+          checkbox.checked =
+            manual.has(checkbox.value) || numeric.has(checkbox.value);
+        }
+      },
+    );
+    skillEditors.set(key, editor);
+    container.addEventListener("change", ({ target }) => {
+      if (!(target instanceof HTMLInputElement)) return;
+      if (target.checked) manual.add(target.value);
+      else {
+        manual.delete(target.value);
+        editor.clear(target.value);
+      }
+    });
   }
   for (const field of filterControls.fields) {
     if ("options" in field) {
@@ -247,6 +360,19 @@ export function setupKiboFilters(
         }
       }
       commit(remaining);
+    } else if (isSkillFilter(key)) {
+      manualSkillTags.get(key)?.delete(value);
+      skillEditors.get(key)?.clear(value);
+      commit({
+        ...applied,
+        [key]: withSkillAmounts(
+          {
+            values: criterion.values.filter((item) => item !== value),
+            mode: criterion.mode,
+          },
+          (applied[key].amounts ?? []).filter(({ tag }) => tag !== value),
+        ),
+      });
     } else {
       const checkbox = form.querySelector<HTMLInputElement>(
         `input[name="${key}"][value="${CSS.escape(value)}"]`,
@@ -287,11 +413,30 @@ export function setupKiboFilters(
             removeCriterion(key, criterion, button),
           ),
         );
-      } else if (criterion.values.length) {
-        const summaryValues = criterion.values.map((value): SummaryValue => {
+      } else {
+        const amounts = isSkillFilter(key) ? (filters[key].amounts ?? []) : [];
+        const selected = new Set([
+          ...criterion.values,
+          ...amounts.map(({ tag }) => tag),
+        ]);
+        if (!selected.size) continue;
+        const summaryValues = [...selected].map((value): SummaryValue => {
           if (key === "elements")
             return { value, icon: kiboElementIcon(value) };
           const mark = marks.get(value);
+          const amount = amounts.find(({ tag }) => tag === value);
+          if (amount) {
+            const basis = ["percent", "count", "cost"].includes(amount.metric)
+              ? ""
+              : `（${skillValueMetrics[amount.metric].label}）`;
+            const suffix = `${basis} ${formatSkillAmount(amount)}`;
+            return {
+              value,
+              label: mark ? `刻印${mark.action}${suffix}` : `${value}${suffix}`,
+              icon: mark && kiboElementIcon(mark.element, mark.element),
+              removeLabel: `${value}${suffix}`,
+            };
+          }
           if (!mark) return { value };
           const icon = kiboElementIcon(mark.element, mark.element);
           return { value, label: `刻印${mark.action}`, icon };
@@ -323,7 +468,21 @@ export function setupKiboFilters(
       const mode =
         selectionModes.find((value) => value === selectedMode) ??
         filters[key].mode;
-      filters[key] = { values: values.getAll(key).map(String), mode };
+      if (isSkillFilter(key)) {
+        const amounts = skillEditors.get(key)?.read();
+        if (!amounts) return undefined;
+        const manual = manualSkillTags.get(key);
+        filters[key] = withSkillAmounts(
+          {
+            values: values
+              .getAll(key)
+              .map(String)
+              .filter((tag) => manual?.has(tag)),
+            mode,
+          },
+          amounts,
+        );
+      } else filters[key] = { values: values.getAll(key).map(String), mode };
     }
     for (const { key } of filterControls.fields) {
       filters[key] = String(values.get(key) ?? "");
@@ -339,10 +498,12 @@ export function setupKiboFilters(
     form.reset();
     for (const { key } of selections) {
       const values = new Set(params.getAll(key));
+      const manual = isSkillFilter(key) ? manualSkillTags.get(key) : undefined;
       for (const checkbox of form.querySelectorAll<HTMLInputElement>(
         `input[name="${key}"]`,
       )) {
         checkbox.checked = values.has(checkbox.value);
+        if (checkbox.checked) manual?.add(checkbox.value);
       }
     }
     for (const select of form.querySelectorAll("select")) {
@@ -358,7 +519,12 @@ export function setupKiboFilters(
     if (growthStageComparison.disabled) {
       growthStageComparison.value = defaultGrowthStageComparison;
     }
-    const filters = readFormFilters();
+    for (const { key } of filterControls.skills) {
+      skillEditors
+        .get(key)
+        ?.restore(readSkillAmountParams(params, key, skillAmountOptions[key]));
+    }
+    const filters = readFormFilters() ?? emptyKiboFilters();
     renderAppliedFilters(filters);
     return filters;
   }
@@ -369,6 +535,10 @@ export function setupKiboFilters(
   });
   form.addEventListener("reset", () => {
     growthStageComparison.disabled = true;
+    for (const { key } of filterControls.skills) {
+      manualSkillTags.get(key)?.clear();
+      skillEditors.get(key)?.restore([]);
+    }
   });
   requireElement(".dialog-close", dialog).addEventListener("click", () =>
     dialog.close(),
@@ -376,7 +546,9 @@ export function setupKiboFilters(
   closeDialogOnBackdrop(dialog);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    commit(readFormFilters());
+    const filters = readFormFilters();
+    if (!filters) return;
+    commit(filters);
     dialog.close();
     requireElement("#count").focus();
   });

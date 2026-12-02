@@ -35,8 +35,10 @@ function appendText(target: HTMLElement, text: string, primary: boolean) {
   }
 }
 
-function matchRanges(text: string, matches: string[]) {
-  const ranges: { start: number; end: number }[] = [];
+type MatchRange = { start: number; end: number };
+
+function matchRanges(text: string, matches: string[], amounts: MatchRange[]) {
+  const ranges = [...amounts];
   for (const match of new Set(matches)) {
     if (!match) continue;
     for (
@@ -63,6 +65,7 @@ export function appendSkillDescription(
   primary: boolean,
   matches: string[],
   keywords: Readonly<Record<string, string>> = {},
+  amounts: MatchRange[] = [],
 ) {
   const terms = Object.keys(keywords)
     .sort((a, b) => b.length - a.length)
@@ -84,7 +87,7 @@ export function appendSkillDescription(
   }
 
   let offset = 0;
-  for (const { start, end } of matchRanges(text, matches)) {
+  for (const { start, end } of matchRanges(text, matches, amounts)) {
     appendDescriptionText(description, text.slice(offset, start));
     const mark = element("mark", "skill-match");
     appendDescriptionText(mark, text.slice(start, end));

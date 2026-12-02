@@ -1,4 +1,5 @@
 import type { KiboSkillEffect } from "../src/lib/kibo-search.ts";
+import { skillStatNames } from "../src/lib/kibo-skill-stats.ts";
 import { skillPassages } from "./kibo-skill-keywords.ts";
 
 type Category = KiboSkillEffect["category"];
@@ -28,35 +29,14 @@ const actions: [Category, string, RegExp][] = [
   ["特殊スタック", "湿気解除", /「湿気」[^。]*解除/u],
 ];
 
-const statNames: [string, string][] = [
-  [
-    "特殊スキルダメージ上昇",
-    "特殊スキル(?:の|による|で与える)?与?ダメージ|このスキルのダメージ",
-  ],
-  ["被ダメージ", "被ダメージ|受ける(?:非?[火風地木氷水雷光闇無]属性)?ダメージ"],
-  [
-    "与ダメージ上昇",
-    "与ダメージ|与えるダメージ|[火風地木氷水雷光闇無]属性ダメージ",
-  ],
-  ["最大HP", "最大HP|HP上限"],
-  ["HP回復効果上昇", "(?:被|受ける)?回復効果"],
-  ["ブレイク効率", "(?<!被)ブレイク効率"],
-  ...[
-    "攻撃力",
-    "防御力",
-    "移動速度",
-    "会心率",
-    "会心ダメージ",
-    "防御貫通",
-    "シールド効果",
-    "エネルギー回復効率",
-    "エネルギー回復量",
-  ].map((name): [string, string] => [name, name]),
-];
-
-const statPattern = statNames.map(([, pattern]) => pattern).join("|");
-const statTags = statNames.map(([tag, pattern]) => ({
-  tag,
+const increaseOnly = new Set([
+  "特殊スキルダメージ",
+  "与ダメージ",
+  "HP回復効果",
+]);
+const statPattern = skillStatNames.map(([, pattern]) => pattern).join("|");
+const statTags = skillStatNames.map(([name, pattern]) => ({
+  tag: increaseOnly.has(name) ? `${name}上昇` : name,
   pattern: new RegExp(`^(?:${pattern})$`, "u"),
 }));
 const statWords = new RegExp(statPattern, "gu");

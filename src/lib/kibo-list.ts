@@ -22,7 +22,9 @@ import {
   kiboFilterOptions,
   matchesKibo,
   sameFilterValues,
+  sameSkillAmounts,
   sortedKiboJobs,
+  tagOnlySkillEffects,
 } from "./kibo-search";
 import { setupKiboSkills } from "./kibo-skill-results";
 
@@ -176,6 +178,17 @@ function filterKibo() {
 
 function criteriaChanged(next: KiboFilters) {
   return (
+    filterControls.skills.some(({ key }) => {
+      const previous = filters[key];
+      const selection = next[key];
+      const amounts = selection.amounts ?? [];
+      return (
+        !sameSkillAmounts(previous.amounts, amounts) ||
+        (amounts.length > 0 &&
+          selection.mode !== previous.mode &&
+          tagOnlySkillEffects(selection).length + amounts.length > 1)
+      );
+    }) ||
     [...filterControls.groups, ...filterControls.skills].some(({ key }) => {
       const previous = filters[key];
       const criterion = next[key];
