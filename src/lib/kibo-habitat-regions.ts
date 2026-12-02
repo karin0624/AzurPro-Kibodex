@@ -46,12 +46,15 @@ function mapLabels(
   }));
 }
 
+const azurPromiliaTerrainSource =
+  "https://github.com/X-Zero-L/AzurPromiliaData/blob/629eb112976d309c0f288b7fa77594ff2ee618a3/apc/map_textures.json";
+
 export const kiboHabitatRegions: Record<KiboHabitatRegionId, HabitatRegion> = {
   "tc-100000": {
     name: originalName("area:4294967808"),
     image: "sprout.webp",
     bounds: [-1039, -1094, 1061, 1006],
-    sourceUrl: "https://wiki.biligame.com/ap/新芽山谷大地图",
+    sourceUrl: azurPromiliaTerrainSource,
     areas: mapLabels("world_area", [
       ["429501024567552", 0.609179, 0.700084],
       ["429505319534848", 0.231287, 0.458746],
@@ -98,7 +101,7 @@ export const kiboHabitatRegions: Record<KiboHabitatRegionId, HabitatRegion> = {
     name: originalName("area:8589937664"),
     image: "fleece.webp",
     bounds: [-650, -650, 1850, 1850],
-    sourceUrl: "https://wiki.biligame.com/ap/弗利斯大地图",
+    sourceUrl: azurPromiliaTerrainSource,
     areas: mapLabels("world_area", [
       ["433795991863552", 0.378092, 0.420554],
       ["433800286830848", 0.620612, 0.161338],

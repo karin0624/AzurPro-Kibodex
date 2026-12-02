@@ -508,7 +508,10 @@ test("底図の読み込みに失敗しても出典を確認でき、掲載な�
   await expect(dialog.getByRole("img", { name: /^フリスの地図/ })).toBeHidden();
   await expect(
     dialog.getByRole("link", { name: "底図 © Manjuu" }),
-  ).toHaveAttribute("href", /^https:\/\/wiki\.biligame\.com\/ap\//);
+  ).toHaveAttribute(
+    "href",
+    /^https:\/\/github\.com\/X-Zero-L\/AzurPromiliaData\/blob\/[^/]+\/apc\/map_textures\.json$/,
+  );
   await expect(
     dialog.getByRole("link", { name: "出現データ 星原档案室" }),
   ).toHaveAttribute("href", /map=tc-101000&pet=/);
