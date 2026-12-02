@@ -3,11 +3,8 @@ import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { element, requireElement } from "./dom";
 import { formatKiboNumber } from "./kibo";
 import { filterControls, setupKiboFilters } from "./kibo-filters";
-import {
-  type KiboHabitat,
-  loadHabitats,
-  openKiboHabitat,
-} from "./kibo-habitat";
+import { openKiboHabitat } from "./kibo-habitat";
+import { type KiboHabitat, loadHabitats } from "./kibo-habitat-data";
 import { type KiboHeading, kiboHeading } from "./kibo-heading";
 import {
   emptyKiboFilters,
@@ -24,6 +21,7 @@ type Kibo = KiboSearchEntry &
   KiboHeading & {
     imageUrl: string;
     sourceUrl: string;
+    gameId: string;
     habitats: KiboHabitat[];
   };
 
@@ -93,7 +91,7 @@ function availability(value: boolean | null, yes: string, no: string) {
   return value === null ? "未確認" : value ? yes : no;
 }
 
-function createCard(kibo: Kibo, index: number) {
+function createCard(kibo: Kibo, index: number, habitatsComplete: boolean) {
   const card = requireElement<HTMLLIElement>(
     "li",
     template.content.cloneNode(true) as DocumentFragment,
@@ -107,6 +105,11 @@ function createCard(kibo: Kibo, index: number) {
     habitat.addEventListener("click", () =>
       openKiboHabitat(habitat, kibo, baseUrl),
     );
+  } else {
+    const status = requireElement(".kibo-habitat-status", card);
+    requireElement("span", status).textContent =
+      habitatsComplete && kibo.gameId ? "生息地の掲載なし" : "生息地は未確認";
+    status.hidden = false;
   }
   const basic = requireElement<HTMLDetailsElement>(".kibo-basic", card);
   const facts = requireElement("dl", basic);
@@ -189,13 +192,14 @@ function kiboFromRow(
     fightSkills,
     gameId,
   ]: SqlValue[],
-  habitats: ReturnType<typeof loadHabitats>,
+  habitats: Map<string, KiboHabitat[]>,
 ): Kibo {
   const names = [nameJa, nameZhCn].filter(
     (name): name is string => typeof name === "string",
   );
   const [name] = names;
   if (!name) throw new Error("キボの名前がありません");
+  const id = typeof gameId === "string" ? gameId.trim() : "";
   return {
     number: String(number ?? ""),
     names,
@@ -211,7 +215,8 @@ function kiboFromRow(
     starColor: starColor === null ? null : starColor === 1,
     battleSkills: JSON.parse(String(battleSkills ?? "[]")),
     fightSkills: JSON.parse(String(fightSkills ?? "[]")),
-    habitats: habitats.get(String(gameId ?? "")) ?? [],
+    gameId: id,
+    habitats: habitats.get(id) ?? [],
   };
 }
 
@@ -238,10 +243,13 @@ async function loadKibo() {
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel'), game_id
           FROM kibo ORDER BY number IS NULL, number, COALESCE(name_ja, name_zh_cn)`,
       );
-      const habitats = loadHabitats(db);
+      const { byKibo, complete } = loadHabitats(db);
       kibos = (result?.values ?? [])
-        .map((row) => kiboFromRow(row, habitats))
-        .map((kibo, index) => ({ ...kibo, ...createCard(kibo, index) }));
+        .map((row) => kiboFromRow(row, byKibo))
+        .map((kibo, index) => ({
+          ...kibo,
+          ...createCard(kibo, index, complete),
+        }));
     } finally {
       db.close();
     }

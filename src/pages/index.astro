@@ -1,5 +1,5 @@
 ---
-import { BookOpen, ChevronDown, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image as ImageIcon, MapPin, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
+import { BookOpen, ChevronDown, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
 import KiboFilters from '../components/KiboFilters.astro'
 import KiboHabitat from '../components/KiboHabitat.astro'
 import '../styles/kibo.css'
@@ -58,6 +58,9 @@ const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支�
         <button class="kibo-habitat-open" type="button" aria-haspopup="dialog" hidden>
           <MapPin size={18} aria-hidden="true" />生息地
         </button>
+        <p class="kibo-habitat-status" hidden>
+          <MapPinOff size={18} aria-hidden="true" /><span></span>
+        </p>
         <details class="kibo-basic">
           <summary>基本情報<ChevronDown size={18} aria-hidden="true" /></summary>
           <dl class="kibo-facts"></dl>
