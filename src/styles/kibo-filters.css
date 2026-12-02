@@ -70,7 +70,7 @@
   border-inline-start: 2px solid #9bb9aa;
   padding: 0.2rem 0 0.2rem 0.5rem;
   color: #305250;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 .filter-summary-label {
   font-weight: 700;
@@ -83,7 +83,6 @@
 }
 .filter-summary-mode {
   color: #48685f;
-  font-size: 0.7rem;
 }
 .filter-chip.filter-summary-chip {
   background: #d5e6de;
@@ -137,10 +136,6 @@
   padding: 0.8rem 1.2rem 0.8rem 1.6rem;
   border-bottom: 1px solid #d7e0d8;
 }
-#kibo-filter-title {
-  margin: 0;
-  font-size: 1.5rem;
-}
 .filter-body {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -178,11 +173,7 @@
   padding: 0;
   font-weight: 600;
 }
-.filter-effect-category > legend {
-  font-size: 0.86rem;
-}
 .filter-effect-group legend {
-  font-size: 0.82rem;
   color: #48685f;
 }
 .filter-group legend,
@@ -218,7 +209,6 @@
 #kibo-filter-dialog select.filter-mode {
   width: auto;
   height: 2.45rem;
-  font-size: 0.82rem;
 }
 #kibo-filter-dialog :is(input, select, summary):focus-visible {
   outline: 3px solid #387b7f;
@@ -270,8 +260,9 @@
   border-top: 1px solid #cfd9ce;
 }
 .filter-skills summary {
-  line-height: 3rem;
-  padding-inline: 0.1rem;
+  min-height: 3rem;
+  padding: 0.7rem 0.1rem;
+  line-height: 1.6;
   cursor: pointer;
 }
 .filter-skills[open] summary {

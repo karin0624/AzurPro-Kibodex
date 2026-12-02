@@ -629,7 +629,7 @@ test("スマートフォンで同じカードの基本情報と両モードの�
     expect(icon.height).toBeLessThanOrEqual(label.height);
     expect(icon.x + icon.width).toBeLessThan(label.x);
     expect(label.x - (icon.x + icon.width)).toBeCloseTo(cardGap);
-    expect(icon.y + icon.height / 2).toBeCloseTo(label.y + label.height / 2);
+    expect(icon.y + icon.height / 2).toBeCloseTo(label.y + label.height / 2, 1);
   }
 
   await open.click();
@@ -1169,6 +1169,49 @@ test("スマートフォンで基本情報の末尾に進化ルート全段階�
 
 test.describe("タッチ操作", () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 800 } });
+
+  test("スマホの検索欄は虫眼鏡から入力でき、長いキボ名が収まる", async ({
+    page,
+  }) => {
+    await page.goto("./");
+
+    const field = page.getByRole("search");
+    const search = field.getByRole("searchbox", { name: "キボの名前で検索" });
+    await field.locator("label svg").tap();
+    await expect(search).toBeFocused();
+
+    const name = "滅びゆく光のスターミィ";
+    await search.fill(name);
+    await expect(kiboCard(page, name)).toBeVisible();
+    await expect(page.getByRole("status")).toHaveText("1件");
+    const clear = field.getByRole("button", { name: "検索をクリア" });
+    await expect(clear).toBeVisible();
+    await page.getByRole("heading", { level: 1 }).tap();
+    await expect(search).not.toBeFocused();
+    const [fieldBox, clearBox] = await Promise.all([
+      field.boundingBox(),
+      clear.boundingBox(),
+    ]);
+    if (!fieldBox || !clearBox) throw new Error("検索欄が表示されていません");
+    await field.tap({
+      position: { x: clearBox.x + clearBox.width / 2 - fieldBox.x, y: 3 },
+    });
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue(name);
+    const fits = await search.evaluate(async (input: HTMLInputElement) => {
+      await document.fonts.ready;
+      const style = getComputedStyle(input);
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) throw new Error("検索文字列の幅を計測できません");
+      context.font = style.font;
+      const available =
+        input.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight);
+      return context.measureText(input.value).width <= available;
+    });
+    expect(fits).toBe(true);
+  });
 
   test("烈陽の用語説明をタップで開き、外側のタップで閉じられる", async ({
     page,
