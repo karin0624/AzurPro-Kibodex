@@ -1,9 +1,12 @@
 Azur Promilia terrain artwork © Manjuu.
 
 芽吹の谷 and フリス
-Overview terrain and detail tiles from BWIKI.
+Overview and detail terrain from BWIKI.
 https://wiki.biligame.com/ap/新芽山谷大地图
 https://wiki.biligame.com/ap/弗利斯大地图
+
+The detail terrain was obtained as full-size images from the public OBT map release, then split into WebP tiles for the Kibodex habitat map.
+https://github.com/xeKapw/AzurPromilia-AutoPilot/releases/tag/obt
 
 シャルル村
 North-up terrain from 星原档案室.

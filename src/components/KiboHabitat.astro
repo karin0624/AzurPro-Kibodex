@@ -1,8 +1,11 @@
 ---
+import { publicDir } from 'astro:config/server'
 import { Minus, Plus, RotateCcw } from '@lucide/astro'
+import { checkHabitatTiles } from '../../scripts/check-habitat-tiles'
 import DialogClose from './DialogClose.astro'
-import '../lib/kibo-habitat-regions'
 import '../styles/kibo-habitat.css'
+
+if (import.meta.env.PROD) checkHabitatTiles(publicDir)
 ---
 <dialog id="kibo-habitat-dialog" aria-labelledby="kibo-habitat-title" closedby="any">
   <header class="habitat-header">
