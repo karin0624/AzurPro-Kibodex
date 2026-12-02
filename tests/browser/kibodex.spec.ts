@@ -417,17 +417,39 @@ test("スマートフォンで同じカードの基本情報と両モードの�
   const iconStyle = (icon: Locator) =>
     icon.evaluate((node) => {
       const { width, height } = node.getBoundingClientRect();
+      const glyph = node.querySelector(".kibo-element-glyph");
+      if (!glyph) throw new Error("属性の図柄が見つかりません");
+      const { backgroundColor, maskImage } = getComputedStyle(glyph);
       return {
         width,
         height,
-        background: getComputedStyle(node).backgroundColor,
-        glyph: node.innerHTML,
+        backgroundColor,
+        maskImage,
       };
     });
   const markStyle = await iconStyle(markIcon);
-  const elementCheckbox = dialog
-    .getByRole("group", { name: "属性", exact: true })
-    .getByRole("checkbox", { name: "木", exact: true });
+  const attributes = dialog.getByRole("group", { name: "属性", exact: true });
+  const glyphs = await attributes
+    .locator(".kibo-element-glyph")
+    .evaluateAll((nodes) =>
+      Promise.all(
+        nodes.map(async (node) => {
+          const source = /^url\("(.*)"\)$/.exec(
+            getComputedStyle(node).maskImage,
+          )?.[1];
+          if (!source) throw new Error("属性画像のURLが見つかりません");
+          const image = new Image();
+          image.src = source;
+          await image.decode();
+          return source;
+        }),
+      ),
+    );
+  expect(new Set(glyphs).size).toBe(9);
+  const elementCheckbox = attributes.getByRole("checkbox", {
+    name: "木",
+    exact: true,
+  });
   expect(
     await iconStyle(elementCheckbox.locator("..").locator(".kibo-element")),
   ).toEqual(markStyle);

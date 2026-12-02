@@ -1,11 +1,22 @@
 ---
-import { BookOpen, ChevronDown, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image as ImageIcon, Leaf, MapPin, MapPinOff, Mountain, Search, Shell, Snowflake, Sparkle, Swords, Wind, X, Zap } from '@lucide/astro'
+import { BookOpen, ChevronDown, Clock, Crosshair, ExternalLink, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, Search, Swords, X, Zap } from '@lucide/astro'
 import imageSources from '../../data/kibo-image-sources.json'
 import KiboFilters from '../components/KiboFilters.astro'
 import KiboHabitat from '../components/KiboHabitat.astro'
 import '../styles/kibo.css'
 
-const elements = { 火: Flame, 風: Wind, 地: Mountain, 木: Leaf, 氷: Snowflake, 水: Droplet, 雷: Zap, 光: Sparkle, 闇: Shell }
+const elements = {
+  火: ['huo', '#ff5f64'],
+  風: ['feng', '#ff9434'],
+  地: ['di', '#ce8859'],
+  木: ['mu', '#99d548'],
+  氷: ['bing', '#53cece'],
+  水: ['shui', '#59bbfc'],
+  雷: ['lei', '#7488ff'],
+  光: ['guang', '#e6c523'],
+  闇: ['an', '#9669de'],
+}
+const elementIconPath = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}kibo-element-icons`
 const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支援: HandHelping }
 const iconViewBoxTop = new Map([[HeartPulse, 0.5], [HandHelping, 1]])
 const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage }]) => [gameId, sourcePage])
@@ -45,9 +56,10 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
         <a href="https://game-tier.com/azurpromilia/azupro-kibo/" target="_blank" rel="noopener">Game-Tier</a>
         <a href="https://azurpromiliadb.com/ja/kibo" target="_blank" rel="noopener">Azur Promilia Database</a>
         <a href="https://redfreshet.com/azur-promilia-farm-kibo-production/" target="_blank" rel="noopener">RedFreshet</a>
-        <a href="https://promilia.wiki/pet" target="_blank" rel="noopener" lang="zh-CN">星原档案室</a>
+        <a href="https://promilia.wiki/pet" target="_blank" rel="noopener"><span lang="zh-CN">星原档案室</span>（キボ画像・属性アイコン）</a>
         <a href="https://github.com/KiboTL/text" target="_blank" rel="noopener">KiboTL</a>
         <a href="https://wiki.biligame.com/ap/奇波一览" target="_blank" rel="noopener">BWIKI</a>
+        <span>ゲーム画像 © Manjuu Co., Ltd. © Yostar, Inc.</span>
       </footer>
     </main>
     <KiboHabitat />
@@ -79,7 +91,12 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
         </details>
       </li>
     </template>
-    {Object.entries({...elements, ...kiboTypes, クールタイム: Clock, エネルギー: Zap}).map(([name, Icon]) => (
+    {Object.entries(elements).map(([name, [file, color]]) => (
+      <template data-icon={name}>
+        <span class="kibo-element-glyph" style={{ '--element-image': `url(${elementIconPath}/tex_icon_status_${file}zf-sprite.png)`, '--element-color': color }} aria-hidden="true"></span>
+      </template>
+    ))}
+    {Object.entries({...kiboTypes, クールタイム: Clock, エネルギー: Zap}).map(([name, Icon]) => (
       <template data-icon={name}><Icon size={16} viewBox={`0 ${iconViewBoxTop.get(Icon) ?? 0} 24 24`} stroke-width={2.3} aria-hidden="true" /></template>
     ))}
     <script>
