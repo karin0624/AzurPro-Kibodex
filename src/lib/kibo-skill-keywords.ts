@@ -35,10 +35,45 @@ function appendText(target: HTMLElement, text: string, primary: boolean) {
   }
 }
 
-type MatchRange = { start: number; end: number };
+type TextRange = { start: number; end: number };
 
-function matchRanges(text: string, matches: string[], amounts: MatchRange[]) {
-  const ranges = [...amounts];
+function keywordReferences(
+  text: string,
+  keywords: Readonly<Record<string, string>>,
+) {
+  const references: (TextRange & { term: string; heading: boolean })[] = [];
+  const referencedTerms = new Set<string>();
+  for (const match of text.matchAll(
+    /「([^「」『』\n]+)」|『([^「」『』\n]+)』/gu,
+  )) {
+    const term = match[1] ?? match[2];
+    if (!Object.hasOwn(keywords, term)) continue;
+    const start = match.index + 1;
+    const end = start + term.length;
+    const heading =
+      /[：:]/u.test(text.charAt(match.index + match[0].length)) &&
+      /(?:^|[。\n])[ \t]*$/u.test(text.slice(0, match.index));
+    if (!heading) referencedTerms.add(term);
+    references.push({ start, end, term, heading });
+  }
+  return references.filter(
+    ({ term, heading }) => !heading || !referencedTerms.has(term),
+  );
+}
+
+function matchRanges(
+  text: string,
+  matches: string[],
+  references: TextRange[],
+  amounts: TextRange[],
+) {
+  const containingTerm = (offset: number) =>
+    references.find(({ start, end }) => start < offset && offset < end);
+  const expand = ({ start, end }: TextRange): TextRange => ({
+    start: containingTerm(start)?.start ?? start,
+    end: containingTerm(end)?.end ?? end,
+  });
+  const ranges = amounts.map(expand);
   for (const match of new Set(matches)) {
     if (!match) continue;
     for (
@@ -46,7 +81,7 @@ function matchRanges(text: string, matches: string[], amounts: MatchRange[]) {
       start !== -1;
       start = text.indexOf(match, start + match.length)
     ) {
-      ranges.push({ start, end: start + match.length });
+      ranges.push(expand({ start, end: start + match.length }));
     }
   }
   const merged: typeof ranges = [];
@@ -65,34 +100,44 @@ export function appendSkillDescription(
   primary: boolean,
   matches: string[],
   keywords: Readonly<Record<string, string>> = {},
-  amounts: MatchRange[] = [],
+  amounts: TextRange[] = [],
 ) {
-  const terms = Object.keys(keywords)
-    .sort((a, b) => b.length - a.length)
-    .map((term) => term.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
-  const pattern = terms.length ? new RegExp(`(${terms.join("|")})`, "u") : null;
-  const seen = new Set<string>();
+  const references = Object.keys(keywords).length
+    ? keywordReferences(text, keywords)
+    : [];
   const description = element("p", "skill-description");
   target.append(description);
 
-  function appendDescriptionText(node: HTMLElement, chunk: string) {
-    for (const part of pattern ? chunk.split(pattern) : [chunk]) {
-      if (Object.hasOwn(keywords, part) && !seen.has(part)) {
-        const { trigger, tooltip } = keyword(part, keywords[part]);
-        node.append(trigger);
-        target.append(tooltip);
-        seen.add(part);
-      } else appendText(node, part, primary);
-    }
-  }
-
   let offset = 0;
-  for (const { start, end } of matchRanges(text, matches, amounts)) {
-    appendDescriptionText(description, text.slice(offset, start));
-    const mark = element("mark", "skill-match");
-    appendDescriptionText(mark, text.slice(start, end));
-    description.append(mark);
+  let nextReference = 0;
+  function appendDescriptionText(node: HTMLElement, end: number) {
+    while (nextReference < references.length) {
+      const reference = references[nextReference];
+      if (reference.start >= end) break;
+      appendText(node, text.slice(offset, reference.start), primary);
+      const { trigger, tooltip } = keyword(
+        reference.term,
+        keywords[reference.term],
+      );
+      node.append(trigger);
+      target.append(tooltip);
+      offset = reference.end;
+      nextReference++;
+    }
+    appendText(node, text.slice(offset, end), primary);
     offset = end;
   }
-  appendDescriptionText(description, text.slice(offset));
+
+  for (const { start, end } of matchRanges(
+    text,
+    matches,
+    references,
+    amounts,
+  )) {
+    appendDescriptionText(description, start);
+    const mark = element("mark", "skill-match");
+    appendDescriptionText(mark, end);
+    description.append(mark);
+  }
+  appendDescriptionText(description, text.length);
 }
