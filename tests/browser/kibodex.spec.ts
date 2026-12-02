@@ -463,9 +463,15 @@ test("スマートフォンで同じカードの基本情報と両モードの�
   const activeIcon = activeMark.locator(".kibo-element");
   await expect(activeIcon).toBeVisible();
   expect(await iconStyle(activeIcon)).toEqual(markStyle);
-  expect(
-    await iconStyle(card.getByRole("img", { name: "木属性", exact: true })),
-  ).toEqual(markStyle);
+  const cardIcon = card.getByRole("img", { name: "木属性", exact: true });
+  expect(await iconStyle(cardIcon)).toEqual(markStyle);
+  const cardIconBox = await cardIcon.boundingBox();
+  const cardNameBox = await card
+    .getByRole("heading", { level: 2 })
+    .boundingBox();
+  if (!cardIconBox || !cardNameBox)
+    throw new Error("カードのアイコンと名前が表示されていません");
+  const cardGap = cardIconBox.x - (cardNameBox.x + cardNameBox.width);
   const activeAttribute = page
     .getByRole("button", { name: "属性「木」を解除", exact: true })
     .locator("..");
@@ -479,7 +485,9 @@ test("スマートフォンで同じカードの基本情報と両モードの�
       .boundingBox();
     if (!icon || !label)
       throw new Error("チップのアイコンとラベルが表示されていません");
+    expect(icon.height).toBeLessThanOrEqual(label.height);
     expect(icon.x + icon.width).toBeLessThan(label.x);
+    expect(label.x - (icon.x + icon.width)).toBeCloseTo(cardGap);
     expect(icon.y + icon.height / 2).toBeCloseTo(label.y + label.height / 2);
   }
 
