@@ -1,8 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import initSqlJs from "sql.js";
+import { expect, test } from "./fixtures";
 
-const tilePattern = "**/res/ap/map/**/1.0/G/*/tile-*.png";
+const tilePattern =
+  "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ap/map/**/1.0/G/*/tile-*.png";
 
 function kiboCard(page: Page, name: string) {
   return page.getByRole("listitem").filter({
@@ -88,6 +90,7 @@ test("出現条件を除くと該当するピンだけが消え、地図と地�
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
+  await page.route(tilePattern, (route) => route.abort());
   await page.goto("./");
   const { dialog } = await findHabitat(page, "スキャーク");
   const basemap = dialog.locator(".habitat-basemap");
@@ -488,7 +491,7 @@ test.describe("高解像度の底図", () => {
 test("底図の読み込みに失敗しても出典を確認でき、掲載なしはカードで分かる", async ({
   page,
 }) => {
-  await page.route("**/habitat/fleece.webp", (route) =>
+  await page.route("habitat/fleece.webp", (route) =>
     route.fulfill({ status: 503 }),
   );
   await page.goto("./");
@@ -523,7 +526,7 @@ test("データが欠けたカードは収録済みの項目だけを表示す�
   `);
   const body = Buffer.from(db.export());
   db.close();
-  await page.route("**/kibo.sqlite", (route) => route.fulfill({ body }));
+  await page.route("kibo.sqlite", (route) => route.fulfill({ body }));
   await page.goto("./");
   await page
     .getByRole("searchbox", { name: "キボの名前で検索" })
