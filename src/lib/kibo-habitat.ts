@@ -17,6 +17,7 @@ type Condition = keyof typeof conditionNames;
 
 type HabitatRegionView = {
   region: (typeof regions)[KiboHabitatRegionId];
+  tileUrl?: string;
   positions: Position[];
   detailLabels: HabitatMapLabel[];
   view: HabitatView;
@@ -202,13 +203,13 @@ function drawPins(positions: Position[]) {
 
 function showMapView() {
   if (!active || !dialog.open || viewport.hidden) return;
-  const { region, view } = active;
+  const { tileUrl, view } = active;
   place(surface, [-view.left / view.size, -view.top / view.size]);
   surface.style.width = `${100 / view.size}%`;
   zoomIn.disabled = view.size === minViewSize;
   zoomOut.disabled = zoomReset.disabled = view.size === 1;
   viewport.classList.toggle("is-pannable", view.size < 1);
-  tiles.render(region.tileUrl, view, viewport.clientWidth * devicePixelRatio);
+  tiles.render(tileUrl, view, viewport.clientWidth * devicePixelRatio);
   drawAreas(active);
 }
 
@@ -362,6 +363,7 @@ function showRegion(
   const positions = points.map(({ position }) => position);
   const current = {
     region,
+    tileUrl: region.tilePath && new URL(region.tilePath, baseUrl).href,
     positions,
     firstView: viewAround(positions),
     view: fullView,

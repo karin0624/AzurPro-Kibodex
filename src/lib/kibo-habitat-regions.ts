@@ -17,7 +17,7 @@ type HabitatRegion = {
   sourceUrl: string;
   areas: readonly HabitatMapLabel[];
   details?: { zoom: number; labels: readonly HabitatMapLabel[] };
-  tileUrl?: string;
+  tilePath?: string;
 };
 
 const originalNames = new Map(
@@ -92,8 +92,7 @@ export const kiboHabitatRegions: Record<KiboHabitatRegionId, HabitatRegion> = {
         ["43361989820672", 0.7635714285714286, 0.4537142857142857],
       ]),
     },
-    tileUrl:
-      "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ap/map/xysg/1.0/G",
+    tilePath: "habitat/tiles/tc-100000/",
   },
   "tc-101000": {
     name: originalName("area:8589937664"),
@@ -127,8 +126,7 @@ export const kiboHabitatRegions: Record<KiboHabitatRegionId, HabitatRegion> = {
         ["43658342564096", 0.11312799999999999, 0.6871568],
       ]),
     },
-    tileUrl:
-      "https://wiki-dev-patch-oss.oss-cn-hangzhou.aliyuncs.com/res/ap/map/fls/1.0/G",
+    tilePath: "habitat/tiles/tc-101000/",
   },
   "tc-200000": {
     name: originalName("area:25769804288"),

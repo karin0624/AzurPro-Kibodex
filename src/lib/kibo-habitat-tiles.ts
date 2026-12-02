@@ -2,6 +2,17 @@ import { element } from "./dom";
 
 export type HabitatView = { left: number; top: number; size: number };
 
+export const overviewTileLevel = 4;
+export const maxTileLevel = 7;
+
+export function tilesPerSide(level: number) {
+  return 2 ** (level - 2);
+}
+
+export function tileFile(level: number, x: number, y: number) {
+  return `${level}/tile-${x}_${y}.webp`;
+}
+
 export function createHabitatTiles(layer: HTMLElement) {
   const tiles = new Map<string, HTMLImageElement>();
   const failed = new Set<string>();
@@ -26,11 +37,11 @@ export function createHabitatTiles(layer: HTMLElement) {
 
     const needed = new Set<string>();
     const zoom = Math.min(
-      7,
-      Math.ceil(Math.log2(viewportPixels / size / 1024)) + 4,
+      maxTileLevel,
+      Math.ceil(Math.log2(viewportPixels / size / 1024)) + overviewTileLevel,
     );
-    if (tileUrl && size > 0 && size < 1 && zoom > 4) {
-      const count = 2 ** (zoom - 2);
+    if (tileUrl && size > 0 && size < 1 && zoom > overviewTileLevel) {
+      const count = tilesPerSide(zoom);
       const firstColumn = Math.max(0, Math.floor(left * count));
       const lastColumn = Math.min(count, Math.ceil((left + size) * count));
       const firstRow = Math.max(0, Math.floor(top * count));
@@ -41,7 +52,7 @@ export function createHabitatTiles(layer: HTMLElement) {
         for (let column = firstColumn; column < lastColumn; column++) {
           const x = column - count / 2;
           const y = row - count / 2;
-          const url = `${tileUrl}/${zoom}/tile-${x}_${y}.png`;
+          const url = new URL(tileFile(zoom, x, y), tileUrl).href;
           needed.add(url);
           if (tiles.has(url) || failed.has(url)) continue;
 
