@@ -166,19 +166,13 @@
   margin: 0.35rem 0 0 0.75rem;
 }
 .filter-stack-groups {
-  grid-template-columns: repeat(2, minmax(0, 11rem));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 0.75rem 1rem;
 }
 .filter-stack-groups > :has(.filter-chips > :nth-child(2)) {
-  grid-column: 1 / -1;
-}
-@media (min-width: 43rem) {
-  .filter-stack-groups {
-    grid-template-columns: repeat(3, minmax(0, 11rem));
-  }
-  .filter-stack-groups > :has(.filter-chips > :nth-child(2)) {
-    grid-column: auto;
-  }
+  flex-basis: 100%;
 }
 .filter-effect-category legend {
   padding: 0;

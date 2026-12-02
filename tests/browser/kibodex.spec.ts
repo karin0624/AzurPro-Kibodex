@@ -631,17 +631,33 @@ test("戦闘とファイトで特殊スタックを個別に選び、該当の�
       const wet = await stacks
         .getByRole("group", { name: "湿気", exact: true })
         .boundingBox();
-      const firstGain = await stacks
-        .getByRole("group", { name: "縁", exact: true })
-        .boundingBox();
-      const lastGain = await stacks
-        .getByRole("group", { name: "蓄風", exact: true })
-        .boundingBox();
-      if (!wet || !firstGain || !lastGain)
-        throw new Error("特殊スタックが表示されていません");
-      expect(firstGain.y).toBeCloseTo(wet.y);
-      expect(firstGain.x).toBeGreaterThan(wet.x);
-      expect(lastGain.y).toBeGreaterThan(firstGain.y);
+      const gains = await Promise.all(
+        ["縁", "くすぶる怒火", "怒火", "蓄風"].map((name) =>
+          stacks.getByRole("group", { name, exact: true }).evaluate((group) => {
+            const boxes = Array.from(
+              group.querySelectorAll("legend, label"),
+              (node) => node.getBoundingClientRect(),
+            );
+            return {
+              left: Math.min(...boxes.map(({ left }) => left)),
+              right: Math.max(...boxes.map(({ right }) => right)),
+              top: Math.min(...boxes.map(({ top }) => top)),
+            };
+          }),
+        ),
+      );
+      if (!wet) throw new Error("特殊スタックが表示されていません");
+      const [firstGain, ...rest] = gains;
+      expect(firstGain.top).toBeGreaterThan(wet.y);
+      expect(firstGain.left).toBeCloseTo(wet.x);
+      let previous = firstGain;
+      const gap = rest[0].left - firstGain.right;
+      expect(gap).toBeLessThan(24);
+      for (const gain of rest) {
+        expect(gain.top).toBeCloseTo(firstGain.top);
+        expect(gain.left - previous.right).toBeCloseTo(gap);
+        previous = gain;
+      }
     }
   }
   await dialog.getByRole("button", { name: "検索", exact: true }).click();
@@ -729,7 +745,7 @@ test("スキル効果の一致条件を保持し、適用したチップを個�
   const close = dialog.getByRole("button", { name: "閉じる", exact: true });
   const mode = dialog.getByLabel("キボファイトスキルの一致条件");
   const matching = "特殊スキルダメージ上昇";
-  const remaining = ["攻撃力上昇", "受けるHP回復効果上昇"];
+  const remaining = ["攻撃力上昇", "味方のHP回復効果上昇"];
   const tags = [matching, ...remaining];
   const checkbox = (name: string) =>
     dialog.getByRole("checkbox", { name, exact: true });
