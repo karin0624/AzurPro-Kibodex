@@ -40,13 +40,13 @@ test("幅320pxの図鑑から生息地を開き、地域を切り替えて同じ
   const fleece = dialog.getByRole("button", { name: "フリス", exact: true });
   const basemap = dialog.locator(".habitat-basemap");
   const pins = dialog.locator(".habitat-pin");
+  const time = dialog.getByRole("group", { name: "出現時間帯" });
+  const day = time.getByRole("radio", { name: "昼" });
+  const night = time.getByRole("radio", { name: "夜" });
 
   await expect(dialog.getByRole("button", { name: "閉じる" })).toBeFocused();
   await expect(sprout).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    dialog.getByText("夜のみ・出現候補", { exact: true }),
-  ).toBeVisible();
-  await expect(dialog.getByText("進行条件あり")).toHaveCount(0);
+  await expect(night).toBeChecked();
   await expect(
     dialog.getByRole("img", { name: /^芽吹の谷の地図/ }),
   ).toBeVisible();
@@ -62,6 +62,14 @@ test("幅320pxの図鑑から生息地を開き、地域を切り替えて同じ
   );
   await expect(dialog.getByRole("list")).toHaveCount(0);
 
+  await day.check();
+  await expect(pins).toHaveCount(0);
+  await expect(dialog.getByRole("status")).toHaveText(
+    "この時間帯に出現する地点はありません。",
+  );
+  await night.check();
+  await expect(pins).toHaveCount(8);
+
   await fleece.click();
   await expect(fleece).toHaveAttribute("aria-pressed", "true");
   await expect(sprout).toHaveAttribute("aria-pressed", "false");
@@ -70,9 +78,10 @@ test("幅320pxの図鑑から生息地を開き、地域を切り替えて同じ
   ).toBeVisible();
   await expect(basemap).toHaveAttribute("src", /\/fleece\.webp$/);
   await expect(pins).toHaveCount(2);
-  await expect(
-    dialog.getByText("夜のみ・出現候補", { exact: true }),
-  ).toBeHidden();
+  await expect(time).toBeHidden();
+  await sprout.click();
+  await expect(night).toBeChecked();
+  await expect(pins).toHaveCount(8);
   expect(
     await dialog.evaluate(
       (element) => element.scrollWidth <= element.clientWidth,
@@ -86,7 +95,7 @@ test("幅320pxの図鑑から生息地を開き、地域を切り替えて同じ
   await expect(page.getByRole("listitem")).toHaveCount(1);
 });
 
-test("出現条件を除くと該当するピンだけが消え、地図と地名が保たれる", async ({
+test("昼夜を切り替えるとその時間帯のピンが表示され、地図と地名が保たれる", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
@@ -96,8 +105,13 @@ test("出現条件を除くと該当するピンだけが消え、地図と地�
   const basemap = dialog.locator(".habitat-basemap");
   const names = dialog.locator(".habitat-area-name");
   const pins = dialog.locator(".habitat-pin");
-  const filter = dialog.getByRole("button", { name: "昼のみ・出現候補を除く" });
+  const day = dialog.getByRole("radio", { name: "昼" });
+  const night = dialog.getByRole("radio", { name: "夜" });
   const width = (await basemap.boundingBox())?.width ?? 0;
+  const positions = () =>
+    pins.evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("style")),
+    );
 
   await expect(pins).toHaveCount(16);
   await dialog.getByRole("button", { name: "拡大", exact: true }).click();
@@ -106,18 +120,20 @@ test("出現条件を除くと該当するピンだけが消え、地図と地�
   const labels = await names.allTextContents();
   const image = await basemap.getAttribute("src");
   const view = await basemap.boundingBox();
+  const dayPositions = await positions();
 
-  await expect(filter).toHaveAttribute("aria-pressed", "false");
-  await filter.click();
-  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(day).toBeChecked();
+  await day.press("ArrowRight");
+  await expect(night).toBeChecked();
   await expect(pins).toHaveCount(5);
+  expect(dayPositions).toEqual(expect.arrayContaining(await positions()));
   await expect(basemap).toHaveAttribute("src", image ?? "");
   await expect(names).toHaveText(labels);
   expect(await basemap.boundingBox()).toEqual(view);
 
-  await filter.click();
-  await expect(filter).toHaveAttribute("aria-pressed", "false");
+  await day.check();
   await expect(pins).toHaveCount(16);
+  expect(await positions()).toEqual(dayPositions);
 });
 
 test("拡大・縮小してもピンが底図上の同じ座標を指す", async ({ page }) => {
@@ -219,7 +235,7 @@ test("ズームの連打や選択操作で底図に選択色が付かない", as
   await page.keyboard.press("ControlOrMeta+a");
   expect(
     await page.evaluate(() => window.getSelection()?.toString()),
-  ).toContain("夜のみ・出現候補");
+  ).toContain("生息地");
   expect((await page.screenshot({ clip })).equals(unselectedMap)).toBe(true);
 });
 

@@ -11,9 +11,9 @@ export function nonBlankText(column: string) {
   return `${column} TEXT CHECK (${hasText(column)})`;
 }
 
-const jsonColumns = {
+const jsonColumns: Record<string, readonly string[]> = {
   kibo: ["elements", "jobs", "facts_json"],
-  kibo_habitat: ["conditions"],
+  kibo_habitat: [],
 };
 
 export function validateDatabaseText(db: DatabaseSync) {

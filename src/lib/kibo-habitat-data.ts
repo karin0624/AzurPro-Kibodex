@@ -4,29 +4,17 @@ import {
   kiboHabitatRegions,
 } from "./kibo-habitat-regions";
 
+export type HabitatTime = "day" | "night";
+
 export type KiboHabitat = {
   region: KiboHabitatRegionId;
   x: number;
   z: number;
-  conditions: string[];
+  time: HabitatTime | null;
 };
 
 function isRegion(value: unknown): value is KiboHabitatRegionId {
   return typeof value === "string" && Object.hasOwn(kiboHabitatRegions, value);
-}
-
-function parseConditions(value: unknown): string[] | undefined {
-  if (typeof value !== "string") return;
-  try {
-    const conditions: unknown = JSON.parse(value);
-    if (
-      Array.isArray(conditions) &&
-      conditions.every((condition) => typeof condition === "string")
-    )
-      return conditions;
-  } catch {
-    return;
-  }
 }
 
 export function loadHabitats(db: Database) {
@@ -34,7 +22,7 @@ export function loadHabitats(db: Database) {
   let result: QueryExecResult | undefined;
   try {
     [result] = db.exec(
-      `SELECT game_id, map_id, x, z, conditions FROM kibo_habitat
+      `SELECT game_id, map_id, x, z, time FROM kibo_habitat
        ORDER BY map_id, z DESC, x, point_id`,
     );
   } catch {
@@ -43,24 +31,23 @@ export function loadHabitats(db: Database) {
 
   const represented = new Set<KiboHabitatRegionId>();
   let allPointsValid = true;
-  for (const [gameId, region, x, z, rawConditions] of result?.values ?? []) {
+  for (const [gameId, region, x, z, time] of result?.values ?? []) {
     if (!isRegion(region)) continue;
     const id = typeof gameId === "string" ? gameId.trim() : "";
-    const conditions = parseConditions(rawConditions);
     if (
       !id ||
       typeof x !== "number" ||
       !Number.isFinite(x) ||
       typeof z !== "number" ||
       !Number.isFinite(z) ||
-      !conditions
+      (time !== null && time !== "day" && time !== "night")
     ) {
       allPointsValid = false;
       continue;
     }
     represented.add(region);
     const habitats = byKibo.get(id) ?? [];
-    habitats.push({ region, x, z, conditions });
+    habitats.push({ region, x, z, time });
     byKibo.set(id, habitats);
   }
   return {

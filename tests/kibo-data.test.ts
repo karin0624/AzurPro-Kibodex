@@ -308,12 +308,12 @@ test("ゲームIDに対応する日本語名と図鑑番号が一致する設定
   );
 });
 
-test("SQLiteの列と両方のテーブルのJSONで空白だけの文字列を拒む", () => {
+test("SQLiteの列とJSONで空白だけの文字列を拒む", () => {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec(`
       CREATE TABLE kibo (game_id TEXT, ${nonBlankText("name_ja")}, facts_json TEXT);
-      CREATE TABLE kibo_habitat (game_id TEXT, conditions TEXT);
+      CREATE TABLE kibo_habitat (game_id TEXT, source_url TEXT);
     `);
     const insertKibo = db.prepare("INSERT INTO kibo VALUES (?, ?, ?)");
     for (const blank of ["", " \t\n", "　"]) {
@@ -330,12 +330,9 @@ test("SQLiteの列と両方のテーブルのJSONで空白だけの文字列を�
     db.prepare("UPDATE kibo SET facts_json = ?").run('{"　":"value"}');
     assert.throws(() => validateDatabaseText(db), /kibo\.facts_json/u);
     db.exec("UPDATE kibo SET facts_json = NULL");
-    db.prepare("INSERT INTO kibo_habitat VALUES (?, ?)").run(
-      "500244",
-      '["　"]',
-    );
-    assert.throws(() => validateDatabaseText(db), /kibo_habitat\.conditions/u);
-    db.exec("UPDATE kibo_habitat SET conditions = '[]'");
+    db.prepare("INSERT INTO kibo_habitat VALUES (?, ?)").run("500244", "　");
+    assert.throws(() => validateDatabaseText(db), /kibo_habitat\.source_url/u);
+    db.exec("UPDATE kibo_habitat SET source_url = 'https://promilia.wiki/map'");
     validateDatabaseText(db);
   } finally {
     db.close();
