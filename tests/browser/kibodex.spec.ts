@@ -1066,6 +1066,9 @@ test("ビリバーのキボファイト特性をゲームの日本語表記で�
   const activation =
     "敵にダメージを与えた時、自身が「湿気」状態なら、「湿気」を消費し、自身の位置に徐々に広がる水の輪を1つ発生させる。";
   await expect(trait.locator("mark")).toHaveText(activation);
+  await expect(
+    trait.locator("mark").getByRole("button", { name: "湿気", exact: true }),
+  ).toHaveCount(2);
   await expect(trait.locator("p").filter({ hasText: activation })).toHaveText(
     [
       activation,
@@ -1075,6 +1078,36 @@ test("ビリバーのキボファイト特性をゲームの日本語表記で�
       "\n「湿気」：水属性の汎用効果。一部のキボはこの効果を利用して、より強力な効果を発動できる。",
     ].join(""),
   );
+});
+
+test("特性の用語は引用内で完全一致し、選択してコピーできる", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("./?q=ドラグブレイズ");
+  const card = kiboCard(page, "ドラグブレイズ");
+  await card.getByText("スキル", { exact: true }).click();
+  await card.getByRole("tab", { name: "キボファイトスキル" }).click();
+  const description = card.locator("p").filter({ hasText: "くすぶる怒火" });
+  const term = description.getByRole("button", { name: "怒火", exact: true });
+  await expect(term).toHaveCount(1);
+  expect(
+    await term.evaluate((button) => button.previousSibling?.textContent),
+  ).toMatch(/同じスタック数の「$/u);
+  await term.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "1スタックにつきHP上限が1.5%上昇する。",
+  );
+  await page.keyboard.press("Escape");
+
+  await description.evaluate((paragraph) => {
+    window.getSelection()?.selectAllChildren(paragraph);
+  });
+  await page.keyboard.press("Control+c");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe(await description.textContent());
 });
 
 async function findFifiWeather(page: Page) {

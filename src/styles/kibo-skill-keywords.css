@@ -6,6 +6,8 @@
   font: inherit;
   text-decoration: underline;
   text-underline-offset: 0.18em;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .skill-keyword:focus-visible {
