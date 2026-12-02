@@ -18,6 +18,7 @@ import {
   emptyKiboFilters,
   type KiboFilters,
   type KiboSearchEntry,
+  type KiboSkill,
   kiboFilterOptions,
   matchesKibo,
   sameFilterValues,
@@ -235,6 +236,23 @@ function restoreSearchUrl() {
   else filterKibo();
 }
 
+function readSkills(value: SqlValue): KiboSkill[] {
+  const skills: KiboSkill[] = JSON.parse(String(value ?? "[]"));
+  for (const { titleJa, variants } of skills) {
+    if (
+      !titleJa?.trim() ||
+      !variants.length ||
+      variants.some(
+        ({ levels }) =>
+          !levels.length ||
+          levels.some(({ description }) => !description?.trim()),
+      )
+    )
+      throw new Error("スキルの日本語名または説明がありません");
+  }
+  return skills;
+}
+
 function kiboFromRow(
   [
     number,
@@ -273,8 +291,8 @@ function kiboFromRow(
     jobs: sortedKiboJobs(JSON.parse(String(jobs))),
     rideable: rideable === null ? null : rideable === 1,
     starColor: starColor === 1,
-    battleSkills: JSON.parse(String(battleSkills ?? "[]")),
-    fightSkills: JSON.parse(String(fightSkills ?? "[]")),
+    battleSkills: readSkills(battleSkills),
+    fightSkills: readSkills(fightSkills),
     gameId: id,
     habitats: habitats.get(id) ?? [],
     evolutionNodes: JSON.parse(String(evolutionNodes ?? "[]")),

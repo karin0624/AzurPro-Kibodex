@@ -23,18 +23,20 @@ export type KiboSkillEffect = {
     | "刻印"
     | "特殊スタック"
     | "その他";
-  detail: string;
+  text: string;
 };
 
+export type KiboSkillCategory = "special" | "skill" | "cooperation" | "trait";
+
 export type KiboSkill = {
-  title: string;
-  titleJa?: string;
-  category?: string;
+  titleJa: string;
+  category: KiboSkillCategory;
   cooldownSeconds?: number;
   variants: {
     levels: {
       level?: number;
       power?: number;
+      description: string;
       effects?: KiboSkillEffect[];
       keywords?: Record<string, string>;
     }[];
@@ -255,7 +257,7 @@ function matchesGrowthStage(
   return rank === selectedRank;
 }
 
-export function skillEffects(skill: KiboSkill) {
+function skillEffects(skill: KiboSkill) {
   return skill.variants.flatMap(({ levels }) =>
     levels.flatMap(({ effects }) => effects ?? []),
   );

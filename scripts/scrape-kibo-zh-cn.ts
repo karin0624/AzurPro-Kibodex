@@ -1,7 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { load } from "cheerio";
 import { readSkillEffects } from "./kibo-skill-effects.ts";
-
 import { readSkillKeywords } from "./kibo-skill-keywords.ts";
 
 const origin = "https://promilia.wiki";
@@ -9,6 +8,24 @@ const officialTables =
   "https://raw.githubusercontent.com/KiboTL/text/c78a7b02d1af1569a77e48b32302773fc682b49c/official/table";
 export const japaneseSkillNamesSource = `${officialTables}/skill.jsonl`;
 export const japaneseKiboNamesSource = `${officialTables}/pet.jsonl`;
+export const japaneseSkillDescriptionsSource = `${officialTables}/skill_level.jsonl`;
+const configuration =
+  "https://raw.githubusercontent.com/X-Zero-L/AzurPromiliaData/629eb112976d309c0f288b7fa77594ff2ee618a3";
+export const japaneseSkillLevelsSource = `${configuration}/JP/tables/skill_level.json`;
+export const chineseSkillLevelsSource = `${configuration}/CN/tables/skill_level.json`;
+
+const skillCategories = new Map([
+  ["特技", "special"],
+  ["技能", "skill"],
+  ["合击", "cooperation"],
+  ["特性", "trait"],
+]);
+
+type JapaneseSkills = {
+  names: ReadonlyMap<string, string>;
+  descriptions: ReadonlyMap<string, JapaneseSkillDescription>;
+};
+type JapaneseSkillDescription = { text: string; values?: string[] };
 type Fields = Record<string, unknown>;
 type CatalogEntry = {
   id: string;
@@ -125,33 +142,136 @@ export function parseJapaneseNames(jsonl: string, table: "pet" | "skill") {
   return names;
 }
 
-function skills(items: unknown, japaneseNames: ReadonlyMap<string, string>) {
-  return array(items).map((item) => {
+export function parseJapaneseSkillDescriptions(
+  jsonl: string,
+  japaneseLevels: unknown,
+  chineseLevels: unknown,
+) {
+  const textById = new Map<string, string>();
+  for (const line of jsonl.trim().split("\n")) {
+    const { id, locale, text } = object(JSON.parse(line));
+    if (locale === "jp" && typeof id === "string" && typeof text === "string")
+      textById.set(id, text);
+  }
+  const chineseById = new Map(
+    array(object(chineseLevels).rows).map((row) => {
+      const fields = object(row);
+      return [fields.id, fields];
+    }),
+  );
+  const descriptions = new Map<string, JapaneseSkillDescription>();
+  for (const row of array(object(japaneseLevels).rows)) {
+    const { id, skillId, level, skillDescribeDetail } = object(row);
+    const text = textById.get(`skill_level:${skillDescribeDetail}`);
+    if (id !== `${skillId}_${level}` || !text?.trim()) continue;
+
+    const chinese = chineseById.get(id);
+    const values =
+      chinese &&
+      chinese.skillId === skillId &&
+      chinese.level === level &&
+      chinese.skillDescribeDetail === skillDescribeDetail &&
+      typeof chinese.value === "string"
+        ? chinese.value.split("|")
+        : undefined;
+    descriptions.set(id, { text, values });
+  }
+  return descriptions;
+}
+
+function shadowSlashDamage(level: Fields, build: string) {
+  const { groups } = object(object(level.breakInfo).damageDetails);
+  const candidates = array(groups).map(object);
+  if (candidates.length !== 1) return;
+  const [group] = candidates;
+  const evidence = object(group.nativeEvidence);
+  const sourceLevel = object(evidence.level);
+  if (
+    group.basis === "ATK" &&
+    group.parameterLevel === 3 &&
+    evidence.sourceVersion === build &&
+    sourceLevel.skillId === "509003" &&
+    sourceLevel.value === 3 &&
+    typeof group.damagePercent === "number" &&
+    Number.isFinite(group.damagePercent)
+  )
+    return `${group.damagePercent}%`;
+}
+
+function skillDescription(
+  id: string,
+  level: Fields,
+  build: string,
+  descriptions: JapaneseSkills["descriptions"],
+) {
+  const key = `${id}_${level.level}`;
+  const source = descriptions.get(key);
+  if (!source) throw new Error(`スキル ${key} の日本語説明を確認できません。`);
+  const description = source.text
+    .replace(/\{(\d+)\}/gu, (_, parameter: string) => {
+      const value = source.values?.[Number(parameter)]?.trim();
+      if (value && /^\d+(?:\.\d+)?%$/u.test(value)) return value;
+      if (
+        key === "509003_3" &&
+        parameter === "0" &&
+        value === "2026/10/27 0:00:00"
+      ) {
+        const damage = shadowSlashDamage(level, build);
+        if (damage) return damage;
+      }
+      throw new Error(`スキル ${key} の数値 {${parameter}} を確認できません。`);
+    })
+    .replace(/<\/?(?:color|link)\b[^>]*>|<img name=[^>]*>/gu, "");
+  if (!description.trim())
+    throw new Error(`スキル ${key} の日本語説明が空です。`);
+  return description;
+}
+
+function skills(items: unknown, japanese: JapaneseSkills, build: string) {
+  const entries = array(items);
+  if (!entries.length) throw new Error("戦闘またはファイトのスキルが空です。");
+  return entries.map((item) => {
     const skill = object(item);
     string(skill.title);
     const id = string(skill.id);
-    const titleJa = japaneseNames.get(id);
+    const titleJa = japanese.names.get(id);
+    const category = skillCategories.get(string(skill.category));
+    if (!titleJa?.trim() || !category)
+      throw new Error(`スキル ${id} の日本語名または種類を確認できません。`);
+    const variants = array(skill.variants);
+    if (!variants.length) throw new Error(`スキル ${id} のレベルが空です。`);
     return {
       ...select(skill, [
         "id",
         "slot",
         "configuredLevel",
-        "category",
         "title",
         "cooldownSeconds",
       ]),
-      ...(titleJa ? { titleJa } : {}),
-      variants: array(skill.variants).map((variant) => ({
-        levels: array(object(variant).levels).map((level) => {
-          const description = string(object(level).description);
-          const keywords = readSkillKeywords(description);
-          return {
-            ...select(level, ["level", "power"]),
-            effects: readSkillEffects(description, id),
-            ...(Object.keys(keywords).length ? { keywords } : {}),
-          };
-        }),
-      })),
+      category,
+      titleJa,
+      variants: variants.map((variant) => {
+        const levels = array(object(variant).levels);
+        if (!levels.length) throw new Error(`スキル ${id} のレベルが空です。`);
+        return {
+          levels: levels.map((item) => {
+            const level = object(item);
+            const description = skillDescription(
+              id,
+              level,
+              build,
+              japanese.descriptions,
+            );
+            const keywords = readSkillKeywords(description);
+            return {
+              ...select(level, ["level", "power"]),
+              description,
+              effects: readSkillEffects(description),
+              ...(Object.keys(keywords).length ? { keywords } : {}),
+            };
+          }),
+        };
+      }),
     };
   });
 }
@@ -224,7 +344,7 @@ export function parseZhCnDetail(
   input: unknown,
   entry: CatalogEntry,
   build: string,
-  japaneseSkillNames: ReadonlyMap<string, string> = new Map(),
+  japaneseSkills: JapaneseSkills,
 ): ZhCnKibo {
   const detail = object(input);
   const acquisition = object(detail.petAcquisition);
@@ -278,9 +398,12 @@ export function parseZhCnDetail(
       )
       .map((relation) => select(relation, ["target", "sourcePackageVersion"])),
     acquisitionSources: rows(acquisition.sources, ["kind", "status"]),
-    battle: skills(skill.battle, japaneseSkillNames),
-    duel: skills(skill.duel, japaneseSkillNames),
-    ...(japaneseSkillNames.size ? { japaneseSkillNamesSource } : {}),
+    battle: skills(skill.battle, japaneseSkills, build),
+    duel: skills(skill.duel, japaneseSkills, build),
+    japaneseSkillNamesSource,
+    japaneseSkillDescriptionsSource,
+    japaneseSkillLevelsSource,
+    chineseSkillLevelsSource,
     duelTags: rows(skill.tags, ["id", "name"]),
     traits: rows(detail.petTraits, ["id", "title"]),
     stats: rows(numeric.attributes, ["id", "name", "isRatio", "values"]),
@@ -356,12 +479,23 @@ export async function scrapeJapaneseKiboNames() {
 }
 
 export async function scrapeKiboZhCn(): Promise<ZhCnKibo[]> {
-  const [catalog, japaneseNames] = await Promise.all([
-    get(`${origin}/pet`),
-    get(japaneseSkillNamesSource),
-  ]);
+  const [catalog, names, descriptions, japaneseLevels, chineseLevels] =
+    await Promise.all([
+      get(`${origin}/pet`),
+      get(japaneseSkillNamesSource),
+      get(japaneseSkillDescriptionsSource),
+      get(japaneseSkillLevelsSource),
+      get(chineseSkillLevelsSource),
+    ]);
   const { build, entries } = parseZhCnCatalog(catalog.toString());
-  const skillNames = parseJapaneseNames(japaneseNames.toString(), "skill");
+  const japaneseSkills = {
+    names: parseJapaneseNames(names.toString(), "skill"),
+    descriptions: parseJapaneseSkillDescriptions(
+      descriptions.toString(),
+      JSON.parse(japaneseLevels.toString()),
+      JSON.parse(chineseLevels.toString()),
+    ),
+  };
   const result: ZhCnKibo[] = [];
   for (let i = 0; i < entries.length; i += 4) {
     const batch = await Promise.all(
@@ -373,7 +507,7 @@ export async function scrapeKiboZhCn(): Promise<ZhCnKibo[]> {
           JSON.parse(data.toString()),
           entry,
           build,
-          skillNames,
+          japaneseSkills,
         );
       }),
     );

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readSkillEffects } from "../scripts/kibo-skill-effects.ts";
 import {
   parseJapaneseNames,
+  parseJapaneseSkillDescriptions,
   parseZhCnCatalog,
   parseZhCnDetail,
 } from "../scripts/scrape-kibo-zh-cn.ts";
@@ -55,7 +55,7 @@ test("テスト版と件数の欠損と番号の重複を拒む", () => {
   assert.throws(() => parseZhCnCatalog(catalog(["12", "12"])));
 });
 
-test("戦闘・進化・育成の事実と版つき給餌情報を取り込み説明と画像を除く", () => {
+test("戦闘・進化・育成の事実を取り込み、スキルには日本語原文と照合済みの数値を使う", () => {
   const { entries, build } = parseZhCnCatalog(catalog(["12"]));
   const skill = {
     id: "70",
@@ -215,21 +215,80 @@ test("戦闘・進化・育成の事実と版つき給餌情報を取り込み�
     petFactors: { innate: [], recommended: [] },
     petTraits: [],
   };
-  const row = parseZhCnDetail(source, entries[0], build);
+  const descriptions = parseJapaneseSkillDescriptions(
+    [
+      {
+        id: "skill_level:10",
+        locale: "jp",
+        text: "攻撃力の{0}分の<color=#22aa44>木属性ダメージ</color>を与える。",
+      },
+      { id: "skill_level:10", locale: "cn", text: "中国語のテスト文" },
+      { id: "skill_level:11", locale: "jp", text: "自身のHPを回復する。" },
+    ]
+      .map((text) => JSON.stringify(text))
+      .join("\n"),
+    {
+      rows: [
+        {
+          id: "70_1",
+          skillId: 70,
+          level: 1,
+          skillDescribeDetail: "10",
+          value: "30%",
+        },
+        {
+          id: "70_2",
+          skillId: 70,
+          level: 2,
+          skillDescribeDetail: "10",
+          value: "35%",
+        },
+        { id: "71_1", skillId: 71, level: 1, skillDescribeDetail: "11" },
+      ],
+    },
+    {
+      rows: [
+        {
+          id: "70_1",
+          skillId: 70,
+          level: 1,
+          skillDescribeDetail: "10",
+          value: "16.2%",
+        },
+        {
+          id: "70_2",
+          skillId: 70,
+          level: 2,
+          skillDescribeDetail: "10",
+          value: "19.5%",
+        },
+      ],
+    },
+  );
+  const japanese = {
+    names: new Map([
+      ["70", "木の一撃"],
+      ["71", "回復"],
+    ]),
+    descriptions,
+  };
+  const row = parseZhCnDetail(source, entries[0], build, japanese);
   const content = JSON.stringify(row.facts);
   const [battle] = JSON.parse(JSON.stringify(row.facts.battle));
   const [duel] = JSON.parse(JSON.stringify(row.facts.duel));
   assert.equal(battle.title, duel.title);
   assert.notEqual(battle.id, duel.id);
-  assert.match(battle.variants[0].levels[0].effects[0].detail, /16.2%/);
-  assert.match(battle.variants[0].levels[1].effects[0].detail, /19.5%/);
-  assert.deepEqual(
-    duel.variants[0].levels[0].effects.map(
-      (effect: { tag: string }) => effect.tag,
-    ),
-    ["自身のHP回復"],
+  assert.equal(battle.titleJa, "木の一撃");
+  assert.equal(
+    battle.variants[0].levels[0].description,
+    "攻撃力の16.2%分の木属性ダメージを与える。",
   );
-  assert.doesNotMatch(content, /使友方全体获得/);
+  assert.equal(
+    battle.variants[0].levels[1].description,
+    "攻撃力の19.5%分の木属性ダメージを与える。",
+  );
+  assert.equal(duel.variants[0].levels[0].description, "自身のHPを回復する。");
+  assert.doesNotMatch(content, /使友方全体获得|中国語のテスト文|为自身恢复/);
   assert.deepEqual(row.facts.evolutionSteps, [
     {
       from: "1",
@@ -259,81 +318,28 @@ test("戦闘・進化・育成の事実と版つき給餌情報を取り込み�
   assert.match(content, /"power":100/);
   assert.doesNotMatch(content, /画像|説明/);
   assert.throws(() =>
-    parseZhCnDetail({ ...source, id: "99" }, entries[0], build),
+    parseZhCnDetail({ ...source, id: "99" }, entries[0], build, japanese),
   );
-  assert.throws(() => parseZhCnDetail(source, entries[0], "0000"));
+  assert.throws(() => parseZhCnDetail(source, entries[0], "0000", japanese));
   assert.throws(() =>
-    parseZhCnDetail({ ...source, petSkills: {} }, entries[0], build),
+    parseZhCnDetail({ ...source, petSkills: {} }, entries[0], build, japanese),
   );
-});
-
-test("回復の対象と倍率の参照先を区別し、刻印の条件を付与として扱わない", () => {
-  assert.deepEqual(
-    readSkillEffects("使友方全体恢复本奇波生命值上限3.4%的生命值。"),
-    [
-      {
-        tag: "味方のHP回復",
-        category: "回復",
-        detail: "味方全体のHPを回復（このキボの最大HPの3.4%）",
-      },
-    ],
+  assert.throws(
+    () =>
+      parseZhCnDetail(source, entries[0], build, {
+        ...japanese,
+        descriptions: new Map(),
+      }),
+    /70_1 の日本語説明を確認できません/,
   );
-  assert.deepEqual(readSkillEffects("使友方全体获得1枚木印记。"), [
-    {
-      tag: "木の刻印付与",
-      category: "刻印",
-      detail: "味方全体に木の刻印を1枚付与",
-    },
-  ]);
-  assert.deepEqual(
-    readSkillEffects("可消耗1枚木印记。").map((e) => e.tag),
-    ["木の刻印消費"],
-  );
-  assert.deepEqual(
-    readSkillEffects("获得1枚木印记时，使自身攻击力提高5%。").map((e) => e.tag),
-    ["攻撃力上昇"],
-  );
-  assert.deepEqual(
-    readSkillEffects("处于待部署状态时，每秒为自身恢复25点能量。"),
-    [
-      {
-        tag: "エネルギー回復",
-        category: "回復",
-        detail: "待機中・自身のエネルギーを毎秒25回復",
-      },
-    ],
-  );
-  assert.deepEqual(
-    readSkillEffects(
-      "自身对被赋予「冰冻」效果的敌方造成伤害时，使自身攻击力提高5%。",
-    ).map((e) => e.tag),
-    ["攻撃力上昇"],
-  );
-});
-
-test("キボファイトの待機中と戦闘開始時のエネルギー回復を区別する", () => {
-  const effects = readSkillEffects(
-    "处于待部署状态时，每秒为自身恢复25点能量，进入战斗时，每秒额外为自身恢复20点能量，持续10秒。",
-  );
-  assert.deepEqual(
-    effects.map(({ detail }) => detail),
-    [
-      "待機中・自身のエネルギーを毎秒25回復",
-      "戦闘開始時・自身のエネルギーを毎秒20回復・10秒間",
-    ],
-  );
-});
-
-test("氷属性ダメージの倍率と回数を保持し、体勢ゲージへのダメージと区別する", () => {
-  const effects = readSkillEffects(
-    "对范围内敌方造成3次13.1%攻击力的冰属性伤害。造成至多85.3%冰属性伤害。对敌方架势槽造成大量伤害。",
-  );
-  assert.deepEqual(
-    effects.map(({ tag, detail }) => [tag, detail]),
-    [
-      ["ダメージ", "氷属性・攻撃力の13.1%分 × 3回"],
-      ["ダメージ", "氷属性・最大85.3%"],
-      ["体勢ゲージダメージ", "敵の体勢ゲージに大きなダメージ"],
-    ],
+  assert.throws(
+    () =>
+      parseZhCnDetail(source, entries[0], build, {
+        ...japanese,
+        descriptions: new Map([
+          ["70_1", { text: "攻撃力の{0}分", values: ["2026/10/27"] }],
+        ]),
+      }),
+    /70_1 の数値 \{0\} を確認できません/,
   );
 });

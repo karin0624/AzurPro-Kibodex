@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { gunzipSync } from "node:zlib";
 import { kiboHabitatRegions } from "../src/lib/kibo-habitat-regions.ts";
+import { nonBlankText } from "./kibo-database.ts";
 
 const mapOrigin = "https://promilia.wiki/interactive-map/";
 const captureCategories = new Set(["capturable_kibo", "kibo_spawn", "boss"]);
@@ -186,14 +187,14 @@ export function writeKiboHabitats(db: DatabaseSync, habitats: KiboHabitat[]) {
   db.exec(`
     BEGIN;
     CREATE TABLE kibo_habitat (
-      game_id TEXT NOT NULL REFERENCES kibo(game_id),
-      map_id TEXT NOT NULL,
-      point_id TEXT NOT NULL,
+      ${nonBlankText("game_id")} NOT NULL REFERENCES kibo(game_id),
+      ${nonBlankText("map_id")} NOT NULL,
+      ${nonBlankText("point_id")} NOT NULL,
       x REAL NOT NULL,
       z REAL NOT NULL,
-      conditions TEXT NOT NULL CHECK (json_type(conditions) = 'array'),
-      source_url TEXT NOT NULL,
-      source_build TEXT NOT NULL,
+      ${nonBlankText("conditions")} NOT NULL CHECK (json_type(conditions) = 'array'),
+      ${nonBlankText("source_url")} NOT NULL,
+      ${nonBlankText("source_build")} NOT NULL,
       PRIMARY KEY (game_id, map_id, point_id)
     ) STRICT, WITHOUT ROWID;
   `);

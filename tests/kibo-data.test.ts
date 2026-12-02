@@ -6,7 +6,14 @@ import { fileURLToPath } from "node:url";
 import imageSources from "../data/kibo-image-sources.json" with {
   type: "json",
 };
-import { parseStarColors, starColorSource } from "../scripts/kibo-filters.ts";
+import {
+  nonBlankText,
+  validateDatabaseText,
+} from "../scripts/kibo-database.ts";
+import {
+  kiboSettingsSource,
+  parseKiboSettings,
+} from "../scripts/kibo-filters.ts";
 import {
   matchNumber,
   mergeCatalog,
@@ -14,8 +21,12 @@ import {
   parseGame8Index,
   parseGameTier,
 } from "../scripts/scrape-kibo.ts";
-import { japaneseKiboNamesSource } from "../scripts/scrape-kibo-zh-cn.ts";
+import {
+  japaneseKiboNamesSource,
+  japaneseSkillDescriptionsSource,
+} from "../scripts/scrape-kibo-zh-cn.ts";
 import { kiboElements } from "../src/lib/kibo.ts";
+import type { KiboSkill } from "../src/lib/kibo-search.ts";
 
 test("保存したキボ画像に取得元がある", () => {
   const files = readdirSync(new URL("../public/kibo-images/", import.meta.url));
@@ -101,6 +112,7 @@ test("単一の図鑑に全個体と同名の別形態を収録し、出典も�
       db.prepare("PRAGMA integrity_check").get()?.integrity_check,
       "ok",
     );
+    validateDatabaseText(db);
     const rows = db
       .prepare(
         "SELECT number, name_ja AS name, elements, type FROM kibo ORDER BY number",
@@ -258,29 +270,57 @@ test("同じ図鑑に原語の名前・詳細・出典の版を収録する", ()
   }
 });
 
-test("図鑑の星彩設定で配色の有無を判定し、設定欄の欠落を拒む", () => {
+test("ゲームの設定値から属性・タイプ・成長段階・星彩を取得する", () => {
   const flamy = {
     id: 500747,
     iconographyshow: 1,
     iconographyNum: 49,
     iconographyNumSuffix: "A",
+    element: "1",
+    battleTag: "2003",
+    petStage: 1,
   };
   const garlic = {
     id: 500896,
     iconographyshow: 1,
     iconographyNum: 16,
     iconographyNumSuffix: "",
+    element: "2|8",
+    battleTag: "2002",
+    petStage: 4,
     petColorParam: "1001#50",
   };
   const rows = [garlic, { ...flamy, petColorParam: "" }];
   assert.deepEqual(
-    parseStarColors({ rows }),
+    parseKiboSettings({ rows }),
     new Map([
-      ["500896", { number: "016", available: true }],
-      ["500747", { number: "049A", available: false }],
+      [
+        "500896",
+        {
+          number: "016",
+          elements: ["風", "光"],
+          type: "一撃",
+          growthStage: "超限体",
+          starColor: true,
+        },
+      ],
+      [
+        "500747",
+        {
+          number: "049A",
+          elements: ["火"],
+          type: "支援",
+          growthStage: "幼体期",
+          starColor: false,
+        },
+      ],
     ]),
   );
-  assert.throws(() => parseStarColors({ rows: [garlic, flamy] }), /500747/u);
+  assert.throws(() => parseKiboSettings({ rows: [garlic, flamy] }), /500747/u);
+  assert.throws(
+    () => parseKiboSettings({ rows: [{ ...garlic, battleTag: "输出" }] }),
+    /500896/u,
+  );
 });
 
 test("公開図鑑では全個体の星彩に判定と現行版の出典があり、追加した10件も一致する", () => {
@@ -301,7 +341,7 @@ test("公開図鑑では全個体の星彩に判定と現行版の出典があ�
         String(row.number),
       );
       assert.equal(row.star_color_basis, "current");
-      assert.equal(row.star_color_source_url, starColorSource);
+      assert.equal(row.star_color_source_url, kiboSettingsSource);
     }
     const byNumber = new Map(rows.map((row) => [row.number, row.star_color]));
     for (const number of ["016", "017", "136", "157", "158", "159", "198"]) {
@@ -337,13 +377,59 @@ test("図鑑番号が同じでも属性が異なる資料を統合しない", ()
             sourceUrl: "https://promilia.wiki/pet/500244",
             hasPortrait: true,
             build: "3217420",
-            facts: { classification: { 元素: ["水"], 战斗定位: ["输出"] } },
+            facts: { classification: { 元素: ["火"], 战斗定位: ["输出"] } },
           },
         ],
         new Map(),
+        new Map([
+          [
+            "500244",
+            {
+              number: "004",
+              elements: ["水"],
+              type: "攻撃",
+              growthStage: "幼体期",
+              starColor: false,
+            },
+          ],
+        ]),
       ),
     /一致しません/u,
   );
+});
+
+test("SQLiteの列と両方のテーブルのJSONで空白だけの文字列を拒む", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE kibo (game_id TEXT, ${nonBlankText("name_ja")}, facts_json TEXT);
+      CREATE TABLE kibo_habitat (game_id TEXT, conditions TEXT);
+    `);
+    const insertKibo = db.prepare("INSERT INTO kibo VALUES (?, ?, ?)");
+    for (const blank of ["", " \t\n", "　"]) {
+      assert.throws(
+        () => insertKibo.run("500244", blank, null),
+        /CHECK constraint failed/u,
+      );
+    }
+    insertKibo.run("500244", "モーモ", '{"battle":[{"description":"　"}]}');
+    assert.throws(
+      () => validateDatabaseText(db),
+      /kibo\.facts_json.*description/u,
+    );
+    db.prepare("UPDATE kibo SET facts_json = ?").run('{"　":"value"}');
+    assert.throws(() => validateDatabaseText(db), /kibo\.facts_json/u);
+    db.exec("UPDATE kibo SET facts_json = NULL");
+    db.prepare("INSERT INTO kibo_habitat VALUES (?, ?)").run(
+      "500244",
+      '["　"]',
+    );
+    assert.throws(() => validateDatabaseText(db), /kibo_habitat\.conditions/u);
+    db.exec("UPDATE kibo_habitat SET conditions = '[]'");
+    validateDatabaseText(db);
+  } finally {
+    db.close();
+  }
 });
 
 test("ガルティガーの戦闘とファイトにゲーム内の日本語スキル名が入る", () => {
@@ -369,26 +455,56 @@ test("ガルティガーの戦闘とファイトにゲーム内の日本語ス�
   }
 });
 
-test("公開用のスキル効果に未解釈の発動条件を含めない", () => {
+test("公開用の全スキルレベルに日本語原文とそこから抜粋した効果を収録する", () => {
   const db = new DatabaseSync(
     fileURLToPath(new URL("../public/kibo.sqlite", import.meta.url)),
     { readOnly: true },
   );
   try {
-    const unresolved = db
-      .prepare(`
-      SELECT number, value AS detail
-      FROM kibo, json_tree(kibo.facts_json)
-      WHERE key = 'detail'
-        AND (value LIKE '%条件成立時%' OR value LIKE '%条件達成時%')
-      LIMIT 1
-    `)
-      .get();
-    assert.equal(
-      unresolved,
-      undefined,
-      `発動条件を確認してください ${JSON.stringify(unresolved)}`,
-    );
+    type PublishedSkill = KiboSkill & { id: string };
+    const shadowSlashNumbers = new Set();
+    const rows = db.prepare("SELECT number, facts_json FROM kibo").all();
+    assert.ok(rows.length >= 215);
+    for (const { number, facts_json } of rows) {
+      const facts: {
+        battle: PublishedSkill[];
+        duel: PublishedSkill[];
+        japaneseSkillDescriptionsSource: string;
+      } = JSON.parse(String(facts_json));
+      assert.equal(
+        facts.japaneseSkillDescriptionsSource,
+        japaneseSkillDescriptionsSource,
+      );
+      for (const mode of ["battle", "duel"] as const) {
+        assert.ok(facts[mode].length, `${number} ${mode}`);
+        for (const { id, variants } of facts[mode]) {
+          const levels = variants.flatMap(({ levels }) => levels);
+          assert.ok(levels.length, `${number} ${mode} ${id}`);
+          for (const { level, description, effects } of levels) {
+            const context = `${number} ${mode} ${id} Lv.${level}`;
+            assert.ok(
+              typeof description === "string" && description.trim(),
+              context,
+            );
+            assert.doesNotMatch(description, /\{\d+\}/u, context);
+            for (const effect of effects ?? []) {
+              assert.ok(effect.text?.trim(), context);
+              assert.ok(description.includes(effect.text), context);
+              assert.equal(Object.hasOwn(effect, "detail"), false, context);
+            }
+            if (
+              (number === "092" || number === "173") &&
+              id === "509003" &&
+              level === 3
+            ) {
+              assert.match(description, /59%/u, context);
+              shadowSlashNumbers.add(number);
+            }
+          }
+        }
+      }
+    }
+    assert.deepEqual(shadowSlashNumbers, new Set(["092", "173"]));
   } finally {
     db.close();
   }

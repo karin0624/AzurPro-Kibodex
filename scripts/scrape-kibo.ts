@@ -4,11 +4,12 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { load } from "cheerio";
 import { kiboElements } from "../src/lib/kibo.ts";
+import { nonBlankText, validateDatabaseText } from "./kibo-database.ts";
 import {
   deriveKiboFilters,
-  type StarColorEvidence,
-  scrapeStarColors,
-  starColorSource,
+  type KiboSettings,
+  kiboSettingsSource,
+  scrapeKiboSettings,
 } from "./kibo-filters.ts";
 import {
   type KiboHabitat,
@@ -16,7 +17,10 @@ import {
   writeKiboHabitats,
 } from "./scrape-kibo-habitats.ts";
 import {
+  chineseSkillLevelsSource,
   japaneseKiboNamesSource,
+  japaneseSkillDescriptionsSource,
+  japaneseSkillLevelsSource,
   japaneseSkillNamesSource,
   scrapeJapaneseKiboNames,
   scrapeKiboZhCn,
@@ -47,13 +51,6 @@ const supplementalNumbers = new Map([
     { number: "197", source: "https://game8.jp/azurpromilia/848478" },
   ],
   ["モフリーネ", { number: "200", source: azurPromiliaDatabase }],
-]);
-
-const chineseKiboTypes = new Map([
-  ["输出", "攻撃"],
-  ["击破", "一撃"],
-  ["恢复", "回復"],
-  ["辅助", "支援"],
 ]);
 
 type IndexEntry = {
@@ -94,6 +91,7 @@ type Kibo = {
   sourceUrl: string | null;
   nameJaSourceUrl: string;
   details: ZhCnKibo | null;
+  settings: KiboSettings | null;
 };
 
 function parseNumber(text: string) {
@@ -347,31 +345,27 @@ function mergeSources(
   };
 }
 
-function writeKibo(
-  db: DatabaseSync,
-  entries: Kibo[],
-  starColors: ReadonlyMap<string, StarColorEvidence>,
-) {
+function writeKibo(db: DatabaseSync, entries: Kibo[]) {
   db.exec(`
         BEGIN;
         CREATE TABLE kibo (
-          number TEXT UNIQUE,
-          name_ja TEXT NOT NULL,
-          name_zh_cn TEXT,
-          elements TEXT NOT NULL CHECK (json_valid(elements)),
+          ${nonBlankText("number")} UNIQUE,
+          ${nonBlankText("name_ja")} NOT NULL,
+          ${nonBlankText("name_zh_cn")},
+          ${nonBlankText("elements")} NOT NULL CHECK (json_type(elements) = 'array'),
           type TEXT CHECK (type IN ('攻撃', '一撃', '回復', '支援')),
-          growth_stage TEXT,
-          jobs TEXT NOT NULL CHECK (json_valid(jobs)),
+          ${nonBlankText("growth_stage")},
+          ${nonBlankText("jobs")} NOT NULL CHECK (json_type(jobs) = 'array'),
           rideable INTEGER CHECK (rideable IN (0, 1)),
           star_color INTEGER NOT NULL CHECK (star_color IN (0, 1)),
           star_color_basis TEXT NOT NULL CHECK (star_color_basis IN ('current', 'beta')),
-          star_color_source_url TEXT NOT NULL,
-          source_url TEXT,
-          name_ja_source_url TEXT NOT NULL,
-          game_id TEXT UNIQUE,
-          facts_json TEXT CHECK (json_valid(facts_json)),
-          details_source_url TEXT,
-          source_build TEXT
+          ${nonBlankText("star_color_source_url")} NOT NULL,
+          ${nonBlankText("source_url")},
+          ${nonBlankText("name_ja_source_url")} NOT NULL,
+          ${nonBlankText("game_id")} UNIQUE,
+          ${nonBlankText("facts_json")} CHECK (json_type(facts_json) = 'object'),
+          ${nonBlankText("details_source_url")},
+          ${nonBlankText("source_build")}
         ) STRICT;
       `);
 
@@ -382,26 +376,25 @@ function writeKibo(
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   for (const entry of entries) {
-    const { details } = entry;
-    const evidence = details && starColors.get(details.gameId);
-    if (!details || !evidence || evidence.number !== entry.number) {
+    const { details, settings } = entry;
+    if (!details || !settings) {
       throw new Error(
-        `${entry.number ?? ""} ${entry.nameJa}（ゲームID ${details?.gameId ?? "なし"}）の星彩設定を照合できません。`,
+        `${entry.number ?? ""} ${entry.nameJa} のキボ設定を照合できません。`,
       );
     }
-    const { growthStage, jobs, rideable } = deriveKiboFilters(details.facts);
+    const { jobs, rideable } = deriveKiboFilters(details.facts);
     insert.run(
       entry.number,
       entry.nameJa,
       entry.nameZhCn,
       JSON.stringify(entry.elements),
       entry.type,
-      growthStage,
+      settings.growthStage,
       JSON.stringify(jobs),
       rideable === null ? null : Number(rideable),
-      Number(evidence.available),
+      Number(settings.starColor),
       "current",
-      starColorSource,
+      kiboSettingsSource,
       entry.sourceUrl,
       entry.nameJaSourceUrl,
       details.gameId,
@@ -441,16 +434,12 @@ function coverage(db: DatabaseSync) {
   };
 }
 
-function writeDatabase(
-  path: string,
-  entries: Kibo[],
-  starColors: ReadonlyMap<string, StarColorEvidence>,
-  habitats: KiboHabitat[],
-) {
+function writeDatabase(path: string, entries: Kibo[], habitats: KiboHabitat[]) {
   const db = new DatabaseSync(path);
   try {
-    writeKibo(db, entries, starColors);
+    writeKibo(db, entries);
     writeKiboHabitats(db, habitats);
+    validateDatabaseText(db);
     if (db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok")
       throw new Error("キボ図鑑の SQLite 整合性検査に失敗しました。");
     const result = coverage(db);
@@ -514,6 +503,7 @@ export function mergeCatalog(
   ja: JapaneseKibo[],
   zhCn: ZhCnKibo[],
   localizedNames: ReadonlyMap<string, string>,
+  settingsById: ReadonlyMap<string, KiboSettings>,
 ) {
   const japaneseByNumber = new Map(ja.map((entry) => [entry.number, entry]));
   const paired = new Set<JapaneseKibo>();
@@ -523,26 +513,17 @@ export function mergeCatalog(
     const nameJa = japanese?.name ?? localizedNames.get(details.gameId);
     if (!nameJa)
       throw new Error(`${number} ${details.name} の日本語名を確認できません。`);
-    const classification = details.facts.classification as Record<
-      string,
-      string[]
-    >;
-    const elements = parseElements(
-      (classification.元素 ?? [])
-        .join("")
-        .replaceAll("风", "風")
-        .replaceAll("冰", "氷")
-        .replaceAll("暗", "闇"),
-    );
-    if (!elements.length)
-      throw new Error(`${number} ${details.name} の属性を照合できません。`);
-    const type =
-      chineseKiboTypes.get(classification.战斗定位?.[0] ?? "") ?? null;
+    const settings = settingsById.get(details.gameId);
+    if (!settings || settings.number !== number)
+      throw new Error(
+        `${number} ${nameJa}（ゲームID ${details.gameId}）のキボ設定を照合できません。`,
+      );
+    const { elements, type } = settings;
     if (japanese) {
       const elementsMatch =
         japanese.elements.length === elements.length &&
         elements.every((element) => japanese.elements.includes(element));
-      if (!elementsMatch || (japanese.type && type && japanese.type !== type))
+      if (!elementsMatch || (japanese.type && japanese.type !== type))
         throw new Error(
           `${number} ${japanese.name} の属性またはタイプが資料間で一致しません。`,
         );
@@ -559,6 +540,7 @@ export function mergeCatalog(
         japanese?.sourceUrl ?? (details.hasPortrait ? details.sourceUrl : null),
       nameJaSourceUrl: japanese?.nameSourceUrl ?? japaneseKiboNamesSource,
       details,
+      settings,
     };
   });
 
@@ -573,23 +555,23 @@ export function mergeCatalog(
       sourceUrl: entry.sourceUrl,
       nameJaSourceUrl: entry.nameSourceUrl,
       details: null,
+      settings: null,
     });
   }
   return entries;
 }
 
 async function main() {
-  const [ja, { zhCn, habitats }, starColors, localizedNames] =
-    await Promise.all([
-      scrapeKiboJa(),
-      scrapeKiboZhCn().then(async (zhCn) => ({
-        zhCn,
-        habitats: await scrapeKiboHabitats(zhCn[0]?.build, getHtml),
-      })),
-      scrapeStarColors(),
-      scrapeJapaneseKiboNames(),
-    ]);
-  const entries = mergeCatalog(ja.entries, zhCn, localizedNames);
+  const [ja, { zhCn, habitats }, settings, localizedNames] = await Promise.all([
+    scrapeKiboJa(),
+    scrapeKiboZhCn().then(async (zhCn) => ({
+      zhCn,
+      habitats: await scrapeKiboHabitats(zhCn[0]?.build, getHtml),
+    })),
+    scrapeKiboSettings(),
+    scrapeJapaneseKiboNames(),
+  ]);
+  const entries = mergeCatalog(ja.entries, zhCn, localizedNames, settings);
   const destination = fileURLToPath(new URL("../public/", import.meta.url));
   const path = join(destination, "kibo.sqlite");
 
@@ -598,7 +580,7 @@ async function main() {
   let published: ReturnType<typeof coverage>;
   try {
     const candidate = join(staging, "kibo.sqlite");
-    published = writeDatabase(candidate, entries, starColors, habitats);
+    published = writeDatabase(candidate, entries, habitats);
     await verifyCoverage(path, published);
     await rename(candidate, path);
   } finally {
@@ -627,7 +609,10 @@ async function main() {
             "https://promilia.wiki/map",
             japaneseKiboNamesSource,
             japaneseSkillNamesSource,
-            starColorSource,
+            japaneseSkillDescriptionsSource,
+            japaneseSkillLevelsSource,
+            chineseSkillLevelsSource,
+            kiboSettingsSource,
           ]),
         ],
         sourceBuild: zhCn[0]?.build,

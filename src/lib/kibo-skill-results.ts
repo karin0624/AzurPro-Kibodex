@@ -4,59 +4,39 @@ import {
   type KiboFilters,
   type KiboSearchEntry,
   type KiboSkill,
-  type KiboSkillEffect,
+  type KiboSkillCategory,
   matchesSkillEffectTag,
   sameFilterValues,
-  skillEffects,
 } from "./kibo-search";
-import { appendSkillFact } from "./kibo-skill-keywords";
+import { appendSkillDescription } from "./kibo-skill-keywords";
 
-const categoryNames: Record<string, string> = {
-  特技: "特殊スキル",
-  技能: "スキル",
-  合击: "協力攻撃",
-  特性: "特性",
+const categoryNames: Record<KiboSkillCategory, string> = {
+  special: "特殊スキル",
+  skill: "スキル",
+  cooperation: "協力攻撃",
+  trait: "特性",
 };
 
 type SkillLevel = KiboSkill["variants"][number]["levels"][number];
-
-function effectText({ tag, detail }: KiboSkillEffect) {
-  if (tag === "ダメージ" && detail && !detail.includes("ダメージ"))
-    return detail.includes("%分")
-      ? detail.replace("%分", "%分のダメージ")
-      : `${tag}（${detail}）`;
-  return detail || tag;
-}
-
-function levelFacts(level: SkillLevel, includeEnergy: boolean) {
-  const facts = new Set<string>();
-  if (includeEnergy && level.power !== undefined)
-    facts.add(`エネルギー ${level.power}`);
-  for (const effect of level.effects ?? []) {
-    const text = effectText(effect);
-    if (text) facts.add(text);
-  }
-  return [...facts];
-}
+type SkillLevelDisplay = Pick<
+  SkillLevel,
+  "description" | "power" | "keywords"
+> & {
+  matches: string[];
+};
 
 function levelGroup(
   label: string,
-  facts: string[],
+  { description, keywords, matches, power }: SkillLevelDisplay,
   primary: boolean,
-  matches: Set<string>,
-  keywords?: SkillLevel["keywords"],
 ) {
   const row = element("div", primary ? "skill-effects" : "skill-level");
   if (label) row.append(element("span", "skill-level-label", label));
-  const values = element("ul", "skill-level-facts");
-  for (const fact of facts) {
-    const item = element("li", "skill-fact");
-    const content = matches.has(fact) ? element("mark", "skill-match") : item;
-    appendSkillFact(content, fact, primary, keywords);
-    if (content !== item) item.append(content);
-    values.append(item);
-  }
-  row.append(values);
+  const content = element("div", "skill-level-content");
+  if (power !== undefined)
+    content.append(element("p", undefined, `エネルギー ${power}`));
+  appendSkillDescription(content, description, primary, matches, keywords);
+  row.append(content);
   return row;
 }
 
@@ -64,70 +44,74 @@ function skillLevels(
   row: HTMLElement,
   skill: KiboSkill,
   includeEnergy: boolean,
-  matches: Set<string>,
+  selectedTags: string[],
 ) {
-  const history: {
-    label: string;
-    facts: string[];
-    keywords?: SkillLevel["keywords"];
-  }[] = [];
+  const history: { label: string; display: SkillLevelDisplay }[] = [];
   const variants = new Set<string>();
   for (const { levels } of skill.variants) {
     const groups: {
       first?: number;
       last?: number;
-      facts: string[];
-      keywords?: SkillLevel["keywords"];
+      display: SkillLevelDisplay;
+      key: string;
     }[] = [];
     for (const level of levels.toSorted(
       (a, b) => (a.level ?? -1) - (b.level ?? -1),
     )) {
-      const facts = levelFacts(level, includeEnergy);
+      const { description, effects, keywords } = level;
+      const display = {
+        description,
+        keywords,
+        power: includeEnergy ? level.power : undefined,
+        matches: (effects ?? [])
+          .filter(({ tag }) =>
+            selectedTags.some((selected) =>
+              matchesSkillEffectTag(tag, selected),
+            ),
+          )
+          .map(({ text }) => text),
+      };
+      const key = JSON.stringify(display);
       const previous = groups.at(-1);
       if (
         previous?.last !== undefined &&
         previous.last + 1 === level.level &&
-        JSON.stringify(previous.keywords) === JSON.stringify(level.keywords) &&
-        facts.length === previous.facts.length &&
-        facts.every((fact, i) => previous.facts[i] === fact)
+        previous.key === key
       ) {
         previous.last = level.level;
       } else {
         groups.push({
           first: level.level,
           last: level.level,
-          facts,
-          keywords: level.keywords,
+          display,
+          key,
         });
       }
     }
-    const key = JSON.stringify(groups);
+    const key = JSON.stringify(
+      groups.map(({ first, last, key }) => [first, last, key]),
+    );
     if (variants.has(key)) continue;
     variants.add(key);
     const highest = groups.at(-1);
     if (!highest) continue;
-    if (highest.facts.length) {
-      row.append(
-        levelGroup(
-          highest.last === undefined ? "" : `Lv.${highest.last}`,
-          highest.facts,
-          true,
-          matches,
-          highest.keywords,
-        ),
-      );
-    }
+    row.append(
+      levelGroup(
+        highest.last === undefined ? "" : `Lv.${highest.last}`,
+        highest.display,
+        true,
+      ),
+    );
     if (highest.first === highest.last) groups.pop();
     else if (highest.last !== undefined) highest.last--;
-    for (const { first, last, facts, keywords } of groups) {
-      if (!facts.length) continue;
+    for (const { first, last, display } of groups) {
       const label =
         first === undefined
           ? ""
           : first === last
             ? `Lv.${first}`
             : `Lv.${first}〜${last}`;
-      history.push({ label, facts, keywords });
+      history.push({ label, display });
     }
   }
   if (history.length) {
@@ -135,8 +119,8 @@ function skillLevels(
     details.append(element("summary", "skill-details-toggle", "詳細情報"));
     details.addEventListener("toggle", function showHistory() {
       if (!details.open) return;
-      for (const { label, facts, keywords } of history)
-        details.append(levelGroup(label, facts, false, matches, keywords));
+      for (const { label, display } of history)
+        details.append(levelGroup(label, display, false));
       details.removeEventListener("toggle", showHistory);
     });
     row.append(details);
@@ -157,17 +141,15 @@ function skillStat(label: string, value: string) {
 function skillRow(skill: KiboSkill, selectedTags: string[]) {
   const row = element("li", "skill-row");
   const heading = element("div", "skill-row-heading");
-  const name = skill.titleJa || skill.title;
+  const name = skill.titleJa;
   const title = element("h3", "skill-title", name);
-  if (!skill.titleJa && name !== "特性") title.lang = "zh-CN";
   const identity = element("div", "skill-identity");
   identity.append(title);
   heading.append(identity);
-  const category =
-    skill.category && (categoryNames[skill.category] ?? skill.category);
+  const category = categoryNames[skill.category];
   if (category && category !== name)
     identity.append(element("span", "skill-category", category));
-  const isTrait = skill.category === "特性";
+  const isTrait = skill.category === "trait";
   if (
     skill.cooldownSeconds !== undefined &&
     !(isTrait && skill.cooldownSeconds === 0)
@@ -183,14 +165,7 @@ function skillRow(skill: KiboSkill, selectedTags: string[]) {
     heading.append(skillStat("エネルギー", String(energy)));
   }
   row.append(heading);
-  const matches = new Set(
-    skillEffects(skill)
-      .filter(({ tag }) =>
-        selectedTags.some((selected) => matchesSkillEffectTag(tag, selected)),
-      )
-      .map(effectText),
-  );
-  skillLevels(row, skill, energy === undefined, matches);
+  skillLevels(row, skill, energy === undefined, selectedTags);
   return row;
 }
 

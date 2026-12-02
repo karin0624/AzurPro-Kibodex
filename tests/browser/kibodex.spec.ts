@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import initSqlJs from "sql.js";
 
 function kiboCard(page: Page, name: string) {
   return page.getByRole("listitem").filter({
@@ -251,6 +252,30 @@ test("WebAssemblyの通信が復旧したあと図鑑を再読み込みできる
   await expect(
     page.getByRole("heading", { name: "モーモ", exact: true }),
   ).toBeVisible();
+});
+
+test("日本語のスキル説明が空の図鑑から再読み込みで復旧できる", async ({
+  page,
+}) => {
+  const SQL = await initSqlJs();
+  await page.route("**/kibo.sqlite", async (route) => {
+    const response = await route.fetch();
+    const db = new SQL.Database(await response.body());
+    try {
+      db.run(
+        `UPDATE kibo SET facts_json = json_set(facts_json, '$.duel[0].variants[0].levels[0].description', '   ')
+          WHERE game_id = '500261'`,
+      );
+      await route.fulfill({ body: Buffer.from(db.export()) });
+    } finally {
+      db.close();
+    }
+  });
+  await page.goto("./");
+  await expect(page.getByText("図鑑を読み込めませんでした")).toBeVisible();
+  await page.unroute("**/kibo.sqlite");
+  await page.getByRole("button", { name: "再読み込み" }).click();
+  await expect(kiboCard(page, "ビリバー")).toBeVisible();
 });
 
 test("スマートフォン幅で図鑑の読み込みを再試行できる", async ({ page }) => {
@@ -627,12 +652,14 @@ test("スマートフォンで同じカードの基本情報と両モードの�
     "浮遊連弾",
     "キャベッコの突撃",
   ]);
-  await expect(battle.getByText(/木属性.*546\.9%/)).toBeVisible();
+  await expect(
+    battle.getByText(/攻撃力の546\.9%分の木属性ダメージ/),
+  ).toBeVisible();
   await expect(battle.getByText("Lv.5").first()).toBeVisible();
   await expect(battle.locator("mark")).toHaveText([
-    "味方全体に木の刻印を1枚付与",
+    "さらに味方全員に木の刻印を1つ付与する。",
   ]);
-  const detail = battle.getByText(/木属性.*273\.6%/);
+  const detail = battle.getByText(/攻撃力の273\.6%分の木属性ダメージ/);
   await expect(detail).toBeHidden();
   await battle.getByText("詳細情報", { exact: true }).first().click();
   await expect(detail).toBeVisible();
@@ -648,7 +675,7 @@ test("スマートフォンで同じカードの基本情報と両モードの�
     "特性",
   ]);
   await expect(fight.locator("mark")).toHaveText([
-    /15秒ごとに配置コストを1回復/,
+    "フィールドにいる時、15秒ごとに配置コストを1回復する。",
   ]);
   await fightTab.press("ArrowLeft");
   await expect(battleTab).toBeFocused();
@@ -706,7 +733,9 @@ test("キボファイトのHP回復は回復対象で絞り込めて、一致し
     applied.getByText("味方のHP回復", { exact: true }),
   ).toBeVisible();
   await expect(fight.getByRole("heading", { name: "胞子拡散" })).toBeVisible();
-  await expect(fight.locator("mark").first()).toContainText(/味方.*HP/);
+  await expect(fight.locator("mark").first()).toHaveText(
+    "フィールド上の味方キボにHP継続回復効果を付与する。",
+  );
   await expectAttributesBesideName(card, ["風", "木"]);
   await open.click();
   await ally.uncheck();
@@ -786,7 +815,13 @@ test("戦闘とファイトで特殊スタックを個別に選び、該当の�
   }
   await dialog.getByRole("button", { name: "検索", exact: true }).click();
   const card = kiboCard(page, "青華の幼狐");
-  for (const skill of ["キボ戦闘スキル", "キボファイトスキル"]) {
+  for (const [skill, match] of [
+    ["キボ戦闘スキル", "味方全員に「縁」を3スタック付与する。"],
+    [
+      "キボファイトスキル",
+      "キボ特殊スキルを発動するたびに、味方キボに「縁」を3スタック付与する。",
+    ],
+  ]) {
     const selected = page.getByRole("button", {
       name: `${skill}「縁獲得」を解除`,
       exact: true,
@@ -795,7 +830,7 @@ test("戦闘とファイトで特殊スタックを個別に選び、該当の�
     await card.getByRole("tab", { name: skill, exact: true }).click();
     await expect(
       card.getByRole("tabpanel", { name: skill, exact: true }).locator("mark"),
-    ).toContainText(/縁.*3スタック獲得/);
+    ).toHaveText(match);
   }
 });
 
@@ -830,7 +865,7 @@ test("特性に一致するファイト検索でも全スキルが並び、秒�
   await expect(fight.getByText(/攻撃力の543%/)).toBeVisible();
   await expect(fight.getByText(/最大3回まで累積/)).toBeVisible();
   await expect(fight.locator("mark")).toHaveText([
-    /特殊スキルダメージが15%上昇/,
+    "味方キボが特殊スキルを発動した後、このキボの次回の特殊スキルダメージが15%増加する。",
   ]);
 
   for (const width of [320, 1280]) {
@@ -997,13 +1032,50 @@ test("湿気解除でメイルジャークを絞り込み、追加ダメージ�
   ]);
   await expect(fight.getByText(/524%/)).toBeVisible();
   const match = fight.locator("mark");
-  await expect(match).toContainText(/(?:一定時間|しばらく).*湿気.*解除.*70%/);
-  await expect(fight.getByText(/条件(?:成立|達成)時/)).toHaveCount(0);
+  await expect(match).toHaveText(
+    "さらに一定時間、自身が敵にダメージを与えた時、敵に「湿気」が付与されている場合、その効果を解除し、追加で攻撃力70%分の水属性ダメージを与える。",
+  );
   await match
     .getByRole("button", { name: "湿気", exact: true })
     .first()
     .hover();
-  await expect(page.getByRole("tooltip")).toContainText("水属性");
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "水属性の汎用効果。一部のキボはこの効果を利用して、より強力な効果を発動できる。",
+  );
+});
+
+test("ビリバーのキボファイト特性をゲームの日本語表記で読める", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByRole("searchbox").fill("ビリバー");
+  await page.getByRole("button", { name: "絞り込み" }).click();
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  await dialog.getByText("キボファイトスキル", { exact: true }).click();
+  await dialog
+    .getByRole("checkbox", { name: "湿気消費", exact: true })
+    .filter({ visible: true })
+    .check();
+  await dialog.getByRole("button", { name: "検索" }).click();
+
+  const fight = kiboCard(page, "ビリバー").getByRole("tabpanel", {
+    name: "キボファイトスキル",
+  });
+  const trait = fight.getByRole("listitem").filter({
+    has: page.getByRole("heading", { name: "特性", exact: true }),
+  });
+  const activation =
+    "敵にダメージを与えた時、自身が「湿気」状態なら、「湿気」を消費し、自身の位置に徐々に広がる水の輪を1つ発生させる。";
+  await expect(trait.locator("mark")).toHaveText(activation);
+  await expect(trait.locator("p").filter({ hasText: activation })).toHaveText(
+    [
+      activation,
+      "水の輪が敵に命中すると、攻撃力の120%分の水属性ダメージを与える。",
+      "味方キボに命中すると、このキボの攻撃力の60%分のHPを回復し、自身への回復量は2倍になる。",
+      "この効果は4秒ごとに最大1回まで発動できる。",
+      "\n「湿気」：水属性の汎用効果。一部のキボはこの効果を利用して、より強力な効果を発動できる。",
+    ].join(""),
+  );
 });
 
 async function findFifiWeather(page: Page) {
@@ -1027,8 +1099,8 @@ test("烈陽の効果をホバーとキーボードで確認できる", async ({
   const tooltip = page.getByRole("tooltip");
   await expect(tooltip).toBeHidden();
   await term.hover();
-  await expect(tooltip).toContainText(
-    /与ダメージが30%上昇.*毎秒.*最大HPの1%分/,
+  await expect(tooltip).toHaveText(
+    "フィールド上の火属性キボ全体が与える火属性ダメージが30%増加する。同時に、フィールド上の非火属性キボ全体は毎秒、自身のHP上限1%分の火属性ダメージを受ける。",
   );
   await expect(tooltip).toBeVisible();
   await page.keyboard.press("Escape");
