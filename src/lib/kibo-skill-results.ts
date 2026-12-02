@@ -212,7 +212,9 @@ export function setupKiboSkills(
     for (const skill of skills[selected])
       rows.append(skillRow(skill, tags[selected]));
     panel.append(
-      rows.childElementCount ? rows : element("p", "skill-empty", "未確認"),
+      rows.childElementCount
+        ? rows
+        : element("p", "skill-empty", "スキル情報なし"),
     );
   }
 

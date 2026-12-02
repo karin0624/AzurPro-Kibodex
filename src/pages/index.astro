@@ -1,5 +1,5 @@
 ---
-import { BookOpen, ChevronDown, CircleQuestionMark, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
+import { BookOpen, ChevronDown, Clock, Crosshair, Droplet, ExternalLink, Flame, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, Moon, Mountain, Search, Snowflake, Sprout, Sun, Swords, Wind, X, Zap } from '@lucide/astro'
 import imageSources from '../../data/kibo-image-sources.json'
 import KiboFilters from '../components/KiboFilters.astro'
 import KiboHabitat from '../components/KiboHabitat.astro'
@@ -62,7 +62,7 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
           <MapPin size={18} aria-hidden="true" />生息地
         </button>
         <p class="kibo-habitat-status" hidden>
-          <MapPinOff size={18} aria-hidden="true" /><span></span>
+          <MapPinOff size={18} aria-hidden="true" />生息地なし
         </p>
         <details class="kibo-basic">
           <summary>基本情報<ChevronDown size={18} aria-hidden="true" /></summary>
@@ -79,7 +79,7 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
         </details>
       </li>
     </template>
-    {Object.entries({...elements, ...kiboTypes, クールタイム: Clock, エネルギー: Zap, 未確認: CircleQuestionMark}).map(([name, Icon]) => (
+    {Object.entries({...elements, ...kiboTypes, クールタイム: Clock, エネルギー: Zap}).map(([name, Icon]) => (
       <template data-icon={name}><Icon size={16} viewBox={`0 ${iconViewBoxTop.get(Icon) ?? 0} 24 24`} stroke-width={2.3} aria-hidden="true" /></template>
     ))}
     <script>

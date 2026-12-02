@@ -40,7 +40,6 @@ export const filterControls = {
       choices: [
         ["yes", "あり"],
         ["no", "なし"],
-        ["unknown", "未確認"],
       ],
     },
     { key: "type", title: "タイプ", options: "types" },

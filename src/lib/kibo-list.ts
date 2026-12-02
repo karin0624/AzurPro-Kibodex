@@ -71,13 +71,8 @@ function setPortrait(card: HTMLLIElement, { name, sourceUrl, gameId }: Kibo) {
   }
 }
 
-function availability(
-  value: boolean | null,
-  yes: string,
-  no: string,
-  unknown: string | null = null,
-) {
-  if (value === null) return unknown;
+function availability(value: boolean | null, yes: string, no: string) {
+  if (value === null) return null;
   return value ? yes : no;
 }
 
@@ -95,26 +90,24 @@ function createCard(kibo: Kibo, index: number, habitatsComplete: boolean) {
     habitat.addEventListener("click", () =>
       openKiboHabitat(habitat, kibo, baseUrl),
     );
-  } else {
-    const status = requireElement(".kibo-habitat-status", card);
-    requireElement("span", status).textContent =
-      habitatsComplete && kibo.gameId ? "生息地なし" : "生息地は未確認";
-    status.hidden = false;
+  } else if (habitatsComplete && kibo.gameId) {
+    requireElement(".kibo-habitat-status", card).hidden = false;
   }
   const basic = requireElement<HTMLDetailsElement>(".kibo-basic", card);
   const facts = requireElement("dl", basic);
   for (const [label, value] of [
-    ["成長段階", kibo.growthStage ?? "未確認"],
-    ["職種", kibo.jobs.join("・") || "未確認"],
+    ["成長段階", kibo.growthStage],
+    ["職種", kibo.jobs.join("・")],
     ["騎乗", availability(kibo.rideable, "可", "不可")],
-    ["星彩", availability(kibo.starColor, "あり", "なし", "未確認")],
+    ["星彩", availability(kibo.starColor, "あり", "なし")],
   ] as const) {
-    if (value === null) continue;
+    if (!value) continue;
     facts.append(
       element("dt", undefined, label),
       element("dd", undefined, value),
     );
   }
+  basic.hidden = facts.childElementCount === 0;
   const applySkillFilters = setupKiboSkills(
     requireElement<HTMLDetailsElement>(".kibo-skills", card),
     kibo,

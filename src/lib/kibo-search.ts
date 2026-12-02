@@ -204,7 +204,7 @@ function matchesSelection(
 }
 
 function availability(value: boolean | null) {
-  if (value === null) return "unknown";
+  if (value === null) return null;
   return value ? "yes" : "no";
 }
 

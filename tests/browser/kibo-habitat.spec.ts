@@ -389,12 +389,18 @@ test("底図の読み込みに失敗しても出典を確認でき、掲載な�
   await expect(card.getByRole("button", { name: "生息地" })).toHaveCount(0);
 });
 
-test("生息地データがない図鑑ではカードに未確認と表示する", async ({ page }) => {
+test("データが欠けたカードは収録済みの項目だけを表示する", async ({ page }) => {
   const sql = await initSqlJs();
   const db = new sql.Database(
     await readFile(new URL("../../public/kibo.sqlite", import.meta.url)),
   );
   db.run("DROP TABLE kibo_habitat");
+  db.run(`
+    UPDATE kibo
+    SET elements = '[]', type = NULL, growth_stage = NULL, jobs = '[]',
+      rideable = NULL, star_color = NULL, facts_json = NULL
+    WHERE name_ja = 'リーフォ'
+  `);
   const body = Buffer.from(db.export());
   db.close();
   await page.route("**/kibo.sqlite", (route) => route.fulfill({ body }));
@@ -403,6 +409,16 @@ test("生息地データがない図鑑ではカードに未確認と表示す�
     .getByRole("searchbox", { name: "キボの名前で検索" })
     .fill("リーフォ");
   const card = kiboCard(page, "リーフォ");
-  await expect(card.getByText("生息地は未確認")).toBeVisible();
+  await expect(card.getByRole("heading", { name: "リーフォ" })).toBeVisible();
+  await expect(card.getByText("生息地なし")).toBeHidden();
   await expect(card.getByRole("button", { name: "生息地" })).toHaveCount(0);
+  await expect(card.getByText("基本情報", { exact: true })).toBeHidden();
+  await card.getByText("スキル", { exact: true }).click();
+  await expect(card.getByText("スキル情報なし")).toBeVisible();
+  await page.getByRole("button", { name: "絞り込み" }).click();
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  await expect(
+    dialog.getByLabel("星彩", { exact: true }).locator("option"),
+  ).toHaveText(["指定なし", "あり", "なし"]);
+  await expect(page.locator("body")).not.toContainText("未確認");
 });
