@@ -1,27 +1,5 @@
-import "../styles/kibo-skill-keywords.css";
 import { element } from "./dom";
-
-if (!("interestForElement" in HTMLButtonElement.prototype)) {
-  void import("interestfor");
-}
-
-let nextKeywordId = 0;
-
-function keyword(term: string, definition: string) {
-  const id = `skill-keyword-${++nextKeywordId}`;
-  const trigger = element("button", "skill-keyword", term);
-  trigger.type = "button";
-  trigger.setAttribute("aria-describedby", id);
-  trigger.setAttribute("interestfor", id);
-  trigger.setAttribute("popovertarget", id);
-  trigger.setAttribute("popovertargetaction", "show");
-
-  const tooltip = element("span", "skill-keyword-tooltip", definition);
-  tooltip.id = id;
-  tooltip.setAttribute("role", "tooltip");
-  tooltip.setAttribute("popover", "auto");
-  return { trigger, tooltip };
-}
+import { createTooltip } from "./kibo-tooltip";
 
 function appendText(target: HTMLElement, text: string, primary: boolean) {
   if (!primary) {
@@ -115,8 +93,8 @@ export function appendSkillDescription(
       const reference = references[nextReference];
       if (reference.start >= end) break;
       appendText(node, text.slice(offset, reference.start), primary);
-      const { trigger, tooltip } = keyword(
-        reference.term,
+      const { trigger, tooltip } = createTooltip(
+        element("button", "skill-keyword", reference.term),
         keywords[reference.term],
       );
       node.append(trigger);

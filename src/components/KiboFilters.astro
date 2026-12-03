@@ -1,9 +1,11 @@
 ---
 import { SlidersHorizontal, X } from '@lucide/astro'
+import { defaultFactorComparison, factorComparisons, factorKindLabels, factorKinds, factorRanks } from '../lib/kibo-factors'
 import { filterControls } from '../lib/kibo-filters'
 import { defaultGrowthStageComparison, growthStageComparisons, selectionModes } from '../lib/kibo-search'
 import DialogClose from './DialogClose.astro'
 import '../styles/kibo-filters.css'
+import '../styles/kibo-factor-filters.css'
 ---
 <div class="kibo-filters">
   <button id="kibo-filters-open" class="filter-button" type="button" aria-haspopup="dialog" disabled><SlidersHorizontal size={18} aria-hidden="true" />絞り込み</button>
@@ -30,16 +32,12 @@ import '../styles/kibo-filters.css'
         ))}
         <div class="filter-fields">
           {filterControls.fields.map((field) => (
-            <div class:list={[field.key === 'growthStage' && 'filter-growth-stage', 'placeholder' in field && 'filter-text-field']}>
+            <div class:list={[field.key === 'growthStage' && 'filter-growth-stage']}>
               <label for={`kibo-filter-${field.key}`}>{field.title}</label>
-              {'placeholder' in field ? (
-                <input id={`kibo-filter-${field.key}`} name={field.key} type="text" placeholder={field.placeholder} autocomplete="off" />
-              ) : (
-                <select id={`kibo-filter-${field.key}`} name={field.key}>
-                  <option value="">指定なし</option>
-                  {'choices' in field && field.choices.map(([value, label]) => <option value={value}>{label}</option>)}
-                </select>
-              )}
+              <select id={`kibo-filter-${field.key}`} name={field.key}>
+                <option value="">指定なし</option>
+                {'choices' in field && field.choices.map(([value, label]) => <option value={value}>{label}</option>)}
+              </select>
               {field.key === 'growthStage' && (
                 <select name="growthStageComparison" aria-label="成長段階の比較条件" disabled>
                   {growthStageComparisons.map(comparison => (
@@ -50,6 +48,28 @@ import '../styles/kibo-filters.css'
             </div>
           ))}
         </div>
+        {factorKinds.map(kind => (
+          <details class="filter-skills filter-factors" id={`kibo-factors-${kind}`}>
+            <summary><span class="filter-disclosure-title">{factorKindLabels[kind]}</span><span class="filter-factor-count"></span></summary>
+            <div class="filter-factor-options"></div>
+          </details>
+        ))}
+        <template id="kibo-factor-rank-editor">
+          <fieldset class="filter-factor-editor" popover="auto">
+            <label>付く最高等級
+              <select>
+                <option value="">指定なし</option>
+                {factorRanks.map(({ rarity, label }) => <option value={rarity}>{label}</option>)}
+              </select>
+            </label>
+            <fieldset aria-label="比較条件" disabled>
+              {factorComparisons.map(comparison => (
+                <label><input type="radio" value={comparison} checked={comparison === defaultFactorComparison} /><span>{comparison}</span></label>
+              ))}
+            </fieldset>
+            <button class="filter-text-button" type="button" popovertargetaction="hide">閉じる</button>
+          </fieldset>
+        </template>
         {filterControls.skills.map(({ key, title }) => (
           <details class="filter-skills" id={`kibo-skills-${key}`}>
             <summary><span class="filter-disclosure-title">{title}</span><span class="filter-amount-state" data-skill-amount-state></span></summary>
