@@ -23,6 +23,7 @@ import {
 import { openKiboHabitat } from "./kibo-habitat";
 import { type KiboHabitat, loadHabitats } from "./kibo-habitat-data";
 import { type KiboHeading, kiboHeading } from "./kibo-heading";
+import { readKiboJobRatings } from "./kibo-job-ratings";
 import {
   emptyKiboFilters,
   type KiboFilters,
@@ -31,7 +32,9 @@ import {
   kiboFilterOptions,
   matchesKibo,
   sameFilterValues,
+  sameJobRatingFilter,
   sameSkillAmounts,
+  selectedJobs,
   sortedKiboJobs,
   tagOnlySkillEffects,
 } from "./kibo-search";
@@ -108,6 +111,49 @@ function availability(value: boolean | null, yes: string, no: string) {
   return value ? yes : no;
 }
 
+function formatJobRange(min: number, max: number) {
+  return min === max ? String(min) : `${min}〜${max}`;
+}
+
+function kiboJobFacts({ jobs, jobRatings }: Kibo) {
+  if (!jobRatings?.length) return jobs.join("・");
+  const list = element("ul", "kibo-job-list");
+  for (const job of jobs) {
+    const item = element("li");
+    const heading = element("div", "kibo-job-heading");
+    heading.append(element("span", undefined, job));
+    item.append(heading);
+    const rating = jobRatings.find((entry) => entry.job === job);
+    if (rating) {
+      heading.append(
+        element(
+          "span",
+          "kibo-job-rating",
+          `評価 ${formatJobRange(rating.min, rating.max)}`,
+        ),
+      );
+      if (rating.effects.length) {
+        const effects = element("ul", "kibo-job-effects");
+        for (const { label, min, max } of rating.effects) {
+          const effect = element("li");
+          effect.append(
+            element("span", undefined, label),
+            element(
+              "span",
+              "kibo-job-percent",
+              `+${formatJobRange(min, max)}%`,
+            ),
+          );
+          effects.append(effect);
+        }
+        item.append(effects);
+      }
+    }
+    list.append(item);
+  }
+  return list;
+}
+
 function createCard(
   kibo: Kibo,
   index: number,
@@ -146,15 +192,17 @@ function createCard(
   const facts = requireElement("dl", basic);
   for (const [label, value] of [
     ["成長段階", kibo.growthStage],
-    ["職種", kibo.jobs.join("・")],
+    ["職種", kiboJobFacts(kibo)],
     ["騎乗", availability(kibo.rideable, "可", "不可")],
     ["星彩", kibo.starColor ? "あり" : "なし"],
   ] as const) {
     if (!value) continue;
-    facts.append(
-      element("dt", undefined, label),
-      element("dd", undefined, value),
+    const detail = element(
+      "dd",
+      label === "職種" ? "kibo-job-facts" : undefined,
     );
+    detail.append(value);
+    facts.append(element("dt", undefined, label), detail);
   }
   const evolution = kiboEvolution(
     kibo.gameId,
@@ -191,6 +239,7 @@ function filterKibo() {
   if (!kibos) return;
   const hasBasicFilters =
     filterControls.groups.some(({ key }) => filters[key].values.length > 0) ||
+    Boolean(filters.jobs.ratings?.length) ||
     filterControls.fields.some(({ key }) => filters[key] !== "");
   const filterByFactors = hasFactorFilters(filters.factors);
   let matches = 0;
@@ -210,7 +259,16 @@ function filterKibo() {
 }
 
 function criteriaChanged(next: KiboFilters) {
+  const ratings = next.jobs.ratings ?? [];
+  const previousRatings = filters.jobs.ratings ?? [];
   return (
+    ratings.length !== previousRatings.length ||
+    ratings.some(
+      (rating, index) => !sameJobRatingFilter(rating, previousRatings[index]),
+    ) ||
+    (ratings.length > 0 &&
+      next.jobs.mode !== filters.jobs.mode &&
+      selectedJobs(next.jobs).length > 1) ||
     filterControls.skills.some(({ key }) => {
       const previous = filters[key];
       const selection = next[key];
@@ -311,6 +369,7 @@ function kiboFromRow(
     sourceUrl,
     growthStage,
     jobs,
+    labor,
     rideable,
     starColor,
     battleSkills,
@@ -339,6 +398,7 @@ function kiboFromRow(
     sourceUrl: String(sourceUrl ?? ""),
     growthStage: growthStage === null ? null : String(growthStage),
     jobs: sortedKiboJobs(JSON.parse(String(jobs))),
+    jobRatings: readKiboJobRatings(JSON.parse(String(labor ?? "[]"))),
     rideable: rideable === null ? null : rideable === 1,
     starColor: starColor === 1,
     battleSkills: readSkills(battleSkills),
@@ -371,7 +431,7 @@ async function loadKibo() {
     try {
       const [result] = db.exec(
         `SELECT number, name_ja, name_zh_cn, elements, type, source_url,
-          growth_stage, jobs, rideable, star_color,
+          growth_stage, jobs, json_extract(facts_json, '$.labor'), rideable, star_color,
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel'), game_id,
           json_extract(facts_json, '$.evolution'), json_extract(facts_json, '$.evolutionSteps'),
           json_extract(facts_json, '$.eggs')

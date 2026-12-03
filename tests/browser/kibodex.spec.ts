@@ -541,8 +541,15 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
 
   await open.click();
   await elements.getByText("水", { exact: true }).click();
-  await dialog.getByText("畑仕事", { exact: true }).click();
-  await dialog.getByText("世話", { exact: true }).click();
+  const jobs = dialog.getByRole("group", { name: "職種", exact: true });
+  await jobs
+    .locator("label")
+    .filter({ hasText: /^畑仕事$/u })
+    .click();
+  await jobs
+    .locator("label")
+    .filter({ hasText: /^世話$/u })
+    .click();
   await dialog.getByLabel("職種の一致条件").selectOption("and");
   await dialog.getByLabel("星彩", { exact: true }).selectOption("yes");
   await apply.click();
@@ -575,6 +582,50 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
   await dialog.getByLabel("職種の一致条件").selectOption("or");
   await apply.click();
   await expect(cabbage.getByText("幼体期", { exact: true })).toBeVisible();
+});
+
+test("職種評価の上限と下限で比較し、基本情報で効率の範囲を読める", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("./?q=イエローアルビ");
+  const count = page.getByRole("status");
+  await expect(count).toHaveText("1件");
+
+  const open = page.getByRole("button", { name: "絞り込み" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const panel = dialog.locator("#kibo-job-ratings");
+  await panel.getByText("評価で絞り込む", { exact: true }).click();
+  await panel.getByText("手作業", { exact: true }).click();
+  const bound = panel.getByLabel("手作業の比較する評価");
+  const amount = panel.getByRole("textbox", {
+    name: "手作業の評価の数値",
+    exact: true,
+  });
+  await bound.selectOption("min");
+  await amount.fill("２１");
+  const apply = dialog.getByRole("button", { name: "検索", exact: true });
+  await apply.click();
+  await expect(count).toHaveText("0件");
+
+  await open.click();
+  await bound.selectOption("max");
+  await apply.click();
+  await expect(count).toHaveText("1件");
+  const card = kiboCard(page, "イエローアルビ");
+  const jobFacts = card.locator(".kibo-job-facts");
+  await expect(jobFacts.getByText("評価 20〜45", { exact: true })).toHaveCount(
+    3,
+  );
+  await expect(jobFacts.getByText("+25〜81%", { exact: true })).toHaveCount(2);
+  await expect(jobFacts.getByText("+7〜17%", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(count).toHaveText("1件");
+  await page
+    .getByRole("button", { name: "職種「手作業 評価上限 21以上」を解除" })
+    .click();
+  await expect(page.getByRole("list", { name: "検索条件" })).toBeHidden();
 });
 
 test("スマートフォンで同じカードの基本情報と両モードのスキルを確認できる", async ({
@@ -1571,7 +1622,7 @@ test("スマートフォンで基本情報の末尾に進化ルート全段階�
   await page.getByRole("searchbox").fill("モルフォーレ");
   const card = kiboCard(page, "モルフォーレ");
   await card.getByText("基本情報", { exact: true }).click();
-  const route = card.getByRole("list");
+  const route = card.locator(".kibo-evolution").getByRole("list");
   const stages = route.getByRole("listitem");
   await expect(stages).toHaveText([
     "ハルウ",

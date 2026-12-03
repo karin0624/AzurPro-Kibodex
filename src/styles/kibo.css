@@ -522,6 +522,49 @@ h2 {
   color: #263e3c;
   font-weight: 500;
 }
+.kibo-facts dt:has(+ .kibo-job-facts) {
+  align-self: start;
+}
+.kibo-job-list,
+.kibo-job-effects {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kibo-job-list > :where(li + li) {
+  padding-block-start: 0.35rem;
+  border-block-start: 1px solid #d7ded2;
+}
+.kibo-job-heading,
+.kibo-job-effects > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  column-gap: 0.5rem;
+}
+.kibo-job-heading {
+  font-weight: 650;
+}
+.kibo-job-rating,
+.kibo-job-effects {
+  color: #47655b;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.kibo-job-effects {
+  gap: 0;
+}
+.kibo-job-rating,
+.kibo-job-percent {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kibo-job-percent {
+  font-weight: 650;
+}
 .kibo-evolution {
   container-type: inline-size;
 }

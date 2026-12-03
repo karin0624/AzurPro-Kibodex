@@ -7,6 +7,7 @@ import {
   normalizeKiboName,
 } from "./kibo.ts";
 import type { KiboFactorFilters } from "./kibo-factors.ts";
+import type { KiboJobRating } from "./kibo-job-ratings.ts";
 import {
   type SkillValue,
   type SkillValueMetric,
@@ -66,6 +67,19 @@ export type KiboSelection = {
   mode: (typeof selectionModes)[number];
 };
 
+export const jobRatingBounds = { max: "上限", min: "下限" } as const;
+
+export type JobRatingFilter = {
+  job: string;
+  bound: keyof typeof jobRatingBounds;
+  amount: number;
+  comparison: (typeof growthStageComparisons)[number];
+};
+
+export type KiboJobSelection = KiboSelection & {
+  ratings?: JobRatingFilter[];
+};
+
 export type SkillAmountFilter = {
   tag: string;
   metric: SkillValueMetric;
@@ -85,7 +99,7 @@ export type SkillAmountCategory = {
 
 export type KiboFilters = {
   elements: KiboSelection;
-  jobs: KiboSelection;
+  jobs: KiboJobSelection;
   growthStage: string;
   growthStageComparison: (typeof growthStageComparisons)[number];
   rideable: string;
@@ -237,6 +251,7 @@ export type KiboSearchEntry = {
   names: string[];
   elements: string[];
   jobs: string[];
+  jobRatings?: KiboJobRating[];
   growthStage: string | null;
   rideable: boolean | null;
   starColor: boolean;
@@ -262,6 +277,27 @@ export function emptyKiboFilters(): KiboFilters {
 
 export function sameFilterValues(a: string[], b: string[]) {
   return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+export function sameJobRatingFilter(a: JobRatingFilter, b: JobRatingFilter) {
+  return (
+    a.job === b.job &&
+    a.bound === b.bound &&
+    a.amount === b.amount &&
+    a.comparison === b.comparison
+  );
+}
+
+export function selectedJobs({ values, ratings = [] }: KiboJobSelection) {
+  return [...new Set([...values, ...ratings.map(({ job }) => job)])];
+}
+
+export function formatJobRatingFilter({
+  bound,
+  amount,
+  comparison,
+}: JobRatingFilter) {
+  return `評価${jobRatingBounds[bound]} ${amount}${comparison}`;
 }
 
 export function parseSkillAmount(raw: string, metric: SkillValueMetric) {
@@ -330,6 +366,30 @@ function matchesCriteria<T>(
   );
 }
 
+function matchesNumber(
+  value: number,
+  amount: number,
+  comparison: JobRatingFilter["comparison"],
+) {
+  if (comparison === "以上") return value >= amount;
+  if (comparison === "以下") return value <= amount;
+  return value === amount;
+}
+
+function matchesJobs(kibo: KiboSearchEntry, selection: KiboJobSelection) {
+  if (!selection.ratings?.length) return matchesSelection(kibo.jobs, selection);
+  return matchesCriteria(selectedJobs(selection), selection.mode, (job) => {
+    if (!kibo.jobs.includes(job)) return false;
+    const filter = selection.ratings?.find((rating) => rating.job === job);
+    if (!filter) return true;
+    const rating = kibo.jobRatings?.find((rating) => rating.job === job);
+    return (
+      rating !== undefined &&
+      matchesNumber(rating[filter.bound], filter.amount, filter.comparison)
+    );
+  });
+}
+
 function availability(value: boolean | null) {
   if (value === null) return null;
   return value ? "yes" : "no";
@@ -343,9 +403,7 @@ function matchesGrowthStage(
   const rank = growthStages.indexOf(stage ?? "");
   const selectedRank = growthStages.indexOf(growthStage);
   if (rank === -1 || selectedRank === -1) return false;
-  if (growthStageComparison === "以上") return rank >= selectedRank;
-  if (growthStageComparison === "以下") return rank <= selectedRank;
-  return rank === selectedRank;
+  return matchesNumber(rank, selectedRank, growthStageComparison);
 }
 
 function skillEffects(skill: KiboSkill) {
@@ -395,9 +453,7 @@ export function matchesSkillAmount(
     !matchesSkillEffectTag(value.tag, filter.tag)
   )
     return false;
-  if (filter.comparison === "以上") return value.amount >= filter.amount;
-  if (filter.comparison === "以下") return value.amount <= filter.amount;
-  return value.amount === filter.amount;
+  return matchesNumber(value.amount, filter.amount, filter.comparison);
 }
 
 function matchesEffects(skills: KiboSkill[], selection: KiboSkillSelection) {
@@ -433,7 +489,7 @@ export function matchesKibo(
   return (
     matchesKiboQuery(kibo, query) &&
     matchesSelection(kibo.elements, filters.elements) &&
-    matchesSelection(kibo.jobs, filters.jobs) &&
+    matchesJobs(kibo, filters.jobs) &&
     matchesGrowthStage(kibo.growthStage, filters) &&
     (!filters.rideable || availability(kibo.rideable) === filters.rideable) &&
     (!filters.starColor ||

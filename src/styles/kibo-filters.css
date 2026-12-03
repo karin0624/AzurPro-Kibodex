@@ -306,6 +306,13 @@ details[open] > summary .filter-disclosure-title::before,
   border-radius: 0.8rem;
   background: #f1f6ef;
 }
+.filter-job-ratings {
+  margin: 0.65rem 0 0;
+}
+.filter-job-ratings > summary {
+  cursor: pointer;
+  padding-inline-end: 0.7rem;
+}
 .filter-amount-heading {
   display: flex;
   align-items: flex-start;
@@ -460,6 +467,15 @@ details[open] > summary .filter-disclosure-title::before,
 #kibo-filter-dialog .filter-amount-input[aria-invalid="true"] {
   border: 2px solid #9a3131;
 }
+.filter-job-ratings .filter-amount-controls {
+  flex-wrap: nowrap;
+}
+.filter-job-ratings .filter-amount-editor {
+  grid-template-columns: minmax(0, 1fr);
+}
+#kibo-filter-dialog .filter-job-ratings .filter-amount-input {
+  min-width: 2.5rem;
+}
 .filter-actions {
   display: flex;
   align-items: center;
@@ -495,6 +511,24 @@ details[open] > summary .filter-disclosure-title::before,
 @media (max-width: 32rem) {
   .filter-growth-stage {
     grid-column: 1 / -1;
+  }
+}
+@media (max-width: 22.5rem) {
+  .filter-job-ratings .filter-amount-editor {
+    padding-inline-start: 0;
+  }
+  .filter-job-ratings .filter-amount-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #kibo-filter-dialog
+    .filter-job-ratings
+    .filter-amount-controls
+    :is(select, input) {
+    width: 100%;
+  }
+  .filter-job-ratings .filter-icon-button {
+    justify-self: end;
   }
 }
 @media (min-width: 75rem) {
