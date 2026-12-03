@@ -312,12 +312,16 @@ export function parseSkillAmount(raw: string, metric: SkillValueMetric) {
     : NaN;
 }
 
+export function formatKiboAmount(amount: number, unit: string) {
+  return `${skillAmountFormatter.format(amount)}${unit}`;
+}
+
 export function formatSkillAmount({
   amount,
   metric,
   comparison,
 }: SkillAmountFilter) {
-  return `${skillAmountFormatter.format(amount)}${skillValueMetrics[metric].unit}${comparison}`;
+  return `${formatKiboAmount(amount, skillValueMetrics[metric].unit)}${comparison}`;
 }
 
 export function sameSkillAmounts(
@@ -376,17 +380,24 @@ function matchesNumber(
   return value === amount;
 }
 
+export function matchingJobRating(
+  kibo: KiboSearchEntry,
+  { job, bound, amount, comparison }: JobRatingFilter,
+) {
+  if (!kibo.jobs.includes(job)) return undefined;
+  const value = kibo.jobRatings?.find((rating) => rating.job === job)?.[bound];
+  return value !== undefined && matchesNumber(value, amount, comparison)
+    ? value
+    : undefined;
+}
+
 function matchesJobs(kibo: KiboSearchEntry, selection: KiboJobSelection) {
   if (!selection.ratings?.length) return matchesSelection(kibo.jobs, selection);
   return matchesCriteria(selectedJobs(selection), selection.mode, (job) => {
-    if (!kibo.jobs.includes(job)) return false;
     const filter = selection.ratings?.find((rating) => rating.job === job);
-    if (!filter) return true;
-    const rating = kibo.jobRatings?.find((rating) => rating.job === job);
-    return (
-      rating !== undefined &&
-      matchesNumber(rating[filter.bound], filter.amount, filter.comparison)
-    );
+    return filter
+      ? matchingJobRating(kibo, filter) !== undefined
+      : kibo.jobs.includes(job);
   });
 }
 
@@ -435,7 +446,7 @@ export function maximumSkillLevel(levels: SkillLevel[]) {
   );
 }
 
-function maximumSkillValues(skills: KiboSkill[]) {
+export function maximumSkillValues(skills: KiboSkill[]) {
   return skills.flatMap(({ variants }) =>
     variants.flatMap(({ levels }) => {
       const level = maximumSkillLevel(levels);

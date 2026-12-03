@@ -4,6 +4,7 @@ import { BookOpen, ChevronDown, ChevronRight, ClipboardList, Clock, Crosshair, D
 import imageSources from '../../data/kibo-image-sources.json'
 import KiboFilters from '../components/KiboFilters.astro'
 import KiboHabitat from '../components/KiboHabitat.astro'
+import { kiboSortLabels } from '../lib/kibo-sort'
 import '../styles/kibo.css'
 
 const pageTitle = 'アズールプロミリア キボ図鑑'
@@ -50,7 +51,20 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
         <KiboFilters />
       </div>
       <section aria-label="キボ一覧">
-        <div id="count" role="status" aria-live="polite" tabindex="-1"></div>
+        <div class="kibo-results-toolbar">
+          <div id="count" role="status" aria-live="polite" tabindex="-1"></div>
+          <div class="kibo-sort-control">
+            <label for="kibo-sort">並び替え</label>
+            <div class="kibo-sort-field">
+              <span id="kibo-sort-label" aria-hidden="true">{kiboSortLabels.number}</span>
+              <ChevronDown size={16} aria-hidden="true" />
+              <select id="kibo-sort" disabled>
+                {Object.entries(kiboSortLabels).map(([order, label]) => <option value={order}>{label}</option>)}
+                <optgroup id="kibo-numeric-sorts" label="数値で並び替え" hidden></optgroup>
+              </select>
+            </div>
+          </div>
+        </div>
         <ul id="kibo-list" data-portrait-sources={JSON.stringify(portraitSources)}></ul>
         <div class="message" id="message">読み込み中…</div>
         <button id="retry" type="button" hidden>再読み込み</button>

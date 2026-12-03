@@ -9,7 +9,10 @@ export type KiboHeading = {
   type: string | null;
 };
 
-export function kiboHeading({ number, name, elements, type }: KiboHeading) {
+export function kiboHeading(
+  { number, name, elements, type }: KiboHeading,
+  sortBadge: HTMLElement,
+) {
   const heading = element("div", "kibo-heading");
   const identity = element("div", "kibo-identity");
   identity.append(element("h2", undefined, name));
@@ -18,6 +21,7 @@ export function kiboHeading({ number, name, elements, type }: KiboHeading) {
   for (const value of elements)
     icons.append(kiboElementIcon(value, `${value}属性`));
   if (elements.length) identity.append(icons);
+  identity.append(sortBadge);
   const meta = element("div", "kibo-meta");
   if (number)
     meta.append(element("span", "number", `No. ${formatKiboNumber(number)}`));
