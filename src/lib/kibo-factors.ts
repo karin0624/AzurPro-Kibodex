@@ -1,18 +1,130 @@
 import type { Database } from "sql.js";
 import { element } from "./dom";
-import { normalizeSearchText } from "./kibo";
 import { setupKiboCardTabs } from "./kibo-card-tabs";
+import { sameFilterValues } from "./kibo-search";
+
+export const factorKinds = ["innate", "shiny"] as const;
+export type KiboFactorKind = (typeof factorKinds)[number];
+export const factorKindLabels = {
+  innate: "先天因子",
+  shiny: "輝く因子",
+} as const;
+export const factorRanks = [
+  { rarity: 5, label: "卓越" },
+  { rarity: 4, label: "優良" },
+  { rarity: 3, label: "普通" },
+] as const;
+export const factorComparisons = ["以上", "一致", "以下"] as const;
+type FactorComparison = (typeof factorComparisons)[number];
+export const defaultFactorComparison = "一致";
 
 type KiboFactor = {
   name: string;
+  family: string;
   rarity: number;
   description: string;
 };
 
-export type KiboFactors = {
-  innate: KiboFactor[];
-  shiny: KiboFactor[];
+export type KiboFactors = Record<KiboFactorKind, KiboFactor[]>;
+
+type KiboFactorOption = {
+  name: string;
+  description: string;
+  ranked: boolean;
 };
+export type KiboFactorOptions = Record<KiboFactorKind, KiboFactorOption[]>;
+
+export type KiboFactorFilter = {
+  name: string;
+  rank?: { rarity: number; comparison: FactorComparison };
+};
+export type KiboFactorFilters = Record<KiboFactorKind, KiboFactorFilter[]>;
+type FactorRank = NonNullable<KiboFactorFilter["rank"]>;
+
+const factorParams = { innate: "innateFactor", shiny: "shinyFactor" } as const;
+
+export function formatFactorRank({ rarity, comparison }: FactorRank) {
+  const label = factorRanks.find((rank) => rank.rarity === rarity)?.label;
+  return `${label ?? rarity}${comparison === "一致" ? "に一致" : comparison}`;
+}
+
+export function hasFactorFilters(filters: KiboFactorFilters) {
+  return filters.innate.length > 0 || filters.shiny.length > 0;
+}
+
+export function sameFactorCriterion(a: KiboFactorFilter, b: KiboFactorFilter) {
+  return (
+    a.name === b.name &&
+    a.rank?.rarity === b.rank?.rarity &&
+    a.rank?.comparison === b.rank?.comparison
+  );
+}
+
+export function sameFactorFilters(a: KiboFactorFilters, b: KiboFactorFilters) {
+  return factorKinds.every((kind) => {
+    const previous = a[kind];
+    const next = b[kind];
+    return (
+      previous.length === next.length &&
+      previous.every((filter, index) =>
+        sameFactorCriterion(filter, next[index]),
+      )
+    );
+  });
+}
+
+export function writeFactorParams(
+  params: URLSearchParams,
+  filters: KiboFactorFilters,
+) {
+  params.delete("factorQuery");
+  for (const kind of factorKinds) {
+    const key = factorParams[kind];
+    const values = filters[kind].map(({ name, rank }) =>
+      rank ? JSON.stringify([name, rank.rarity, rank.comparison]) : name,
+    );
+    if (sameFilterValues(params.getAll(key), values)) continue;
+    params.delete(key);
+    for (const value of values) params.append(key, value);
+  }
+}
+
+export function readFactorParams(
+  params: URLSearchParams,
+  options: KiboFactorOptions,
+): KiboFactorFilters {
+  const filters: KiboFactorFilters = { innate: [], shiny: [] };
+  for (const kind of factorKinds) {
+    const available = new Map(
+      options[kind].map((option) => [option.name, option]),
+    );
+    const selected = new Map<string, KiboFactorFilter>();
+    for (const value of params.getAll(factorParams[kind])) {
+      if (available.has(value)) {
+        selected.set(value, { name: value });
+        continue;
+      }
+      if (kind !== "innate") continue;
+      let decoded: unknown;
+      try {
+        decoded = JSON.parse(value);
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(decoded) || decoded.length !== 3) continue;
+      const [name, rawRarity, rawComparison] = decoded;
+      const rank = factorRanks.find(({ rarity }) => rarity === rawRarity);
+      const comparison = factorComparisons.find(
+        (value) => value === rawComparison,
+      );
+      if (available.get(name)?.ranked && rank && comparison) {
+        selected.set(name, { name, rank: { rarity: rank.rarity, comparison } });
+      }
+    }
+    filters[kind] = [...selected.values()];
+  }
+  return filters;
+}
 
 export function loadKiboFactors(db: Database) {
   const byKibo = new Map<string, KiboFactors>();
@@ -41,10 +153,61 @@ export function loadKiboFactors(db: Database) {
       throw new Error("因子データが不正です");
     }
     const factors = byKibo.get(gameId) ?? { innate: [], shiny: [] };
-    factors[kind].push({ name, rarity, description });
+    const family =
+      kind === "innate" ? name.replace(/・(?:卓越|優良|普通)$/u, "") : name;
+    factors[kind].push({ name, family, rarity, description });
     byKibo.set(gameId, factors);
   }
   return byKibo;
+}
+
+export function kiboFactorOptions(kibos: (KiboFactors | undefined)[]) {
+  const options: KiboFactorOptions = { innate: [], shiny: [] };
+  for (const kind of factorKinds) {
+    const distinct = new Map<string, KiboFactor>();
+    for (const kibo of kibos) {
+      for (const factor of kibo?.[kind] ?? [])
+        distinct.set(factor.name, factor);
+    }
+    const byFamily = Map.groupBy(distinct.values(), ({ family }) => family);
+    options[kind] = Array.from(byFamily, ([name, factors]) => ({
+      name,
+      ranked: factors.some((factor) => factor.name !== name),
+      description: factors
+        .toSorted((a, b) => b.rarity - a.rarity)
+        .map((factor) =>
+          factor.name === name
+            ? factor.description
+            : `${factor.name.slice(name.length + 1)}：${factor.description}`,
+        )
+        .join("\n"),
+    })).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  }
+  return options;
+}
+
+function matchesRank(rarity: number, rank: FactorRank) {
+  if (rank.comparison === "以上") return rarity >= rank.rarity;
+  if (rank.comparison === "以下") return rarity <= rank.rarity;
+  return rarity === rank.rarity;
+}
+
+function filterFactors(list: KiboFactor[], filters: KiboFactorFilter[]) {
+  if (!filters.length) return list;
+  const highest = new Map<string, number>();
+  for (const { family, rarity } of list) {
+    highest.set(family, Math.max(rarity, highest.get(family) ?? rarity));
+  }
+  const selections = new Map(filters.map((filter) => [filter.name, filter]));
+  return list.filter(({ family, rarity }) => {
+    const filter = selections.get(family);
+    return (
+      filter &&
+      (!filter.rank ||
+        (matchesRank(highest.get(family) ?? rarity, filter.rank) &&
+          matchesRank(rarity, filter.rank)))
+    );
+  });
 }
 
 function factorRow({ name, rarity, description }: KiboFactor) {
@@ -64,46 +227,47 @@ export function setupKiboFactors(
   factors: KiboFactors,
   index: number,
 ) {
-  const lists = [factors.innate, factors.shiny];
-  const emptyMessages = ["先天因子なし", "輝く因子なし"];
-  let query = "";
-  let shown = lists;
+  const shown = { ...factors };
+  let previous: KiboFactorFilters | undefined;
+  let matches = true;
   const { panels, selectTab } = setupKiboCardTabs(
     details,
     `kibo-${index}-factor`,
     (panel, selected) => {
-      const matches = shown[selected];
-      if (!matches.length) {
-        const message = lists[selected].length
+      const kind = factorKinds[selected];
+      const visible = shown[kind];
+      if (!visible.length) {
+        const message = factors[kind].length
           ? "該当する因子はありません"
-          : emptyMessages[selected];
+          : `${factorKindLabels[kind]}なし`;
         panel.append(element("p", "kibo-factor-empty", message));
         return;
       }
       const rows = element("ul", "kibo-factor-rows");
-      rows.append(...matches.map(factorRow));
+      rows.append(...visible.map(factorRow));
       panel.append(rows);
     },
   );
   details.hidden = false;
 
-  return function applyFactorFilter(nextQuery: string) {
-    if (nextQuery !== query) {
-      query = nextQuery;
-      shown = query
-        ? lists.map((list) =>
-            list.filter(
-              ({ name, description }) =>
-                normalizeSearchText(name).includes(query) ||
-                normalizeSearchText(description).includes(query),
-            ),
-          )
-        : lists;
-      const firstMatch = query ? shown.findIndex((list) => list.length) : -1;
-      for (const panel of panels) panel.replaceChildren();
-      details.open = firstMatch >= 0;
-      selectTab(Math.max(0, firstMatch));
+  return function applyFactorFilters(filters: KiboFactorFilters) {
+    if (previous === filters) return matches;
+    const active = hasFactorFilters(filters);
+    if (!previous && !active) {
+      previous = filters;
+      return true;
     }
-    return !query || shown.some((list) => list.length > 0);
+    previous = filters;
+    for (const [index, kind] of factorKinds.entries()) {
+      const visible = filterFactors(factors[kind], filters[kind]);
+      if (visible !== shown[kind]) panels[index].replaceChildren();
+      shown[kind] = visible;
+    }
+    matches = factorKinds.every(
+      (kind) => !filters[kind].length || shown[kind].length > 0,
+    );
+    details.open = active && matches;
+    selectTab(filters.innate.length || !filters.shiny.length ? 0 : 1);
+    return matches;
   };
 }

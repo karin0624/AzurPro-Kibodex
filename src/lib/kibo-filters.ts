@@ -5,6 +5,16 @@ import {
   requireElement,
 } from "./dom";
 import { kiboElementIcon } from "./kibo-element-icon";
+import { setupFactorFilterControls } from "./kibo-factor-filter-controls";
+import {
+  factorKindLabels,
+  factorKinds,
+  formatFactorRank,
+  type KiboFactorKind,
+  type KiboFactorOptions,
+  readFactorParams,
+  writeFactorParams,
+} from "./kibo-factors";
 import {
   defaultGrowthStageComparison,
   defaultSelectionMode,
@@ -53,7 +63,6 @@ export const filterControls = {
       ],
     },
     { key: "type", title: "タイプ", options: "types" },
-    { key: "factorQuery", title: "因子", placeholder: "因子名・効果で検索" },
   ],
 } as const;
 
@@ -158,6 +167,7 @@ export function writeKiboFilterParams(
   } else {
     params.delete("growthStageComparison");
   }
+  writeFactorParams(params, filters.factors);
 }
 
 function chip(
@@ -223,16 +233,13 @@ function summaryGroup(
 }
 
 export function setupKiboFilters(
-  options: KiboFilterOptions,
+  options: KiboFilterOptions & { factors: KiboFactorOptions },
   onApply: (filters: KiboFilters) => void,
 ) {
   const dialog = requireElement<HTMLDialogElement>("#kibo-filter-dialog");
   const open = requireElement<HTMLButtonElement>("#kibo-filters-open");
   const form = requireElement<HTMLFormElement>("#kibo-filter-form");
-  const factorQuery = requireElement<HTMLInputElement>(
-    "#kibo-filter-factorQuery",
-    form,
-  );
+  const factorEditor = setupFactorFilterControls(dialog, options.factors);
   const growthStage = requireElement<HTMLSelectElement>(
     "#kibo-filter-growthStage",
     form,
@@ -337,21 +344,30 @@ export function setupKiboFilters(
   }
 
   function removeCriterion(
-    key: (typeof summaryOrder)[number]["key"],
+    key: (typeof summaryOrder)[number]["key"] | KiboFactorKind,
     value: string,
-    trigger: HTMLButtonElement,
   ) {
-    const index = Array.from(activeList.querySelectorAll("button")).indexOf(
-      trigger,
-    );
+    if (key === "innate" || key === "shiny") {
+      const selected = applied.factors[key];
+      const criterion = selected.find(({ name }) => name === value);
+      if (criterion) factorEditor.clear(key, criterion);
+      commit({
+        ...applied,
+        factors: {
+          ...applied.factors,
+          [key]: selected.filter(({ name }) => name !== value),
+        },
+      });
+      return;
+    }
     const criterion = applied[key];
     if (typeof criterion === "string") {
-      const field = requireElement<HTMLInputElement | HTMLSelectElement>(
+      const field = requireElement<HTMLSelectElement>(
         `#kibo-filter-${key}`,
         form,
       );
       const clearDraft =
-        field.value.trim() === value &&
+        field.value === value &&
         (key !== "growthStage" ||
           growthStageComparison.value === applied.growthStageComparison);
       if (clearDraft) field.value = "";
@@ -395,6 +411,17 @@ export function setupKiboFilters(
         },
       });
     }
+  }
+
+  function removeAndFocus(
+    key: Parameters<typeof removeCriterion>[0],
+    value: string,
+    trigger: HTMLButtonElement,
+  ) {
+    const index = Array.from(activeList.querySelectorAll("button")).indexOf(
+      trigger,
+    );
+    removeCriterion(key, value);
     const buttons = activeList.querySelectorAll("button");
     (buttons[Math.min(index, buttons.length - 1)] ?? open).focus();
   }
@@ -419,7 +446,7 @@ export function setupKiboFilters(
         }
         groups.push(
           summaryGroup(title, [{ value: label }], (_, button) =>
-            removeCriterion(key, criterion, button),
+            removeAndFocus(key, criterion, button),
           ),
         );
       } else {
@@ -454,11 +481,27 @@ export function setupKiboFilters(
           summaryGroup(
             title,
             summaryValues,
-            (value, button) => removeCriterion(key, value, button),
+            (value, button) => removeAndFocus(key, value, button),
             criterion.mode,
           ),
         );
       }
+    }
+    for (const kind of factorKinds) {
+      const selected = filters.factors[kind];
+      if (!selected.length) continue;
+      groups.push(
+        summaryGroup(
+          factorKindLabels[kind],
+          selected.map(({ name, rank }) => ({
+            value: name,
+            label: rank ? `${name} 最高等級が${formatFactorRank(rank)}` : name,
+            removeLabel: rank ? `${name} ${formatFactorRank(rank)}` : name,
+          })),
+          (value, button) => removeAndFocus(kind, value, button),
+          "or",
+        ),
+      );
     }
     activeList.replaceChildren(...groups);
     summary.hidden = groups.length === 0;
@@ -494,18 +537,19 @@ export function setupKiboFilters(
       } else filters[key] = { values: values.getAll(key).map(String), mode };
     }
     for (const { key } of filterControls.fields) {
-      filters[key] = String(values.get(key) ?? "").trim();
+      filters[key] = String(values.get(key) ?? "");
     }
     const comparison = values.get("growthStageComparison");
     filters.growthStageComparison =
       growthStageComparisons.find((option) => option === comparison) ??
       defaultGrowthStageComparison;
+    filters.factors = factorEditor.read();
     return filters;
   }
 
   function restoreFilters(params: URLSearchParams) {
     form.reset();
-    factorQuery.value = params.get("factorQuery") ?? "";
+    factorEditor.restore(readFactorParams(params, options.factors));
     for (const { key } of selections) {
       const values = new Set(params.getAll(key));
       const manual = isSkillFilter(key) ? manualSkillTags.get(key) : undefined;
@@ -545,6 +589,7 @@ export function setupKiboFilters(
   });
   form.addEventListener("reset", () => {
     growthStageComparison.disabled = true;
+    factorEditor.restore({ innate: [], shiny: [] });
     for (const { key } of filterControls.skills) {
       manualSkillTags.get(key)?.clear();
       skillEditors.get(key)?.restore([]);

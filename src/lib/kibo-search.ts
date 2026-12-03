@@ -1,4 +1,5 @@
 import { kiboElements, kiboJobs, matchesKiboName } from "./kibo.ts";
+import type { KiboFactorFilters } from "./kibo-factors.ts";
 import {
   type SkillValue,
   type SkillValueMetric,
@@ -83,7 +84,7 @@ export type KiboFilters = {
   rideable: string;
   starColor: string;
   type: string;
-  factorQuery: string;
+  factors: KiboFactorFilters;
   battleEffects: KiboSkillSelection;
   fightEffects: KiboSkillSelection;
 };
@@ -245,7 +246,7 @@ export function emptyKiboFilters(): KiboFilters {
     rideable: "",
     starColor: "",
     type: "",
-    factorQuery: "",
+    factors: { innate: [], shiny: [] },
     battleEffects: { values: [], mode: defaultSelectionMode },
     fightEffects: { values: [], mode: defaultSelectionMode },
   };

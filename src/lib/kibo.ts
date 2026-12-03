@@ -22,8 +22,8 @@ export const kiboJobs = {
   11: "鍛造",
 } as const;
 
-export function normalizeSearchText(text: string): string {
-  return text
+export function normalizeKiboName(name: string): string {
+  return name
     .normalize("NFKC")
     .trim()
     .toLowerCase()
@@ -33,7 +33,7 @@ export function normalizeSearchText(text: string): string {
 }
 
 export function matchesKiboName(name: string, query: string): boolean {
-  return normalizeSearchText(name).includes(normalizeSearchText(query));
+  return normalizeKiboName(name).includes(normalizeKiboName(query));
 }
 
 export function formatKiboNumber(number: string): string {

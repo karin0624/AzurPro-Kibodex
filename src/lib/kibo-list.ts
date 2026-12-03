@@ -1,15 +1,17 @@
 import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { element, requireElement } from "./dom";
-import { normalizeSearchText } from "./kibo";
 import {
   type KiboEvolutionNode,
   type KiboEvolutionStep,
   kiboEvolution,
 } from "./kibo-evolution";
 import {
+  hasFactorFilters,
   type KiboFactors,
+  kiboFactorOptions,
   loadKiboFactors,
+  sameFactorFilters,
   setupKiboFactors,
 } from "./kibo-factors";
 import {
@@ -53,9 +55,6 @@ const message = requireElement("#message");
 const template = requireElement<HTMLTemplateElement>("#kibo-card");
 const portraitSources = new Map<string, string>(
   JSON.parse(list.dataset.portraitSources ?? "[]"),
-);
-const basicFilterFields = filterControls.fields.filter(
-  ({ key }) => key !== "factorQuery",
 );
 const baseUrl = new URL(
   import.meta.env.BASE_URL.replace(/\/?$/, "/"),
@@ -156,7 +155,7 @@ function createCard(
     kibo,
     index,
   );
-  const applyFactorFilter =
+  const applyFactorFilters =
     kibo.factors &&
     setupKiboFactors(
       requireElement<HTMLDetailsElement>(".kibo-factors", card),
@@ -170,7 +169,7 @@ function createCard(
     basic.open = hasBasicFilters;
     applySkillFilters(filters);
   }
-  return { card, applyFilters, applyFactorFilter };
+  return { card, applyFilters, applyFactorFilters };
 }
 
 function filterKibo() {
@@ -178,13 +177,13 @@ function filterKibo() {
   if (!kibos) return;
   const hasBasicFilters =
     filterControls.groups.some(({ key }) => filters[key].values.length > 0) ||
-    basicFilterFields.some(({ key }) => filters[key] !== "");
-  const factorQuery = normalizeSearchText(filters.factorQuery);
+    filterControls.fields.some(({ key }) => filters[key] !== "");
+  const filterByFactors = hasFactorFilters(filters.factors);
   let matches = 0;
   for (const kibo of kibos) {
     const visible =
       matchesKibo(kibo, search.value, filters) &&
-      (kibo.applyFactorFilter?.(factorQuery) ?? !factorQuery);
+      (kibo.applyFactorFilters?.(filters.factors) ?? !filterByFactors);
     kibo.card.hidden = !visible;
     if (visible) {
       kibo.applyFilters(hasBasicFilters);
@@ -217,7 +216,7 @@ function criteriaChanged(next: KiboFilters) {
         (criterion.values.length > 1 && previous.mode !== criterion.mode)
       );
     }) ||
-    basicFilterFields.some(({ key }) => next[key] !== filters[key]) ||
+    filterControls.fields.some(({ key }) => next[key] !== filters[key]) ||
     (next.growthStage !== "" &&
       next.growthStageComparison !== filters.growthStageComparison)
   );
@@ -225,7 +224,9 @@ function criteriaChanged(next: KiboFilters) {
 
 function updateFilters(next: KiboFilters) {
   if (criteriaChanged(next)) filterRevision++;
-  filters = next;
+  filters = sameFactorFilters(filters.factors, next.factors)
+    ? { ...next, factors: filters.factors }
+    : next;
   filterKibo();
 }
 
@@ -375,11 +376,17 @@ async function loadKibo() {
       db.close();
     }
     list.replaceChildren(...kibos.map(({ card }) => card));
-    restoreFilters = setupKiboFilters(kiboFilterOptions(kibos), (next) => {
-      endSearchEdit();
-      updateFilters(next);
-      updateSearchUrl((params) => writeKiboFilterParams(params, next));
-    });
+    restoreFilters = setupKiboFilters(
+      {
+        ...kiboFilterOptions(kibos),
+        factors: kiboFactorOptions(kibos.map(({ factors }) => factors)),
+      },
+      (next) => {
+        endSearchEdit();
+        updateFilters(next);
+        updateSearchUrl((params) => writeKiboFilterParams(params, next));
+      },
+    );
     updateFilters(restoreFilters(new URLSearchParams(location.search)));
   } catch {
     message.textContent = "図鑑を読み込めませんでした";
