@@ -1,6 +1,7 @@
 import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { element, requireElement } from "./dom";
+import { normalizeSearchText } from "./kibo";
 import {
   type KiboEvolutionNode,
   type KiboEvolutionStep,
@@ -52,6 +53,9 @@ const message = requireElement("#message");
 const template = requireElement<HTMLTemplateElement>("#kibo-card");
 const portraitSources = new Map<string, string>(
   JSON.parse(list.dataset.portraitSources ?? "[]"),
+);
+const basicFilterFields = filterControls.fields.filter(
+  ({ key }) => key !== "factorQuery",
 );
 const baseUrl = new URL(
   import.meta.env.BASE_URL.replace(/\/?$/, "/"),
@@ -152,13 +156,13 @@ function createCard(
     kibo,
     index,
   );
-  if (kibo.factors) {
+  const applyFactorFilter =
+    kibo.factors &&
     setupKiboFactors(
       requireElement<HTMLDetailsElement>(".kibo-factors", card),
       kibo.factors,
       index,
     );
-  }
   let lastFilterRevision = filterRevision;
   function applyFilters(hasBasicFilters: boolean) {
     if (lastFilterRevision === filterRevision) return;
@@ -166,7 +170,7 @@ function createCard(
     basic.open = hasBasicFilters;
     applySkillFilters(filters);
   }
-  return { card, applyFilters };
+  return { card, applyFilters, applyFactorFilter };
 }
 
 function filterKibo() {
@@ -174,10 +178,13 @@ function filterKibo() {
   if (!kibos) return;
   const hasBasicFilters =
     filterControls.groups.some(({ key }) => filters[key].values.length > 0) ||
-    filterControls.fields.some(({ key }) => filters[key] !== "");
+    basicFilterFields.some(({ key }) => filters[key] !== "");
+  const factorQuery = normalizeSearchText(filters.factorQuery);
   let matches = 0;
   for (const kibo of kibos) {
-    const visible = matchesKibo(kibo, search.value, filters);
+    const visible =
+      matchesKibo(kibo, search.value, filters) &&
+      (kibo.applyFactorFilter?.(factorQuery) ?? !factorQuery);
     kibo.card.hidden = !visible;
     if (visible) {
       kibo.applyFilters(hasBasicFilters);
@@ -210,7 +217,7 @@ function criteriaChanged(next: KiboFilters) {
         (criterion.values.length > 1 && previous.mode !== criterion.mode)
       );
     }) ||
-    filterControls.fields.some(({ key }) => next[key] !== filters[key]) ||
+    basicFilterFields.some(({ key }) => next[key] !== filters[key]) ||
     (next.growthStage !== "" &&
       next.growthStageComparison !== filters.growthStageComparison)
   );

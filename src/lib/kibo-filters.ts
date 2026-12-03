@@ -53,6 +53,7 @@ export const filterControls = {
       ],
     },
     { key: "type", title: "タイプ", options: "types" },
+    { key: "factorQuery", title: "因子", placeholder: "因子名・効果で検索" },
   ],
 } as const;
 
@@ -228,6 +229,10 @@ export function setupKiboFilters(
   const dialog = requireElement<HTMLDialogElement>("#kibo-filter-dialog");
   const open = requireElement<HTMLButtonElement>("#kibo-filters-open");
   const form = requireElement<HTMLFormElement>("#kibo-filter-form");
+  const factorQuery = requireElement<HTMLInputElement>(
+    "#kibo-filter-factorQuery",
+    form,
+  );
   const growthStage = requireElement<HTMLSelectElement>(
     "#kibo-filter-growthStage",
     form,
@@ -341,15 +346,15 @@ export function setupKiboFilters(
     );
     const criterion = applied[key];
     if (typeof criterion === "string") {
-      const select =
-        key === "growthStage"
-          ? growthStage
-          : requireElement<HTMLSelectElement>(`#kibo-filter-${key}`, form);
+      const field = requireElement<HTMLInputElement | HTMLSelectElement>(
+        `#kibo-filter-${key}`,
+        form,
+      );
       const clearDraft =
-        select.value === value &&
+        field.value.trim() === value &&
         (key !== "growthStage" ||
           growthStageComparison.value === applied.growthStageComparison);
-      if (clearDraft) select.value = "";
+      if (clearDraft) field.value = "";
 
       const remaining = { ...applied, [key]: "" };
       if (key === "growthStage") {
@@ -489,7 +494,7 @@ export function setupKiboFilters(
       } else filters[key] = { values: values.getAll(key).map(String), mode };
     }
     for (const { key } of filterControls.fields) {
-      filters[key] = String(values.get(key) ?? "");
+      filters[key] = String(values.get(key) ?? "").trim();
     }
     const comparison = values.get("growthStageComparison");
     filters.growthStageComparison =
@@ -500,6 +505,7 @@ export function setupKiboFilters(
 
   function restoreFilters(params: URLSearchParams) {
     form.reset();
+    factorQuery.value = params.get("factorQuery") ?? "";
     for (const { key } of selections) {
       const values = new Set(params.getAll(key));
       const manual = isSkillFilter(key) ? manualSkillTags.get(key) : undefined;

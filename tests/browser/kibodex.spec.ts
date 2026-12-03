@@ -794,6 +794,100 @@ test("カードごとに輝く因子へ切り替えて、固有の因子や空�
   ).toBeVisible();
 });
 
+test("因子名で絞り込み、キボ名検索と組み合わせてURLから復元できる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("./");
+  const initialUrl = page.url();
+  const kiboName = page.getByRole("searchbox", { name: "キボの名前で検索" });
+  const open = page.getByRole("button", { name: "絞り込み" });
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const factor = dialog.getByLabel("因子", { exact: true });
+  const apply = dialog.getByRole("button", { name: "検索", exact: true });
+  const applied = page.getByRole("list", { name: "検索条件" });
+  const remove = applied.getByRole("button", { name: "因子「快活」を解除" });
+  const leaf = kiboCard(page, "リーフォ");
+  const snow = kiboCard(page, "シュネルフ");
+  const innate = leaf.getByRole("tabpanel", { name: "先天因子", exact: true });
+  const names = innate.locator("summary");
+  const matches = [
+    "快活・卓越 レアリティ 5",
+    "快活・優良 レアリティ 4",
+    "快活・普通 レアリティ 3",
+  ];
+
+  await open.click();
+  await expect(factor).toHaveAttribute("placeholder", "因子名・効果で検索");
+  await factor.fill("快活");
+  await apply.click();
+  await expect(remove).toBeVisible();
+  await expect(innate).toBeVisible();
+  await expect(names).toHaveText(matches);
+  await expect(snow).toBeHidden();
+  const factorUrl = page.url();
+
+  await kiboName.fill("シュネルフ");
+  await expect(page.getByText("該当するキボはいません")).toBeVisible();
+  await remove.click();
+  await expect(applied).toBeHidden();
+  await expect(kiboName).toHaveValue("シュネルフ");
+  await expect(snow).toBeVisible();
+
+  await page.goBack();
+  await expect(remove).toBeVisible();
+  await expect(page.getByText("該当するキボはいません")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(factorUrl);
+  await page.reload();
+  await expect(names).toHaveText(matches);
+  await open.click();
+  await expect(factor).toHaveValue("快活");
+  await dialog.getByRole("button", { name: "閉じる" }).click();
+  await page.getByRole("button", { name: "リセット", exact: true }).click();
+  await expect(page).toHaveURL(initialUrl);
+  await expect(snow).toBeVisible();
+  await expect(applied).toBeHidden();
+  await leaf.getByText("因子", { exact: true }).click();
+  await expect(names).toHaveCount(6);
+});
+
+test("因子の効果で絞り込み、該当する先天因子と輝く因子を確認できる", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "絞り込み" }).click();
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  await dialog.getByLabel("因子", { exact: true }).fill("会心ダメージが");
+  await dialog.getByRole("button", { name: "検索", exact: true }).click();
+
+  const leaf = kiboCard(page, "リーフォ");
+  await expect(
+    leaf
+      .getByRole("tabpanel", { name: "先天因子", exact: true })
+      .locator("summary"),
+  ).toHaveText([
+    "明朗・卓越 レアリティ 5",
+    "明朗・優良 レアリティ 4",
+    "明朗・普通 レアリティ 3",
+  ]);
+  const snow = kiboCard(page, "シュネルフ");
+  const snowShiny = snow.getByRole("tabpanel", {
+    name: "輝く因子",
+    exact: true,
+  });
+  await expect(snowShiny.locator("summary")).toHaveText(["幸運 レアリティ 6"]);
+  await snowShiny.locator("summary").click();
+  await expect(snowShiny.getByText(/会心ダメージが55%増加する/)).toBeVisible();
+
+  await leaf.getByRole("tab", { name: "輝く因子", exact: true }).click();
+  await expect(
+    leaf
+      .getByRole("tabpanel", { name: "輝く因子", exact: true })
+      .locator("summary"),
+  ).toHaveText(["幸運 レアリティ 6"]);
+});
+
 test("キボファイトのHP回復は回復対象で絞り込めて、一致した効果がわかる", async ({
   page,
 }) => {
