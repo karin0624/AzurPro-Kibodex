@@ -1,4 +1,11 @@
-import { kiboElements, kiboJobs, matchesKiboName } from "./kibo.ts";
+import {
+  formatKiboNumber,
+  kiboElements,
+  kiboJobs,
+  kiboNumberCharacters,
+  matchesKiboName,
+  normalizeKiboName,
+} from "./kibo.ts";
 import type { KiboFactorFilters } from "./kibo-factors.ts";
 import {
   type SkillValue,
@@ -226,6 +233,7 @@ export type KiboFilterOptions = {
 };
 
 export type KiboSearchEntry = {
+  number: string;
   names: string[];
   elements: string[];
   jobs: string[];
@@ -405,13 +413,25 @@ function matchesEffects(skills: KiboSkill[], selection: KiboSkillSelection) {
   );
 }
 
+function matchesKiboQuery({ number, names }: KiboSearchEntry, query: string) {
+  const normalized = normalizeKiboName(query);
+  if (!normalized) return true;
+  const numberQuery = normalized.match(kiboNumberCharacters)?.join("") ?? "";
+  const nameQuery = normalized.replace(kiboNumberCharacters, "").trim();
+  return (
+    (numberQuery !== "" &&
+      formatKiboNumber(number).toLowerCase().includes(numberQuery)) ||
+    (nameQuery !== "" && names.some((name) => matchesKiboName(name, nameQuery)))
+  );
+}
+
 export function matchesKibo(
   kibo: KiboSearchEntry,
   query: string,
   filters: KiboFilters,
 ) {
   return (
-    kibo.names.some((name) => matchesKiboName(name, query)) &&
+    matchesKiboQuery(kibo, query) &&
     matchesSelection(kibo.elements, filters.elements) &&
     matchesSelection(kibo.jobs, filters.jobs) &&
     matchesGrowthStage(kibo.growthStage, filters) &&

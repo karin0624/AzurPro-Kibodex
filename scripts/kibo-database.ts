@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { kiboNumberCharacters, normalizeKiboName } from "../src/lib/kibo.ts";
 
 const whitespace =
   "char(9,10,11,12,13,32,133,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279)";
@@ -35,6 +36,22 @@ export function validateDatabaseText(db: DatabaseSync) {
         throw new Error(
           `${table}.${column} に空白の文字列があります（${key} ${blank[key]}）。`,
         );
+      if (
+        table === "kibo" &&
+        (column === "name_ja" || column === "name_zh_cn")
+      ) {
+        for (const { game_id, name } of db
+          .prepare(`SELECT game_id, ${column} AS name FROM kibo`)
+          .iterate()) {
+          if (
+            typeof name === "string" &&
+            normalizeKiboName(name).search(kiboNumberCharacters) !== -1
+          )
+            throw new Error(
+              `kibo.${column} のキボ名は検索用に正規化すると英数字を含みます（ゲームID ${game_id}、名前 ${JSON.stringify(name)}）。`,
+            );
+        }
+      }
       if (!jsonFields.includes(column)) continue;
       const blankJson = db
         .prepare(`

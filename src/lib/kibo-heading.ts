@@ -19,7 +19,8 @@ export function kiboHeading({ number, name, elements, type }: KiboHeading) {
     icons.append(kiboElementIcon(value, `${value}属性`));
   if (elements.length) identity.append(icons);
   const meta = element("div", "kibo-meta");
-  if (number) meta.append(element("span", "number", formatKiboNumber(number)));
+  if (number)
+    meta.append(element("span", "number", `No. ${formatKiboNumber(number)}`));
   if (type) {
     const kind = element("span", "kibo-type");
     kind.dataset.trait = type;

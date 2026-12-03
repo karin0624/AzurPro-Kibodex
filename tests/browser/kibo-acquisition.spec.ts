@@ -5,7 +5,9 @@ test("カードでタマゴの実画像、同名を見分ける説明、孵化�
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("./");
-  const search = page.getByRole("searchbox", { name: "キボの名前で検索" });
+  const search = page.getByRole("searchbox", {
+    name: "キボの名前・図鑑Noで検索",
+  });
   await search.fill("ドラフィ");
   const card = page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name: "ドラフィ", exact: true }),

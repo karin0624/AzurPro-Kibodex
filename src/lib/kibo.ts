@@ -22,6 +22,8 @@ export const kiboJobs = {
   11: "鍛造",
 } as const;
 
+export const kiboNumberCharacters = /[a-z0-9]/gu;
+
 export function normalizeKiboName(name: string): string {
   return name
     .normalize("NFKC")
@@ -37,5 +39,5 @@ export function matchesKiboName(name: string, query: string): boolean {
 }
 
 export function formatKiboNumber(number: string): string {
-  return number ? `No. ${number.replace(/^0+(?=\d)/u, "")}` : "";
+  return number.replace(/^0+(?=\d)/u, "");
 }
