@@ -10,7 +10,9 @@ function kiboCard(page: Page, name: string) {
 }
 
 async function findHabitat(page: Page, name: string) {
-  const search = page.getByRole("searchbox", { name: "キボの名前で検索" });
+  const search = page.getByRole("searchbox", {
+    name: "キボの名前・図鑑Noで検索",
+  });
   await search.fill(name);
   const card = kiboCard(page, name);
   await card.getByText("入手方法", { exact: true }).click();
@@ -545,7 +547,7 @@ test("データが欠けたカードは収録済みの項目だけを表示す�
   await page.route("kibo.sqlite", (route) => route.fulfill({ body }));
   await page.goto("./");
   await page
-    .getByRole("searchbox", { name: "キボの名前で検索" })
+    .getByRole("searchbox", { name: "キボの名前・図鑑Noで検索" })
     .fill("リーフォ");
   const card = kiboCard(page, "リーフォ");
   await expect(card.getByRole("heading", { name: "リーフォ" })).toBeVisible();

@@ -26,6 +26,7 @@ test("検索欄が空なら名前で絞り込まない", () => {
 });
 
 const kibo: KiboSearchEntry = {
+  number: "012A",
   names: ["キャベッコ", "苗鸡"],
   elements: ["木"],
   jobs: ["畑仕事", "世話"],
@@ -36,6 +37,14 @@ const kibo: KiboSearchEntry = {
   battleSkills: [],
   fightSkills: [],
 };
+
+test("表示される図鑑Noの一部で全角・半角を問わず検索できる", () => {
+  const filters = emptyKiboFilters();
+  for (const query of ["2", "２", "A", "ａ", "２Ａ"]) {
+    assert.equal(matchesKibo(kibo, query, filters), true, query);
+  }
+  assert.equal(matchesKibo(kibo, "0", filters), false);
+});
 
 test("属性と職種それぞれのAND・ORを切り替えられる", () => {
   const filters = emptyKiboFilters();

@@ -261,7 +261,7 @@ function endSearchEdit() {
   lastSearchInput = -Infinity;
 }
 
-function updateNameSearch(replace = false) {
+function updateKiboSearch(replace = false) {
   filterKibo();
   return updateSearchUrl((params) => {
     if (search.value) params.set("q", search.value);
@@ -271,7 +271,7 @@ function updateNameSearch(replace = false) {
 
 function recordSearchInput() {
   const now = performance.now();
-  if (updateNameSearch(now - lastSearchInput < searchEditInterval)) {
+  if (updateKiboSearch(now - lastSearchInput < searchEditInterval)) {
     lastSearchInput = now;
   }
 }
@@ -423,7 +423,7 @@ search.addEventListener("keydown", (event) => {
 clear.addEventListener("click", () => {
   endSearchEdit();
   search.value = "";
-  updateNameSearch();
+  updateKiboSearch();
   search.focus();
 });
 retry.addEventListener("click", () => location.reload());

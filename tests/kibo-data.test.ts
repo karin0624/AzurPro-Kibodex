@@ -339,6 +339,33 @@ test("SQLiteの列とJSONで空白だけの文字列を拒む", () => {
   }
 });
 
+test("検索用に正規化すると英数字を含むキボ名を報告する", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE kibo (game_id TEXT PRIMARY KEY, number TEXT, name_ja TEXT, name_zh_cn TEXT);
+      INSERT INTO kibo VALUES ('500244', '004A', 'モーモ', '焰哞哞');
+    `);
+    validateDatabaseText(db);
+
+    const update = db.prepare("UPDATE kibo SET name_ja = ?, name_zh_cn = ?");
+    for (const [nameJa, nameZhCn, column, name] of [
+      ["モーモA", "焰哞哞", "name_ja", "モーモA"],
+      ["モーモ９", "焰哞哞", "name_ja", "モーモ９"],
+      ["モーモ", "焰哞哞9", "name_zh_cn", "焰哞哞9"],
+      ["モーモ", "焰哞哞Ａ", "name_zh_cn", "焰哞哞Ａ"],
+      ["モーモ", "焰哞哞①", "name_zh_cn", "焰哞哞①"],
+    ] as const) {
+      update.run(nameJa, nameZhCn);
+      assert.throws(() => validateDatabaseText(db), {
+        message: new RegExp(`kibo\\.${column} .*500244.*${name}`, "u"),
+      });
+    }
+  } finally {
+    db.close();
+  }
+});
+
 test("ガルティガーの戦闘とファイトにゲーム内の日本語スキル名が入る", () => {
   const db = new DatabaseSync(
     fileURLToPath(new URL("../public/kibo.sqlite", import.meta.url)),

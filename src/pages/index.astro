@@ -7,6 +7,7 @@ import KiboHabitat from '../components/KiboHabitat.astro'
 import '../styles/kibo.css'
 
 const pageTitle = 'アズールプロミリア キボ図鑑'
+const searchLabel = 'キボの名前・図鑑Noで検索'
 const elements = {
   火: ['huo', '#ff5f64'],
   風: ['feng', '#ff9434'],
@@ -42,7 +43,7 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
         <search class="search">
           <label class="search-field">
             <Search size={20} aria-hidden="true" />
-            <input id="kibo-search" type="search" aria-label="キボの名前で検索" placeholder="キボの名前で検索" autocomplete="off" />
+            <input id="kibo-search" type="search" aria-label={searchLabel} placeholder={searchLabel} autocomplete="off" />
           </label>
           <button id="clear" type="button" aria-label="検索をクリア" hidden><X size={18} aria-hidden="true" /></button>
         </search>
