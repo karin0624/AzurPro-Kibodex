@@ -708,6 +708,92 @@ test("スマートフォンで同じカードの基本情報と両モードの�
   await expect(card.getByRole("tablist")).toBeHidden();
 });
 
+test("スマートフォンでリーフォの先天因子をレアリティ順に確認できる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("./");
+  await page.getByRole("searchbox").fill("リーフォ");
+
+  const card = kiboCard(page, "リーフォ");
+  const innate = card.getByRole("tab", { name: "先天因子", exact: true });
+  const panel = card.getByRole("tabpanel", { name: "先天因子", exact: true });
+  const names = panel.locator("summary");
+  const effect = panel.getByText(
+    "戦闘開始後、味方全員の会心率が5%上昇する（効果時間：10秒）。",
+    { exact: true },
+  );
+  await expect(card.locator("details > summary")).toHaveText([
+    "基本情報",
+    "スキル",
+    "因子",
+  ]);
+  await expect(innate).toBeHidden();
+
+  await card.getByText("因子", { exact: true }).click();
+  await expect(innate).toHaveAttribute("aria-selected", "true");
+  await expect(card.getByRole("tab")).toHaveText(["先天因子", "輝く因子"]);
+  const order = [
+    "快活・卓越 レアリティ 5",
+    "明朗・卓越 レアリティ 5",
+    "快活・優良 レアリティ 4",
+    "明朗・優良 レアリティ 4",
+    "快活・普通 レアリティ 3",
+    "明朗・普通 レアリティ 3",
+  ];
+  await expect(names).toHaveCount(order.length);
+  for (const [index, name] of order.entries()) {
+    await expect(names.nth(index)).toHaveAccessibleName(name);
+  }
+  await expect(effect).toBeHidden();
+  await names.first().click();
+  await expect(effect).toBeVisible();
+});
+
+test("カードごとに輝く因子へ切り替えて、固有の因子や空の一覧を確認できる", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const cases = [
+    ["モーニャ", ["全能", "奇想天外"]],
+    ["ファイエル", ["迅速果断", "焦燥"]],
+  ] as const;
+  for (const [name, factors] of cases) {
+    const card = kiboCard(page, name);
+    await card.getByText("因子", { exact: true }).click();
+    await expect(
+      card.getByRole("tab", { name: "先天因子", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    await card.getByRole("tab", { name: "輝く因子", exact: true }).click();
+    const shiny = card.getByRole("tabpanel", { name: "輝く因子", exact: true });
+    for (const factor of factors) {
+      await expect(
+        shiny.locator("summary").filter({ hasText: `${factor} レアリティ` }),
+      ).toBeVisible();
+    }
+  }
+
+  const card = kiboCard(page, "キクギ");
+  await card.getByText("因子", { exact: true }).click();
+  await card
+    .getByRole("tab", { name: "先天因子", exact: true })
+    .press("ArrowRight");
+  await expect(
+    card.getByRole("tab", { name: "輝く因子", exact: true }),
+  ).toBeFocused();
+  await expect(
+    card
+      .getByRole("tabpanel", { name: "輝く因子", exact: true })
+      .getByText("輝く因子なし", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    kiboCard(page, "モーニャ").getByRole("tabpanel", {
+      name: "輝く因子",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
 test("キボファイトのHP回復は回復対象で絞り込めて、一致した効果がわかる", async ({
   page,
 }) => {

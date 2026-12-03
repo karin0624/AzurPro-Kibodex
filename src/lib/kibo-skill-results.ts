@@ -1,5 +1,6 @@
 import "../styles/kibo-skill-results.css";
 import { cloneKiboIcon, element } from "./dom";
+import { setupKiboCardTabs } from "./kibo-card-tabs";
 import {
   type KiboFilters,
   type KiboSearchEntry,
@@ -200,57 +201,23 @@ export function setupKiboSkills(
   index: number,
 ) {
   const skills = [kibo.battleSkills, kibo.fightSkills];
-  const tabs = details.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-  const panels = details.querySelectorAll<HTMLElement>('[role="tabpanel"]');
   const unfiltered: KiboSkillSelection = { values: [], mode: "and" };
   let selections = [unfiltered, unfiltered];
-  let selected = 0;
 
-  function showSkills() {
-    const panel = panels[selected];
-    if (!details.open || panel.hasChildNodes()) return;
-    const rows = element("ul", "skill-rows");
-    for (const skill of skills[selected])
-      rows.append(skillRow(skill, selections[selected]));
-    panel.append(
-      rows.childElementCount
-        ? rows
-        : element("p", "skill-empty", "スキル情報なし"),
-    );
-  }
-
-  function selectTab(next: number) {
-    selected = next;
-    for (const [i, tab] of tabs.entries()) {
-      tab.setAttribute("aria-selected", String(i === next));
-      tab.tabIndex = i === next ? 0 : -1;
-      panels[i].hidden = i !== next;
-    }
-    if (details.open && !panels[selected].hasChildNodes()) {
-      window.setTimeout(showSkills, 0);
-    }
-  }
-
-  for (const [i, tab] of tabs.entries()) {
-    const panel = panels[i];
-    tab.id = `kibo-${index}-skill-tab-${i}`;
-    panel.id = `kibo-${index}-skills-${i}`;
-    tab.setAttribute("aria-controls", panel.id);
-    panel.setAttribute("aria-labelledby", tab.id);
-    panel.tabIndex = 0;
-    tab.addEventListener("click", () => selectTab(i));
-    tab.addEventListener("keydown", (event) => {
-      const next = { ArrowLeft: 1 - i, ArrowRight: 1 - i, Home: 0, End: 1 }[
-        event.key
-      ];
-      if (next === undefined) return;
-      event.preventDefault();
-      selectTab(next);
-      tabs[next].focus();
-    });
-  }
-  selectTab(0);
-  details.addEventListener("toggle", showSkills);
+  const { panels, selectTab } = setupKiboCardTabs(
+    details,
+    `kibo-${index}-skill`,
+    (panel, selected) => {
+      const rows = element("ul", "skill-rows");
+      for (const skill of skills[selected])
+        rows.append(skillRow(skill, selections[selected]));
+      panel.append(
+        rows.childElementCount
+          ? rows
+          : element("p", "skill-empty", "スキル情報なし"),
+      );
+    },
+  );
 
   return function applySkillFilters({
     battleEffects,

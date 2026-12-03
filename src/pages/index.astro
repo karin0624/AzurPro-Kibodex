@@ -90,6 +90,15 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
           <div role="tabpanel"></div>
           <div role="tabpanel" hidden></div>
         </details>
+        <details class="kibo-factors" hidden>
+          <summary>因子<ChevronDown size={18} aria-hidden="true" /></summary>
+          <div role="tablist" aria-label="因子の種類">
+            <button type="button" role="tab">先天因子</button>
+            <button type="button" role="tab">輝く因子</button>
+          </div>
+          <div role="tabpanel"></div>
+          <div role="tabpanel" hidden></div>
+        </details>
       </li>
     </template>
     {Object.entries(elements).map(([name, [file, color]]) => (

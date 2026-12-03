@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   parseJapaneseNames,
   parseJapaneseSkillDescriptions,
+  parseJapaneseTexts,
   parseZhCnCatalog,
   parseZhCnDetail,
 } from "../scripts/scrape-kibo-zh-cn.ts";
@@ -33,6 +34,17 @@ test("星原档案室の通常個体と同名の特殊個体を番号で区別�
       ["012A", "苗鸡"],
     ],
   );
+});
+
+test("中国正式版の図鑑は確認済み資源番号と区別して基線の資源番号を使う", () => {
+  const { build } = parseZhCnCatalog(
+    catalog(
+      ["12"],
+      1,
+      "国服 PC 公测（基线客户端 1.0.0.30，资源 3217420） · 已核资源号 3325092",
+    ),
+  );
+  assert.equal(build, "3217420");
 });
 
 test("日本語版の個体名をゲームIDで読み、図鑑説明と他言語を区別する", () => {
@@ -216,17 +228,19 @@ test("戦闘・進化・育成の事実を取り込み、スキルには日本�
     petTraits: [],
   };
   const descriptions = parseJapaneseSkillDescriptions(
-    [
-      {
-        id: "skill_level:10",
-        locale: "jp",
-        text: "攻撃力の{0}分の<color=#22aa44>木属性ダメージ</color>を与える。",
-      },
-      { id: "skill_level:10", locale: "cn", text: "中国語のテスト文" },
-      { id: "skill_level:11", locale: "jp", text: "自身のHPを回復する。" },
-    ]
-      .map((text) => JSON.stringify(text))
-      .join("\n"),
+    parseJapaneseTexts(
+      [
+        {
+          id: "skill_level:10",
+          locale: "jp",
+          text: "攻撃力の{0}分の<color=#22aa44>木属性ダメージ</color>を与える。",
+        },
+        { id: "skill_level:10", locale: "cn", text: "中国語のテスト文" },
+        { id: "skill_level:11", locale: "jp", text: "自身のHPを回復する。" },
+      ]
+        .map((text) => JSON.stringify(text))
+        .join("\n"),
+    ),
     {
       rows: [
         {
