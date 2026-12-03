@@ -306,6 +306,80 @@ h2 {
 .card > details > summary:hover {
   color: #09645a;
 }
+.kibo-acquisition {
+  box-shadow: inset 0 -1px #dddccf;
+}
+.card > .kibo-acquisition + .kibo-basic {
+  border-top: 0;
+}
+.kibo-acquisition-content {
+  padding: 0 0 0.65rem 0.7rem;
+}
+.kibo-egg-heading,
+.kibo-egg-status {
+  margin: 0.65rem 0 0.3rem;
+  color: #52665e;
+  font-size: 0.875rem;
+}
+.kibo-egg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.875rem), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kibo-egg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.45rem 0.4rem 0.55rem;
+  border: 1px solid #d2ddce;
+  border-radius: 0.5rem;
+  background: #f1f4eb;
+  text-align: center;
+}
+.kibo-egg-image {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  max-width: 100%;
+  color: #477066;
+}
+.kibo-egg-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.kibo-egg-image svg {
+  width: 2rem;
+  height: 2rem;
+}
+.kibo-egg-name,
+.kibo-egg-description {
+  margin: 0;
+  text-wrap: balance;
+  line-break: strict;
+}
+.kibo-egg-name {
+  color: #233e3c;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.kibo-egg-description {
+  color: #52665e;
+  font-size: 0.75rem;
+}
+.kibo-egg-rate {
+  margin: auto 0 0;
+  color: #294c4b;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 .card > details > [role="tablist"] {
   display: flex;
   border-bottom: 1px solid #cbd6ca;

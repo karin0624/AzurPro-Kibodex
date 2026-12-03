@@ -1,5 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { load } from "cheerio";
+import { localizeKiboEggs, type SourceEgg } from "./kibo-eggs.ts";
 import { parseKiboFactors } from "./kibo-factors.ts";
 import { readSkillEffects } from "./kibo-skill-effects.ts";
 import { readSkillKeywords } from "./kibo-skill-keywords.ts";
@@ -9,6 +10,7 @@ const officialTables =
   "https://raw.githubusercontent.com/KiboTL/text/c78a7b02d1af1569a77e48b32302773fc682b49c/official/table";
 export const japaneseSkillNamesSource = `${officialTables}/skill.jsonl`;
 export const japaneseKiboNamesSource = `${officialTables}/pet.jsonl`;
+export const japaneseEggTextsSource = `${officialTables}/pet_egg.jsonl`;
 export const japaneseSkillDescriptionsSource = `${officialTables}/skill_level.jsonl`;
 const configuration =
   "https://raw.githubusercontent.com/X-Zero-L/AzurPromiliaData/629eb112976d309c0f288b7fa77594ff2ee618a3";
@@ -134,6 +136,35 @@ function select(item: unknown, keys: string[]) {
 
 function rows(items: unknown, keys: string[]) {
   return array(items).map((row) => select(row, keys));
+}
+
+function parseEggs(items: unknown): SourceEgg[] {
+  return array(items).map((item) => {
+    const { id, name, basePercent, sources } = object(item);
+    const mapIds = Array.isArray(sources)
+      ? rows(sources, ["href", "kind"]).flatMap(({ href, kind }) => {
+          if (
+            kind !== "野外资源关联 · 国服公测" ||
+            typeof href !== "string" ||
+            !href.startsWith("/map?")
+          )
+            return [];
+          const map = new URLSearchParams(href.slice("/map?".length)).get(
+            "map",
+          );
+          return map ? [map] : [];
+        })
+      : [];
+    return {
+      id: string(id),
+      ...(typeof name === "string" && name.trim() ? { name } : {}),
+      basePercent:
+        typeof basePercent === "number" && Number.isFinite(basePercent)
+          ? basePercent
+          : null,
+      mapIds,
+    };
+  });
 }
 
 export function parseJapaneseNames(jsonl: string, table: "pet" | "skill") {
@@ -359,7 +390,7 @@ export function parseZhCnDetail(
   entry: CatalogEntry,
   build: string,
   japaneseSkills: JapaneseSkills,
-): ZhCnKibo {
+) {
   const detail = object(input);
   const acquisition = object(detail.petAcquisition);
   if (
@@ -378,7 +409,7 @@ export function parseZhCnDetail(
   const numeric = object(detail.numeric);
   const factors = object(detail.petFactors);
   const mount = ecology.mount == null ? null : object(ecology.mount);
-  const facts: Fields = {
+  const facts: ZhCnKibo["facts"] & { eggs: SourceEgg[] } = {
     classification: select(entry.facets, [
       "元素",
       "种族",
@@ -450,7 +481,7 @@ export function parseZhCnDetail(
       ? select(mount.skill, ["id", "name", "elementId"])
       : null,
     locations: rows(acquisition.locations, ["mapId", "mapName", "count"]),
-    eggs: rows(acquisition.eggs, ["id", "name", "basePercent"]),
+    eggs: parseEggs(acquisition.eggs),
     evolutionSteps: array(evolution.steps).map((step) => ({
       ...select(step, ["from", "to", "requiredLevel"]),
       materials: array(object(step).materials).map(itemFacts),
@@ -502,6 +533,7 @@ export async function scrapeKiboZhCn() {
     pets,
     dna,
     factorNames,
+    eggTexts,
   ] = await Promise.all([
     get(`${origin}/pet`),
     get(japaneseSkillNamesSource),
@@ -511,6 +543,7 @@ export async function scrapeKiboZhCn() {
     get(chineseFactorCandidatesSource),
     get(japaneseFactorsSource),
     get(japaneseFactorNamesSource),
+    get(japaneseEggTextsSource),
   ]);
   const { build, entries } = parseZhCnCatalog(catalog.toString());
   const levels = JSON.parse(japaneseLevels.toString());
@@ -533,7 +566,7 @@ export async function scrapeKiboZhCn() {
       JSON.parse(chineseLevels.toString()),
     ),
   };
-  const result: ZhCnKibo[] = [];
+  const result: ReturnType<typeof parseZhCnDetail>[] = [];
   for (let i = 0; i < entries.length; i += 4) {
     const batch = await Promise.all(
       entries.slice(i, i + 4).map(async (entry) => {
@@ -550,5 +583,13 @@ export async function scrapeKiboZhCn() {
     );
     result.push(...batch);
   }
-  return { zhCn: result, factors };
+  const eggs = localizeKiboEggs(
+    result.map((entry) => entry.facts.eggs),
+    parseJapaneseTexts(eggTexts.toString()),
+  );
+  const zhCn: ZhCnKibo[] = result.map((entry, index) => ({
+    ...entry,
+    facts: { ...entry.facts, eggs: eggs[index] },
+  }));
+  return { zhCn, factors };
 }

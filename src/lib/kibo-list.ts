@@ -1,6 +1,7 @@
 import initSqlJs, { type SqlValue } from "sql.js";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { element, requireElement } from "./dom";
+import { readKiboEggs, renderKiboEggs } from "./kibo-eggs";
 import {
   type KiboEvolutionNode,
   type KiboEvolutionStep,
@@ -41,6 +42,7 @@ type Kibo = KiboSearchEntry &
     sourceUrl: string;
     gameId: string;
     habitats: KiboHabitat[];
+    eggs: ReturnType<typeof readKiboEggs>;
     evolutionNodes: KiboEvolutionNode[];
     evolutionSteps: KiboEvolutionStep[];
     factors?: KiboFactors;
@@ -118,16 +120,28 @@ function createCard(
   );
   card.prepend(kiboHeading(kibo));
   setPortrait(card, kibo);
-  const habitat = requireElement<HTMLButtonElement>(".kibo-habitat-open", card);
-  if (kibo.habitats.length) {
+  const acquisition = requireElement(".kibo-acquisition", card);
+  const habitat = requireElement<HTMLButtonElement>(
+    ".kibo-habitat-open",
+    acquisition,
+  );
+  const hasHabitats = kibo.habitats.length > 0;
+  const knowsHabitats = habitatsComplete && Boolean(kibo.gameId);
+  if (hasHabitats) {
     habitat.hidden = false;
     habitat.setAttribute("aria-label", `${kibo.name}の生息地`);
     habitat.addEventListener("click", () =>
       openKiboHabitat(habitat, kibo, baseUrl),
     );
-  } else if (habitatsComplete && kibo.gameId) {
-    requireElement(".kibo-habitat-status", card).hidden = false;
+  } else if (knowsHabitats) {
+    requireElement(".kibo-habitat-status", acquisition).hidden = false;
   }
+  acquisition.hidden = !hasHabitats && !knowsHabitats && !kibo.eggs;
+  renderKiboEggs(
+    requireElement(".kibo-egg-section", acquisition),
+    kibo.eggs,
+    baseUrl,
+  );
   const basic = requireElement<HTMLDetailsElement>(".kibo-basic", card);
   const facts = requireElement("dl", basic);
   for (const [label, value] of [
@@ -304,6 +318,7 @@ function kiboFromRow(
     gameId,
     evolutionNodes,
     evolutionSteps,
+    eggs,
   ]: SqlValue[],
   habitats: Map<string, KiboHabitat[]>,
   factors: Map<string, KiboFactors>,
@@ -330,6 +345,7 @@ function kiboFromRow(
     fightSkills: readSkills(fightSkills),
     gameId: id,
     habitats: habitats.get(id) ?? [],
+    eggs: readKiboEggs(eggs),
     evolutionNodes: JSON.parse(String(evolutionNodes ?? "[]")),
     evolutionSteps: JSON.parse(String(evolutionSteps ?? "[]")),
     factors: factors.get(id),
@@ -357,7 +373,8 @@ async function loadKibo() {
         `SELECT number, name_ja, name_zh_cn, elements, type, source_url,
           growth_stage, jobs, rideable, star_color,
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel'), game_id,
-          json_extract(facts_json, '$.evolution'), json_extract(facts_json, '$.evolutionSteps')
+          json_extract(facts_json, '$.evolution'), json_extract(facts_json, '$.evolutionSteps'),
+          json_extract(facts_json, '$.eggs')
           FROM kibo ORDER BY number IS NULL, number, name_ja`,
       );
       const { byKibo, complete } = loadHabitats(db);

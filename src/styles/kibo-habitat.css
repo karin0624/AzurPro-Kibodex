@@ -6,19 +6,30 @@
   width: 100%;
   min-height: 2.75rem;
   margin: 0;
-  padding: 0 0.2rem;
-  border: 0;
-  border-bottom: 1px solid #dddccf;
-  background: transparent;
+  padding: 0.25rem 0.6rem;
+  text-align: start;
+}
+.kibo-habitat-open:not([hidden]) {
+  border: 1px solid #c5d7cb;
+  border-radius: 0.5rem;
+  background: #eef3eb;
   color: #294c4b;
+  font-size: 0.9375rem;
   font-weight: 700;
 }
+.kibo-habitat-arrow {
+  margin-inline-start: auto;
+  color: #58766b;
+}
 .kibo-habitat-open:hover {
-  color: #09645a;
+  background: #e0eee3;
 }
 .kibo-habitat-status:not([hidden]) {
+  min-height: 2rem;
+  padding-inline: 0;
+  border: 0;
   color: #52665e;
-  font-weight: 500;
+  font-size: 0.875rem;
 }
 :root:has(#kibo-habitat-dialog[open]) {
   overflow: hidden;

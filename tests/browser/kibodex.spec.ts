@@ -724,6 +724,7 @@ test("スマートフォンでリーフォの先天因子をレアリティ順�
     { exact: true },
   );
   await expect(card.locator("details > summary")).toHaveText([
+    "入手方法",
     "基本情報",
     "スキル",
     "因子",
