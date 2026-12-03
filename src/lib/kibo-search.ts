@@ -83,6 +83,7 @@ export type KiboFilters = {
   rideable: string;
   starColor: string;
   type: string;
+  factorQuery: string;
   battleEffects: KiboSkillSelection;
   fightEffects: KiboSkillSelection;
 };
@@ -244,6 +245,7 @@ export function emptyKiboFilters(): KiboFilters {
     rideable: "",
     starColor: "",
     type: "",
+    factorQuery: "",
     battleEffects: { values: [], mode: defaultSelectionMode },
     fightEffects: { values: [], mode: defaultSelectionMode },
   };

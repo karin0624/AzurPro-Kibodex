@@ -1,5 +1,6 @@
 import type { Database } from "sql.js";
 import { element } from "./dom";
+import { normalizeSearchText } from "./kibo";
 import { setupKiboCardTabs } from "./kibo-card-tabs";
 
 type KiboFactor = {
@@ -65,15 +66,44 @@ export function setupKiboFactors(
 ) {
   const lists = [factors.innate, factors.shiny];
   const emptyMessages = ["先天因子なし", "輝く因子なし"];
-  setupKiboCardTabs(details, `kibo-${index}-factor`, (panel, selected) => {
-    const factors = lists[selected];
-    if (!factors.length) {
-      panel.append(element("p", "kibo-factor-empty", emptyMessages[selected]));
-      return;
-    }
-    const rows = element("ul", "kibo-factor-rows");
-    rows.append(...factors.map(factorRow));
-    panel.append(rows);
-  });
+  let query = "";
+  let shown = lists;
+  const { panels, selectTab } = setupKiboCardTabs(
+    details,
+    `kibo-${index}-factor`,
+    (panel, selected) => {
+      const matches = shown[selected];
+      if (!matches.length) {
+        const message = lists[selected].length
+          ? "該当する因子はありません"
+          : emptyMessages[selected];
+        panel.append(element("p", "kibo-factor-empty", message));
+        return;
+      }
+      const rows = element("ul", "kibo-factor-rows");
+      rows.append(...matches.map(factorRow));
+      panel.append(rows);
+    },
+  );
   details.hidden = false;
+
+  return function applyFactorFilter(nextQuery: string) {
+    if (nextQuery !== query) {
+      query = nextQuery;
+      shown = query
+        ? lists.map((list) =>
+            list.filter(
+              ({ name, description }) =>
+                normalizeSearchText(name).includes(query) ||
+                normalizeSearchText(description).includes(query),
+            ),
+          )
+        : lists;
+      const firstMatch = query ? shown.findIndex((list) => list.length) : -1;
+      for (const panel of panels) panel.replaceChildren();
+      details.open = firstMatch >= 0;
+      selectTab(Math.max(0, firstMatch));
+    }
+    return !query || shown.some((list) => list.length > 0);
+  };
 }

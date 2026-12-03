@@ -192,7 +192,8 @@
   display: block;
   margin-left: auto;
 }
-#kibo-filter-dialog :is(select, .filter-amount-input) {
+#kibo-filter-dialog
+  :is(select, .filter-amount-input, .filter-text-field input) {
   width: 100%;
   height: 2.7rem;
   min-width: 0;
@@ -254,6 +255,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem 1rem;
   margin: 1.1rem 0 0.7rem;
+}
+.filter-text-field {
+  grid-column: 1 / -1;
 }
 .filter-skills {
   position: relative;
