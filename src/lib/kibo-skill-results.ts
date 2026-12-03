@@ -142,7 +142,7 @@ function skillLevels(
   }
   if (history.length) {
     const details = element("details", "skill-details");
-    details.append(element("summary", "skill-details-toggle", "詳細情報"));
+    details.append(element("summary", "kibo-detail-toggle", "詳細情報"));
     details.addEventListener("toggle", function showHistory() {
       if (!details.open) return;
       for (const { label, display } of history)
@@ -214,7 +214,7 @@ export function setupKiboSkills(
       panel.append(
         rows.childElementCount
           ? rows
-          : element("p", "skill-empty", "スキル情報なし"),
+          : element("p", "kibo-tab-empty", "スキル情報なし"),
       );
     },
   );

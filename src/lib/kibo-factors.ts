@@ -213,7 +213,7 @@ function filterFactors(list: KiboFactor[], filters: KiboFactorFilter[]) {
 function factorRow({ name, rarity, description }: KiboFactor) {
   const row = element("li");
   const details = element("details");
-  const summary = element("summary", "kibo-factor-toggle", name);
+  const summary = element("summary", "kibo-detail-toggle", name);
   const rank = element("span", "kibo-factor-rarity");
   rank.append(element("span", "sr-only", "レアリティ "), String(rarity));
   summary.append(" ", rank);
@@ -240,7 +240,7 @@ export function setupKiboFactors(
         const message = factors[kind].length
           ? "該当する因子はありません"
           : `${factorKindLabels[kind]}なし`;
-        panel.append(element("p", "kibo-factor-empty", message));
+        panel.append(element("p", "kibo-tab-empty", message));
         return;
       }
       const rows = element("ul", "kibo-factor-rows");

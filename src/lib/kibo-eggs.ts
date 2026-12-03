@@ -57,7 +57,8 @@ export function renderKiboEggs(
   if (!eggs) return;
   const label = eggs.length
     ? element("h3", "kibo-egg-heading", "タマゴ")
-    : element("p", "kibo-egg-status", "タマゴなし");
+    : element("p", undefined, "タマゴなし");
+  label.classList.add("kibo-acquisition-row");
   const icon = cloneKiboIcon("タマゴ");
   if (icon) label.prepend(icon);
   section.append(label);
