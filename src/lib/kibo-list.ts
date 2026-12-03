@@ -25,7 +25,12 @@ import { type KiboHabitat, loadHabitats } from "./kibo-habitat-data";
 import { type KiboHeading, kiboHeading } from "./kibo-heading";
 import { readKiboJobRatings } from "./kibo-job-ratings";
 import {
+  type KiboNumericSortKey,
+  kiboNumericSortKeys,
+} from "./kibo-numeric-sort";
+import {
   emptyKiboFilters,
+  formatKiboAmount,
   type KiboFilters,
   type KiboSearchEntry,
   type KiboSkill,
@@ -39,6 +44,7 @@ import {
   tagOnlySkillEffects,
 } from "./kibo-search";
 import { setupKiboSkills } from "./kibo-skill-results";
+import { compareKiboSortValues, kiboSortValue } from "./kibo-sort";
 
 type Kibo = KiboSearchEntry &
   KiboHeading & {
@@ -56,6 +62,11 @@ const clear = requireElement<HTMLButtonElement>("#clear");
 const retry = requireElement<HTMLButtonElement>("#retry");
 const list = requireElement<HTMLUListElement>("#kibo-list");
 const count = requireElement("#count");
+const sortSelect = requireElement<HTMLSelectElement>("#kibo-sort");
+const sortLabel = requireElement("#kibo-sort-label");
+const numericSortGroup = requireElement<HTMLOptGroupElement>(
+  "#kibo-numeric-sorts",
+);
 const message = requireElement("#message");
 const template = requireElement<HTMLTemplateElement>("#kibo-card");
 const portraitSources = new Map<string, string>(
@@ -66,9 +77,14 @@ const baseUrl = new URL(
   location.origin,
 );
 let kibos: (Kibo & ReturnType<typeof createCard>)[] | undefined;
+let renderedSortOption: HTMLOptionElement | undefined;
 let filters = emptyKiboFilters();
 let filterRevision = 0;
 let restoreFilters: ReturnType<typeof setupKiboFilters> | undefined;
+const numericSorts = new Map<
+  string,
+  { key: KiboNumericSortKey; descending: boolean }
+>();
 const searchEditInterval = 500;
 let lastSearchInput = -Infinity;
 
@@ -164,7 +180,12 @@ function createCard(
     "li",
     template.content.cloneNode(true) as DocumentFragment,
   );
-  card.prepend(kiboHeading(kibo));
+  const sortBadge = element("span", "kibo-sort-value");
+  const sortBadgeLabel = element("span");
+  const sortBadgeAmount = element("strong");
+  sortBadge.hidden = true;
+  sortBadge.append(sortBadgeLabel, sortBadgeAmount);
+  card.prepend(kiboHeading(kibo, sortBadge));
   setPortrait(card, kibo);
   const acquisition = requireElement(".kibo-acquisition", card);
   const habitat = requireElement<HTMLButtonElement>(
@@ -231,7 +252,13 @@ function createCard(
     basic.open = hasBasicFilters;
     applySkillFilters(filters);
   }
-  return { card, applyFilters, applyFactorFilters };
+  function showSortValue(value?: { label: string; amount: string }) {
+    sortBadge.hidden = !value;
+    if (!value) return;
+    sortBadgeLabel.textContent = `${value.label} `;
+    sortBadgeAmount.textContent = value.amount;
+  }
+  return { card, applyFilters, applyFactorFilters, showSortValue };
 }
 
 function filterKibo() {
@@ -256,6 +283,58 @@ function filterKibo() {
   count.textContent = `${matches}件`;
   message.hidden = matches > 0;
   message.textContent = "該当するキボはいません";
+}
+
+function sortKibo() {
+  if (!kibos) return;
+  const option = sortSelect.selectedOptions[0];
+  if (option === renderedSortOption) return;
+  sortLabel.textContent = option.label;
+  const numeric = numericSorts.get(option.value);
+  const ordered = kibos.map((kibo) => {
+    const value = numeric
+      ? numeric.key.valueFor(kibo)
+      : kiboSortValue(kibo, option.value);
+    kibo.showSortValue(
+      numeric && typeof value === "number"
+        ? {
+            label: numeric.key.label,
+            amount: formatKiboAmount(value, numeric.key.unit),
+          }
+        : undefined,
+    );
+    return { card: kibo.card, value };
+  });
+  if (option.value !== "number") {
+    ordered.sort((a, b) =>
+      compareKiboSortValues(a.value, b.value, numeric?.descending),
+    );
+  }
+  let nextCard = list.firstElementChild;
+  for (const { card } of ordered) {
+    if (card !== nextCard) list.insertBefore(card, nextCard);
+    nextCard = card.nextElementSibling;
+  }
+  renderedSortOption = option;
+}
+
+function updateSortOptions(order: string) {
+  numericSorts.clear();
+  const options = kiboNumericSortKeys(filters).flatMap((key) =>
+    [true, false].map((descending) => {
+      const id = `${descending ? "desc" : "asc"}:${key.id}`;
+      numericSorts.set(id, { key, descending });
+      return new Option(
+        `${key.label}（${descending ? "高い順" : "低い順"}）`,
+        id,
+      );
+    }),
+  );
+  numericSortGroup.replaceChildren(...options);
+  numericSortGroup.hidden = options.length === 0;
+  sortSelect.value = order;
+  if (!sortSelect.value) sortSelect.value = "number";
+  sortKibo();
 }
 
 function criteriaChanged(next: KiboFilters) {
@@ -294,11 +373,12 @@ function criteriaChanged(next: KiboFilters) {
   );
 }
 
-function updateFilters(next: KiboFilters) {
+function updateFilters(next: KiboFilters, order = sortSelect.value) {
   if (criteriaChanged(next)) filterRevision++;
   filters = sameFactorFilters(filters.factors, next.factors)
     ? { ...next, factors: filters.factors }
     : next;
+  updateSortOptions(order);
   filterKibo();
 }
 
@@ -317,6 +397,11 @@ function updateSearchUrl(
 
 function endSearchEdit() {
   lastSearchInput = -Infinity;
+}
+
+function writeSortParam(params: URLSearchParams) {
+  if (sortSelect.value === "number") params.delete("sort");
+  else params.set("sort", sortSelect.value);
 }
 
 function updateKiboSearch(replace = false) {
@@ -338,7 +423,8 @@ function restoreSearchUrl() {
   endSearchEdit();
   const params = new URLSearchParams(location.search);
   search.value = params.get("q") ?? "";
-  if (restoreFilters) updateFilters(restoreFilters(params));
+  if (restoreFilters)
+    updateFilters(restoreFilters(params), params.get("sort") ?? "number");
   else filterKibo();
 }
 
@@ -461,10 +547,14 @@ async function loadKibo() {
       (next) => {
         endSearchEdit();
         updateFilters(next);
-        updateSearchUrl((params) => writeKiboFilterParams(params, next));
+        updateSearchUrl((params) => {
+          writeKiboFilterParams(params, next);
+          writeSortParam(params);
+        });
       },
     );
-    updateFilters(restoreFilters(new URLSearchParams(location.search)));
+    restoreSearchUrl();
+    sortSelect.disabled = false;
   } catch {
     message.textContent = "図鑑を読み込めませんでした";
     retry.hidden = false;
@@ -485,6 +575,11 @@ clear.addEventListener("click", () => {
   search.value = "";
   updateKiboSearch();
   search.focus();
+});
+sortSelect.addEventListener("change", () => {
+  endSearchEdit();
+  sortKibo();
+  updateSearchUrl(writeSortParam);
 });
 retry.addEventListener("click", () => location.reload());
 window.addEventListener("popstate", restoreSearchUrl);
