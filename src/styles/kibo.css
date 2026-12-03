@@ -317,9 +317,18 @@ h2 {
 }
 .kibo-egg-heading,
 .kibo-egg-status {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   margin: 0.65rem 0 0.3rem;
   color: #52665e;
   font-size: 0.875rem;
+}
+.kibo-egg-heading svg,
+.kibo-egg-status svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 .kibo-egg-grid {
   display: grid;

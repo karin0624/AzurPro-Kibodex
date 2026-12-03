@@ -5,9 +5,8 @@ test("カードでタマゴの実画像、同名を見分ける説明、孵化�
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("./");
-  await page
-    .getByRole("searchbox", { name: "キボの名前で検索" })
-    .fill("ドラフィ");
+  const search = page.getByRole("searchbox", { name: "キボの名前で検索" });
+  await search.fill("ドラフィ");
   const card = page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name: "ドラフィ", exact: true }),
   });
@@ -15,6 +14,11 @@ test("カードでタマゴの実画像、同名を見分ける説明、孵化�
   await expect(grid).toBeHidden();
   await card.getByText("入手方法", { exact: true }).click();
   await expect(card.getByText("生息地なし")).toBeVisible();
+  const heading = card.getByRole("heading", { name: "タマゴ", exact: true });
+  await expect(heading.locator("svg")).toBeVisible();
+  expect(await heading.evaluate((node) => node.firstChild?.nodeName)).toBe(
+    "svg",
+  );
   const eggs = grid.getByRole("listitem");
   await expect(eggs).toHaveCount(4);
   await expect(eggs.first()).toContainText("恒光のドラフィのタマゴ");
@@ -57,4 +61,15 @@ test("カードでタマゴの実画像、同名を見分ける説明、孵化�
   await expect.poll(rows).toBe(2);
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect.poll(rows).toBe(1);
+
+  await search.fill("ニィトール");
+  const noEggs = page.getByRole("listitem").filter({
+    has: page.getByRole("heading", { name: "ニィトール", exact: true }),
+  });
+  await noEggs.getByText("入手方法", { exact: true }).click();
+  const status = noEggs.getByText("タマゴなし", { exact: true });
+  await expect(status.locator("svg")).toBeVisible();
+  expect(await status.evaluate((node) => node.firstChild?.nodeName)).toBe(
+    "svg",
+  );
 });
