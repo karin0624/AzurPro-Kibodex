@@ -1,35 +1,3 @@
-.kibo-skills [role="tablist"] {
-  display: flex;
-  border-bottom: 1px solid #cbd6ca;
-}
-.kibo-skills [role="tab"] {
-  flex: 1;
-  min-height: 2.75rem;
-  min-width: 0;
-  padding: 0.25rem;
-  border: 0;
-  background: transparent;
-  font-size: 0.875rem;
-  color: #596b67;
-  word-break: keep-all;
-  overflow-wrap: normal;
-}
-@media (width > 21rem) {
-  .kibo-skills [role="tab"] > br {
-    display: none;
-  }
-}
-.kibo-skills [role="tab"][aria-selected="true"] {
-  box-shadow: inset 0 -3px #386b61;
-  color: #244e46;
-  font-weight: 700;
-}
-.kibo-skills [role="tab"]:hover {
-  background: #edf2e9;
-}
-.kibo-skills [role="tabpanel"] {
-  padding-bottom: 0.75rem;
-}
 .skill-identity {
   display: flex;
   flex-wrap: wrap;

@@ -7,6 +7,11 @@ import {
   kiboEvolution,
 } from "./kibo-evolution";
 import {
+  type KiboFactors,
+  loadKiboFactors,
+  setupKiboFactors,
+} from "./kibo-factors";
+import {
   filterControls,
   setupKiboFilters,
   writeKiboFilterParams,
@@ -35,6 +40,7 @@ type Kibo = KiboSearchEntry &
     habitats: KiboHabitat[];
     evolutionNodes: KiboEvolutionNode[];
     evolutionSteps: KiboEvolutionStep[];
+    factors?: KiboFactors;
   };
 
 const search = requireElement<HTMLInputElement>("#kibo-search");
@@ -146,6 +152,13 @@ function createCard(
     kibo,
     index,
   );
+  if (kibo.factors) {
+    setupKiboFactors(
+      requireElement<HTMLDetailsElement>(".kibo-factors", card),
+      kibo.factors,
+      index,
+    );
+  }
   let lastFilterRevision = filterRevision;
   function applyFilters(hasBasicFilters: boolean) {
     if (lastFilterRevision === filterRevision) return;
@@ -285,6 +298,7 @@ function kiboFromRow(
     evolutionSteps,
   ]: SqlValue[],
   habitats: Map<string, KiboHabitat[]>,
+  factors: Map<string, KiboFactors>,
 ): Kibo {
   if (typeof nameJa !== "string" || !nameJa) {
     throw new Error("キボの日本語名がありません");
@@ -310,6 +324,7 @@ function kiboFromRow(
     habitats: habitats.get(id) ?? [],
     evolutionNodes: JSON.parse(String(evolutionNodes ?? "[]")),
     evolutionSteps: JSON.parse(String(evolutionSteps ?? "[]")),
+    factors: factors.get(id),
   };
 }
 
@@ -338,8 +353,9 @@ async function loadKibo() {
           FROM kibo ORDER BY number IS NULL, number, name_ja`,
       );
       const { byKibo, complete } = loadHabitats(db);
+      const factors = loadKiboFactors(db);
       const entries = (result?.values ?? []).map((row) =>
-        kiboFromRow(row, byKibo),
+        kiboFromRow(row, byKibo, factors),
       );
       const namesById = new Map(
         entries.map(({ gameId, name }) => [gameId, name]),

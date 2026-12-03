@@ -306,6 +306,79 @@ h2 {
 .card > details > summary:hover {
   color: #09645a;
 }
+.card > details > [role="tablist"] {
+  display: flex;
+  border-bottom: 1px solid #cbd6ca;
+}
+.card > details > [role="tablist"] > [role="tab"] {
+  flex: 1;
+  min-height: 2.75rem;
+  min-width: 0;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  font-size: 0.875rem;
+  color: #596b67;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+@media (width > 21rem) {
+  .card > details > [role="tablist"] > [role="tab"] > br {
+    display: none;
+  }
+}
+.card > details > [role="tablist"] > [aria-selected="true"] {
+  box-shadow: inset 0 -3px #386b61;
+  color: #244e46;
+  font-weight: 700;
+}
+.card > details > [role="tablist"] > [role="tab"]:hover {
+  background: #edf2e9;
+}
+.card > details > [role="tabpanel"] {
+  padding-bottom: 0.75rem;
+}
+.kibo-factor-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+:where(.kibo-factor-rows) > li + li {
+  border-top: 1px solid #dddccf;
+}
+.kibo-factor-toggle {
+  min-height: 2.75rem;
+  padding: 0.65rem 0.2rem;
+  color: #294c4b;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kibo-factor-toggle:hover {
+  background: #edf2e9;
+}
+.kibo-factor-rarity {
+  float: inline-end;
+  min-width: 1.5rem;
+  margin-inline-start: 0.45rem;
+  padding-inline: 0.35rem;
+  border-radius: 0.25rem;
+  background: #f2f3e9;
+  color: #456064;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.kibo-factor-effect {
+  margin: 0 0.2rem 0.65rem 1.2rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.kibo-factor-empty {
+  margin: 0.65rem 0 0;
+  color: #596b67;
+  font-size: 0.875rem;
+}
 .kibo-facts,
 .kibo-evolution {
   margin: 0 0 0.7rem;

@@ -14,10 +14,13 @@ export function nonBlankText(column: string) {
 const jsonColumns: Record<string, readonly string[]> = {
   kibo: ["elements", "jobs", "facts_json"],
   kibo_habitat: [],
+  kibo_factor: [],
+  kibo_factor_candidate: [],
 };
 
 export function validateDatabaseText(db: DatabaseSync) {
   for (const [table, jsonFields] of Object.entries(jsonColumns)) {
+    const key = table === "kibo_factor" ? "id" : "game_id";
     for (const { name, type } of db
       .prepare(`PRAGMA table_info(${table})`)
       .all()) {
@@ -25,12 +28,12 @@ export function validateDatabaseText(db: DatabaseSync) {
       const column = String(name);
       const blank = db
         .prepare(
-          `SELECT game_id FROM ${table} WHERE NOT (${hasText(column)}) LIMIT 1`,
+          `SELECT ${key} FROM ${table} WHERE NOT (${hasText(column)}) LIMIT 1`,
         )
         .get();
       if (blank)
         throw new Error(
-          `${table}.${column} に空白の文字列があります（ゲームID ${blank.game_id}）。`,
+          `${table}.${column} に空白の文字列があります（${key} ${blank[key]}）。`,
         );
       if (!jsonFields.includes(column)) continue;
       const blankJson = db

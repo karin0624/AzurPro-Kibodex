@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { nonBlankText, validateDatabaseText } from "./kibo-database.ts";
+import { type KiboFactors, writeKiboFactors } from "./kibo-factors.ts";
 import {
   deriveKiboFilters,
   type KiboSettings,
@@ -15,7 +16,10 @@ import {
   writeKiboHabitats,
 } from "./scrape-kibo-habitats.ts";
 import {
+  chineseFactorCandidatesSource,
   chineseSkillLevelsSource,
+  japaneseFactorNamesSource,
+  japaneseFactorsSource,
   japaneseKiboNamesSource,
   japaneseSkillDescriptionsSource,
   japaneseSkillLevelsSource,
@@ -125,11 +129,17 @@ function coverage(db: DatabaseSync) {
   };
 }
 
-function writeDatabase(path: string, entries: Kibo[], habitats: KiboHabitat[]) {
+function writeDatabase(
+  path: string,
+  entries: Kibo[],
+  habitats: KiboHabitat[],
+  factors: KiboFactors,
+) {
   const db = new DatabaseSync(path);
   try {
     writeKibo(db, entries);
     writeKiboHabitats(db, habitats);
+    writeKiboFactors(db, factors);
     validateDatabaseText(db);
     if (db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok")
       throw new Error("キボ図鑑の SQLite 整合性検査に失敗しました。");
@@ -195,14 +205,16 @@ export function mergeCatalog(
 }
 
 async function main() {
-  const [{ zhCn, habitats }, settings, localizedNames] = await Promise.all([
-    scrapeKiboZhCn().then(async (zhCn) => ({
-      zhCn,
-      habitats: await scrapeKiboHabitats(zhCn[0]?.build, fetchText),
-    })),
-    scrapeKiboSettings(),
-    scrapeJapaneseKiboNames(),
-  ]);
+  const [{ zhCn, factors, habitats }, settings, localizedNames] =
+    await Promise.all([
+      scrapeKiboZhCn().then(async ({ zhCn, factors }) => ({
+        zhCn,
+        factors,
+        habitats: await scrapeKiboHabitats(zhCn[0]?.build, fetchText),
+      })),
+      scrapeKiboSettings(),
+      scrapeJapaneseKiboNames(),
+    ]);
   const entries = mergeCatalog(zhCn, localizedNames, settings);
   const destination = fileURLToPath(new URL("../public/", import.meta.url));
   const path = join(destination, "kibo.sqlite");
@@ -212,7 +224,7 @@ async function main() {
   let published: ReturnType<typeof coverage>;
   try {
     const candidate = join(staging, "kibo.sqlite");
-    published = writeDatabase(candidate, entries, habitats);
+    published = writeDatabase(candidate, entries, habitats, factors);
     await verifyCoverage(path, published);
     await rename(candidate, path);
   } finally {
@@ -227,6 +239,7 @@ async function main() {
         entriesWithDetails: published.details,
         habitatLocations: published.habitatLocations,
         kiboWithHabitats: published.kiboWithHabitats,
+        factorCandidates: factors.candidates.length,
         sources: [
           "https://promilia.wiki/pet",
           "https://promilia.wiki/map",
@@ -235,6 +248,9 @@ async function main() {
           japaneseSkillDescriptionsSource,
           japaneseSkillLevelsSource,
           chineseSkillLevelsSource,
+          chineseFactorCandidatesSource,
+          japaneseFactorsSource,
+          japaneseFactorNamesSource,
           kiboSettingsSource,
         ],
         sourceBuild: zhCn[0]?.build,

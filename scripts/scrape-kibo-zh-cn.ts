@@ -1,5 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { load } from "cheerio";
+import { parseKiboFactors } from "./kibo-factors.ts";
 import { readSkillEffects } from "./kibo-skill-effects.ts";
 import { readSkillKeywords } from "./kibo-skill-keywords.ts";
 
@@ -13,6 +14,10 @@ const configuration =
   "https://raw.githubusercontent.com/X-Zero-L/AzurPromiliaData/629eb112976d309c0f288b7fa77594ff2ee618a3";
 export const japaneseSkillLevelsSource = `${configuration}/JP/tables/skill_level.json`;
 export const chineseSkillLevelsSource = `${configuration}/CN/tables/skill_level.json`;
+
+export const chineseFactorCandidatesSource = `${configuration}/CN/tables/pet.json`;
+export const japaneseFactorsSource = `${configuration}/JP/tables/pet_dna.json`;
+export const japaneseFactorNamesSource = `${officialTables}/pet_dna.jsonl`;
 
 const skillCategories = new Map([
   ["特技", "special"],
@@ -77,7 +82,12 @@ export function parseZhCnCatalog(html: string) {
     if (!frame) continue;
     const payload = string(JSON.parse(frame[1])[1]);
     const page = JSON.parse(payload.slice(payload.indexOf(":") + 1))[3];
-    const build = /^国服公测（(\d+)）$/.exec(string(page.dataVersion))?.[1];
+    const version = string(page.dataVersion);
+    const build =
+      /^国服公测（(\d+)）$/u.exec(version)?.[1] ??
+      /^国服 PC 公测（基线客户端 [\d.]+，资源 (\d+)） · 已核资源号 \d+$/u.exec(
+        version,
+      )?.[1];
     if (!build) throw new Error("中国正式版のビルドを確認できません");
     const children = array(page.children);
     const list = children
@@ -142,17 +152,21 @@ export function parseJapaneseNames(jsonl: string, table: "pet" | "skill") {
   return names;
 }
 
-export function parseJapaneseSkillDescriptions(
-  jsonl: string,
-  japaneseLevels: unknown,
-  chineseLevels: unknown,
-) {
+export function parseJapaneseTexts(jsonl: string) {
   const textById = new Map<string, string>();
   for (const line of jsonl.trim().split("\n")) {
     const { id, locale, text } = object(JSON.parse(line));
     if (locale === "jp" && typeof id === "string" && typeof text === "string")
       textById.set(id, text);
   }
+  return textById;
+}
+
+export function parseJapaneseSkillDescriptions(
+  textById: ReadonlyMap<string, string>,
+  japaneseLevels: unknown,
+  chineseLevels: unknown,
+) {
   const chineseById = new Map(
     array(object(chineseLevels).rows).map((row) => {
       const fields = object(row);
@@ -478,21 +492,44 @@ export async function scrapeJapaneseKiboNames() {
   return parseJapaneseNames(table.toString(), "pet");
 }
 
-export async function scrapeKiboZhCn(): Promise<ZhCnKibo[]> {
-  const [catalog, names, descriptions, japaneseLevels, chineseLevels] =
-    await Promise.all([
-      get(`${origin}/pet`),
-      get(japaneseSkillNamesSource),
-      get(japaneseSkillDescriptionsSource),
-      get(japaneseSkillLevelsSource),
-      get(chineseSkillLevelsSource),
-    ]);
+export async function scrapeKiboZhCn() {
+  const [
+    catalog,
+    names,
+    descriptions,
+    japaneseLevels,
+    chineseLevels,
+    pets,
+    dna,
+    factorNames,
+  ] = await Promise.all([
+    get(`${origin}/pet`),
+    get(japaneseSkillNamesSource),
+    get(japaneseSkillDescriptionsSource),
+    get(japaneseSkillLevelsSource),
+    get(chineseSkillLevelsSource),
+    get(chineseFactorCandidatesSource),
+    get(japaneseFactorsSource),
+    get(japaneseFactorNamesSource),
+  ]);
   const { build, entries } = parseZhCnCatalog(catalog.toString());
+  const levels = JSON.parse(japaneseLevels.toString());
+  const skillTexts = parseJapaneseTexts(descriptions.toString());
+  const factors = parseKiboFactors(
+    entries.map((entry) => entry.id),
+    {
+      pets: JSON.parse(pets.toString()),
+      dna: JSON.parse(dna.toString()),
+      names: parseJapaneseTexts(factorNames.toString()),
+      levels,
+      descriptions: skillTexts,
+    },
+  );
   const japaneseSkills = {
     names: parseJapaneseNames(names.toString(), "skill"),
     descriptions: parseJapaneseSkillDescriptions(
-      descriptions.toString(),
-      JSON.parse(japaneseLevels.toString()),
+      skillTexts,
+      levels,
       JSON.parse(chineseLevels.toString()),
     ),
   };
@@ -513,5 +550,5 @@ export async function scrapeKiboZhCn(): Promise<ZhCnKibo[]> {
     );
     result.push(...batch);
   }
-  return result;
+  return { zhCn: result, factors };
 }
