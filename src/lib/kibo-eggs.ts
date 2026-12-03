@@ -55,10 +55,13 @@ export function renderKiboEggs(
   baseUrl: URL,
 ) {
   if (!eggs) return;
-  if (!eggs.length) {
-    section.append(element("p", "kibo-egg-status", "タマゴの掲載なし"));
-    return;
-  }
+  const label = eggs.length
+    ? element("h3", "kibo-egg-heading", "タマゴ")
+    : element("p", "kibo-egg-status", "タマゴなし");
+  const icon = cloneKiboIcon("タマゴ");
+  if (icon) label.prepend(icon);
+  section.append(label);
+  if (!eggs.length) return;
 
   const list = element("ul", "kibo-egg-grid");
   for (const egg of eggs.toSorted(
@@ -83,5 +86,5 @@ export function renderKiboEggs(
     }
     list.append(tile);
   }
-  section.append(element("h3", "kibo-egg-heading", "タマゴ"), list);
+  section.append(list);
 }
