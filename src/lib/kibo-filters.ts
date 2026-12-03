@@ -16,9 +16,15 @@ import {
   writeFactorParams,
 } from "./kibo-factors";
 import {
+  readJobRatingParams,
+  setupJobRatingFilters,
+  writeJobRatingParams,
+} from "./kibo-job-rating-filters";
+import {
   defaultGrowthStageComparison,
   defaultSelectionMode,
   emptyKiboFilters,
+  formatJobRatingFilter,
   formatSkillAmount,
   growthStageComparisons,
   type KiboFilterOptions,
@@ -29,6 +35,7 @@ import {
   type SkillAmountCategory,
   type SkillAmountFilter,
   sameFilterValues,
+  selectedJobs,
   selectionModes,
   skillAmountComparisons,
 } from "./kibo-search";
@@ -155,6 +162,7 @@ export function writeKiboFilterParams(
     params.delete(name);
     for (const amount of amounts) params.append(name, amount);
   }
+  writeJobRatingParams(params, filters.jobs.ratings);
   for (const { key } of filterControls.fields) {
     if (filters[key]) params.set(key, filters[key]);
     else params.delete(key);
@@ -232,6 +240,31 @@ function summaryGroup(
   return group;
 }
 
+function setupNumericSelection<T extends { clear(value: string): void }>(
+  container: HTMLElement,
+  manual: Set<string>,
+  setupEditor: (onChange: (numeric: Set<string>) => void) => T,
+) {
+  const checkboxes = container.querySelectorAll<HTMLInputElement>(
+    "input[type=checkbox]",
+  );
+  const editor = setupEditor((numeric) => {
+    for (const checkbox of checkboxes) {
+      checkbox.checked =
+        manual.has(checkbox.value) || numeric.has(checkbox.value);
+    }
+  });
+  container.addEventListener("change", ({ target }) => {
+    if (!(target instanceof HTMLInputElement)) return;
+    if (target.checked) manual.add(target.value);
+    else {
+      manual.delete(target.value);
+      editor.clear(target.value);
+    }
+  });
+  return editor;
+}
+
 export function setupKiboFilters(
   options: KiboFilterOptions & { factors: KiboFactorOptions },
   onApply: (filters: KiboFilters) => void,
@@ -276,6 +309,12 @@ export function setupKiboFilters(
       ),
     );
   }
+  const manualJobs = new Set<string>();
+  const jobEditor = setupNumericSelection(
+    requireElement("#kibo-options-jobs"),
+    manualJobs,
+    (onChange) => setupJobRatingFilters(options.jobs, onChange),
+  );
   for (const { key } of filterControls.skills) {
     const container = requireElement(`#kibo-options-${key}`);
     for (const { title, groups, wrapGroups } of options[key]) {
@@ -312,28 +351,12 @@ export function setupKiboFilters(
     }
     const manual = new Set<string>();
     manualSkillTags.set(key, manual);
-    const checkboxes = container.querySelectorAll<HTMLInputElement>(
-      "input[type=checkbox]",
-    );
-    const editor = setupSkillValueFilters(
+    skillEditors.set(
       key,
-      skillAmountOptions[key],
-      (numeric) => {
-        for (const checkbox of checkboxes) {
-          checkbox.checked =
-            manual.has(checkbox.value) || numeric.has(checkbox.value);
-        }
-      },
+      setupNumericSelection(container, manual, (onChange) =>
+        setupSkillValueFilters(key, skillAmountOptions[key], onChange),
+      ),
     );
-    skillEditors.set(key, editor);
-    container.addEventListener("change", ({ target }) => {
-      if (!(target instanceof HTMLInputElement)) return;
-      if (target.checked) manual.add(target.value);
-      else {
-        manual.delete(target.value);
-        editor.clear(target.value);
-      }
-    });
   }
   for (const field of filterControls.fields) {
     if ("options" in field) {
@@ -381,6 +404,18 @@ export function setupKiboFilters(
         }
       }
       commit(remaining);
+    } else if (key === "jobs") {
+      const { values, mode, ratings = [] } = applied.jobs;
+      if (values.includes(value)) manualJobs.delete(value);
+      jobEditor.clear(value, ratings.find(({ job }) => job === value) ?? null);
+      commit({
+        ...applied,
+        jobs: {
+          values: values.filter((job) => job !== value),
+          mode,
+          ratings: ratings.filter(({ job }) => job !== value),
+        },
+      });
     } else if (isSkillFilter(key)) {
       const amounts = applied[key].amounts ?? [];
       if (criterion.values.includes(value))
@@ -451,14 +486,27 @@ export function setupKiboFilters(
         );
       } else {
         const amounts = isSkillFilter(key) ? (filters[key].amounts ?? []) : [];
-        const selected = new Set([
-          ...criterion.values,
-          ...amounts.map(({ tag }) => tag),
-        ]);
-        if (!selected.size) continue;
-        const summaryValues = [...selected].map((value): SummaryValue => {
+        const selected =
+          key === "jobs"
+            ? selectedJobs(filters.jobs)
+            : [
+                ...new Set([
+                  ...criterion.values,
+                  ...amounts.map(({ tag }) => tag),
+                ]),
+              ];
+        if (!selected.length) continue;
+        const summaryValues = selected.map((value): SummaryValue => {
           if (key === "elements")
             return { value, icon: kiboElementIcon(value) };
+          if (key === "jobs") {
+            const rating = filters.jobs.ratings?.find(
+              ({ job }) => job === value,
+            );
+            if (!rating) return { value };
+            const label = `${value} ${formatJobRatingFilter(rating)}`;
+            return { value, label, removeLabel: label };
+          }
           const mark = marks.get(value);
           const amount = amounts.find(({ tag }) => tag === value);
           if (amount) {
@@ -513,6 +561,8 @@ export function setupKiboFilters(
   }
 
   function readFormFilters() {
+    const ratings = jobEditor.read();
+    if (!ratings) return undefined;
     const values = new FormData(form);
     const filters = emptyKiboFilters();
     for (const { key } of selections) {
@@ -534,6 +584,15 @@ export function setupKiboFilters(
           },
           amounts,
         );
+      } else if (key === "jobs") {
+        filters.jobs = {
+          values: values
+            .getAll(key)
+            .map(String)
+            .filter((job) => manualJobs.has(job)),
+          mode,
+          ratings,
+        };
       } else filters[key] = { values: values.getAll(key).map(String), mode };
     }
     for (const { key } of filterControls.fields) {
@@ -552,7 +611,12 @@ export function setupKiboFilters(
     factorEditor.restore(readFactorParams(params, options.factors));
     for (const { key } of selections) {
       const values = new Set(params.getAll(key));
-      const manual = isSkillFilter(key) ? manualSkillTags.get(key) : undefined;
+      const manual =
+        key === "jobs"
+          ? manualJobs
+          : isSkillFilter(key)
+            ? manualSkillTags.get(key)
+            : undefined;
       for (const checkbox of form.querySelectorAll<HTMLInputElement>(
         `input[name="${key}"]`,
       )) {
@@ -573,6 +637,7 @@ export function setupKiboFilters(
     if (growthStageComparison.disabled) {
       growthStageComparison.value = defaultGrowthStageComparison;
     }
+    jobEditor.restore(readJobRatingParams(params, options.jobs));
     for (const { key } of filterControls.skills) {
       skillEditors
         .get(key)
@@ -590,6 +655,8 @@ export function setupKiboFilters(
   form.addEventListener("reset", () => {
     growthStageComparison.disabled = true;
     factorEditor.restore({ innate: [], shiny: [] });
+    manualJobs.clear();
+    jobEditor.restore([]);
     for (const { key } of filterControls.skills) {
       manualSkillTags.get(key)?.clear();
       skillEditors.get(key)?.restore([]);
