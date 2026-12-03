@@ -370,8 +370,8 @@ test("画面幅に合わせて絞り込みが広がり、検索ボタンが見�
   for (const [width, height] of [
     [320, 640],
     [840, 800],
-    [1200, 400],
-    [3840, 2160],
+    [1440, 900],
+    [1600, 900],
   ]) {
     await test.step(`${width}×${height}px`, async () => {
       await page.setViewportSize({ width, height });
@@ -386,6 +386,65 @@ test("画面幅に合わせて絞り込みが広がり、検索ボタンが見�
       await dialog.getByRole("button", { name: "閉じる", exact: true }).click();
     });
   }
+});
+
+test("高い画面では詳細条件を多く見渡せ、短い画面でも検索できる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1440 });
+  await page.goto("./");
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const body = dialog.locator(".filter-body");
+  const apply = dialog.getByRole("button", { name: "検索", exact: true });
+  const type = dialog.getByLabel("タイプ", { exact: true });
+  const summaries = [
+    "先天因子",
+    "輝く因子",
+    "キボ戦闘スキル",
+    "キボファイトスキル",
+  ].map((name) =>
+    dialog.locator("summary").filter({ hasText: new RegExp(`^${name}`) }),
+  );
+
+  await page.getByRole("button", { name: "絞り込み", exact: true }).click();
+  await type.selectOption("攻撃");
+  for (const summary of summaries) await summary.click();
+
+  const visibleChoices = () =>
+    body.evaluate((element) => {
+      element.scrollTop = 0;
+      const bounds = element.getBoundingClientRect();
+      return Array.from(
+        element.querySelectorAll(
+          ".filter-factor-choice, .filter-effect-categories label",
+        ),
+      ).filter((choice) => {
+        const row = choice.getBoundingClientRect();
+        return row.top >= bounds.top && row.bottom <= bounds.bottom;
+      }).length;
+    });
+  const initialVisibleChoices = await visibleChoices();
+  await page.setViewportSize({ width: 1920, height: 2160 });
+  expect(await visibleChoices()).toBeGreaterThan(initialVisibleChoices);
+
+  let lastBottom = 0;
+  for (const control of [type, ...summaries]) {
+    const box = await control.boundingBox();
+    if (!box) throw new Error("絞り込み項目が表示されていません");
+    expect(box.y).toBeGreaterThanOrEqual(lastBottom);
+    lastBottom = box.y + box.height;
+  }
+
+  await page.setViewportSize({ width: 1920, height: 400 });
+  await summaries[3].scrollIntoViewIfNeeded();
+  await expect(
+    dialog.getByRole("button", { name: "閉じる", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(apply).toBeInViewport({ ratio: 1 });
+  await apply.click();
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("type") === "攻撃",
+  );
 });
 
 test("幅320pxで成長段階を比較し、解除時に編集中の条件を保持できる", async ({
