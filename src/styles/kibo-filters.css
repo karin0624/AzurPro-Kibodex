@@ -109,6 +109,7 @@
 #kibo-filter-dialog {
   width: clamp(42rem, 80vw, 64rem);
   max-width: calc(100% - 2rem);
+  max-height: calc(100dvh - 2 * clamp(1rem, 4dvh, 3.5rem));
   padding: 0;
   border: 1px solid #a4b8ad;
   border-radius: 1.5rem;
@@ -123,10 +124,17 @@
   overflow: hidden;
   overscroll-behavior: contain;
 }
+#kibo-filter-dialog[open],
 #kibo-filter-form {
   display: flex;
   flex-direction: column;
-  max-height: min(84dvh, 60rem);
+}
+#kibo-filter-form {
+  min-height: 0;
+}
+.filter-header,
+.filter-actions {
+  flex: none;
 }
 .filter-header {
   display: flex;
@@ -190,7 +198,7 @@
 }
 .filter-group .filter-mode {
   display: block;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 #kibo-filter-dialog :is(select, .filter-amount-input) {
   width: 100%;
@@ -271,12 +279,12 @@
   cursor: pointer;
 }
 .filter-skills:where([open]:has(> .filter-mode)) > summary {
-  padding-inline-end: 4.75rem;
+  padding-inline-end: calc(4.75rem + var(--filter-skill-mode-offset, 0px));
 }
 .filter-skills > .filter-mode {
   position: absolute;
   inset-block-start: 0.275rem;
-  inset-inline-end: 0;
+  inset-inline-end: var(--filter-skill-mode-offset, 0px);
 }
 .filter-skills summary::-webkit-details-marker {
   display: none;
@@ -493,9 +501,6 @@ details[open] > summary .filter-disclosure-title::before,
   #kibo-filter-reset {
     padding-inline: 0.5rem;
   }
-  #kibo-filter-form {
-    max-height: min(90dvh, calc(100dvh - 2rem));
-  }
   .filter-header,
   .filter-body {
     padding-left: 1rem;
@@ -532,7 +537,26 @@ details[open] > summary .filter-disclosure-title::before,
   }
 }
 @media (min-width: 75rem) {
+  #kibo-filter-dialog {
+    --filter-skill-mode-offset: calc(100% - 24rem);
+    width: min(90vw, 72rem);
+  }
+  .filter-group legend {
+    margin-inline-end: 0.75rem;
+  }
+  .filter-group .filter-mode {
+    margin-inline-start: 0;
+  }
+  .filter-fields,
+  .filter-amounts {
+    max-width: 46rem;
+  }
   .filter-fields {
     grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 100rem) {
+  #kibo-filter-dialog {
+    width: 85rem;
   }
 }
