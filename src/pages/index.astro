@@ -60,7 +60,7 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
               <ChevronDown size={16} aria-hidden="true" />
               <select id="kibo-sort" disabled>
                 {Object.entries(kiboSortLabels).map(([order, label]) => <option value={order}>{label}</option>)}
-                <optgroup id="kibo-numeric-sorts" label="数値で並び替え" hidden></optgroup>
+                <optgroup id="kibo-filter-sorts" label="検索条件" hidden></optgroup>
               </select>
             </div>
           </div>

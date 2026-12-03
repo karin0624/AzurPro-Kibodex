@@ -16,7 +16,7 @@ import {
 } from "./kibo-skill-values.ts";
 
 const jobOrder = Object.values(kiboJobs);
-const growthStages = ["幼体期", "成長期", "成熟期", "超限体"];
+export const growthStages = ["幼体期", "成長期", "成熟期", "超限体"];
 
 export const growthStageComparisons = ["以上", "一致", "以下"] as const;
 export const defaultGrowthStageComparison = "一致";
@@ -96,6 +96,15 @@ export type SkillAmountCategory = {
   title: string;
   options: { tag: string; metrics: SkillValueMetric[]; tags?: string[] }[];
 };
+
+export function findSkillAmountOption(
+  options: SkillAmountCategory["options"],
+  tag: string,
+) {
+  return options.find(
+    (option) => option.tag === tag || option.tags?.includes(tag),
+  );
+}
 
 export type KiboFilters = {
   elements: KiboSelection;
@@ -380,12 +389,20 @@ function matchesNumber(
   return value === amount;
 }
 
+export function kiboJobRatingValue(
+  kibo: KiboSearchEntry,
+  job: string,
+  bound: JobRatingFilter["bound"],
+) {
+  if (!kibo.jobs.includes(job)) return undefined;
+  return kibo.jobRatings?.find((rating) => rating.job === job)?.[bound];
+}
+
 export function matchingJobRating(
   kibo: KiboSearchEntry,
   { job, bound, amount, comparison }: JobRatingFilter,
 ) {
-  if (!kibo.jobs.includes(job)) return undefined;
-  const value = kibo.jobRatings?.find((rating) => rating.job === job)?.[bound];
+  const value = kiboJobRatingValue(kibo, job, bound);
   return value !== undefined && matchesNumber(value, amount, comparison)
     ? value
     : undefined;
@@ -406,14 +423,19 @@ function availability(value: boolean | null) {
   return value ? "yes" : "no";
 }
 
+export function growthStageRank(stage: string | null) {
+  const rank = growthStages.indexOf(stage ?? "");
+  return rank === -1 ? undefined : rank;
+}
+
 function matchesGrowthStage(
   stage: string | null,
   { growthStage, growthStageComparison }: KiboFilters,
 ) {
   if (!growthStage) return true;
-  const rank = growthStages.indexOf(stage ?? "");
-  const selectedRank = growthStages.indexOf(growthStage);
-  if (rank === -1 || selectedRank === -1) return false;
+  const rank = growthStageRank(stage);
+  const selectedRank = growthStageRank(growthStage);
+  if (rank === undefined || selectedRank === undefined) return false;
   return matchesNumber(rank, selectedRank, growthStageComparison);
 }
 
@@ -455,16 +477,21 @@ export function maximumSkillValues(skills: KiboSkill[]) {
   );
 }
 
+export function matchesSkillValue(
+  value: SkillValue,
+  { tag, metric }: Pick<SkillAmountFilter, "tag" | "metric">,
+) {
+  return value.metric === metric && matchesSkillEffectTag(value.tag, tag);
+}
+
 export function matchesSkillAmount(
   value: SkillValue,
   filter: SkillAmountFilter,
 ) {
-  if (
-    value.metric !== filter.metric ||
-    !matchesSkillEffectTag(value.tag, filter.tag)
-  )
-    return false;
-  return matchesNumber(value.amount, filter.amount, filter.comparison);
+  return (
+    matchesSkillValue(value, filter) &&
+    matchesNumber(value.amount, filter.amount, filter.comparison)
+  );
 }
 
 function matchesEffects(skills: KiboSkill[], selection: KiboSkillSelection) {

@@ -43,9 +43,14 @@ type FactorRank = NonNullable<KiboFactorFilter["rank"]>;
 
 const factorParams = { innate: "innateFactor", shiny: "shinyFactor" } as const;
 
+export function formatFactorRarity(rarity: number) {
+  return (
+    factorRanks.find((rank) => rank.rarity === rarity)?.label ?? String(rarity)
+  );
+}
+
 export function formatFactorRank({ rarity, comparison }: FactorRank) {
-  const label = factorRanks.find((rank) => rank.rarity === rarity)?.label;
-  return `${label ?? rarity}${comparison === "一致" ? "に一致" : comparison}`;
+  return `${formatFactorRarity(rarity)}${comparison === "一致" ? "に一致" : comparison}`;
 }
 
 export function hasFactorFilters(filters: KiboFactorFilters) {
@@ -192,12 +197,27 @@ function matchesRank(rarity: number, rank: FactorRank) {
   return rarity === rank.rarity;
 }
 
-function filterFactors(list: KiboFactor[], filters: KiboFactorFilter[]) {
-  if (!filters.length) return list;
+function highestFactorRanks(list: KiboFactor[]) {
   const highest = new Map<string, number>();
   for (const { family, rarity } of list) {
     highest.set(family, Math.max(rarity, highest.get(family) ?? rarity));
   }
+  return highest;
+}
+
+export function matchingFactorRank(
+  list: KiboFactor[],
+  { name, rank }: KiboFactorFilter,
+) {
+  const rarity = highestFactorRanks(list).get(name);
+  return rarity !== undefined && (!rank || matchesRank(rarity, rank))
+    ? rarity
+    : undefined;
+}
+
+function filterFactors(list: KiboFactor[], filters: KiboFactorFilter[]) {
+  if (!filters.length) return list;
+  const highest = highestFactorRanks(list);
   const selections = new Map(filters.map((filter) => [filter.name, filter]));
   return list.filter(({ family, rarity }) => {
     const filter = selections.get(family);

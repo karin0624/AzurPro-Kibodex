@@ -24,6 +24,7 @@ import {
   defaultGrowthStageComparison,
   defaultSelectionMode,
   emptyKiboFilters,
+  findSkillAmountOption,
   formatJobRatingFilter,
   formatSkillAmount,
   growthStageComparisons,
@@ -103,9 +104,7 @@ function readSkillAmountParams(
     if (!Array.isArray(decoded) || decoded.length !== 4) continue;
     const [tag, rawMetric, amount, rawComparison] = decoded;
     if (typeof tag !== "string") continue;
-    const option = options.find(
-      (item) => item.tag === tag || item.tags?.includes(tag),
-    );
+    const option = findSkillAmountOption(options, tag);
     const metric = option?.metrics.find((value) => value === rawMetric);
     const comparison = skillAmountComparisons.find(
       (value) => value === rawComparison,
