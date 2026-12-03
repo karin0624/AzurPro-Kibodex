@@ -1,5 +1,7 @@
 import { expect, test } from "./fixtures";
 
+const baseOptions = ["図鑑No.順", "名前（五十音順）", "属性順"];
+
 test("名前順で職種評価を絞り込み、評価の高い順と低い順に切り替えられる", async ({
   page,
 }) => {
@@ -9,7 +11,6 @@ test("名前順で職種評価を絞り込み、評価の高い順と低い順�
   const cards = page.getByRole("region", { name: "キボ一覧" });
   const names = cards.getByRole("heading", { level: 2 });
   const values = cards.locator(".kibo-sort-value:visible strong");
-  const baseOptions = ["図鑑No.順", "名前（五十音順）", "属性順"];
   const descending = "点火・評価上限（高い順）";
   const ascending = "点火・評価上限（低い順）";
 
@@ -87,6 +88,130 @@ test("名前順で職種評価を絞り込み、評価の高い順と低い順�
   await expect(sort.locator("option")).toHaveText(baseOptions);
   await expect(selected).toHaveText("図鑑No.順");
   await expect(names.first()).toHaveText("リーフォ");
+});
+
+test("採鉱だけで絞り込み、評価の上限と下限をどちらの順にも並べ替えられる", async ({
+  page,
+}) => {
+  await page.goto("./?jobs=採鉱");
+  const sort = page.getByRole("combobox", { name: "並び替え", exact: true });
+  const cards = page.getByRole("region", { name: "キボ一覧" });
+  const names = cards.getByRole("heading", { level: 2 });
+  const values = cards.locator(".kibo-sort-value:visible strong");
+  const upperDescending = "採鉱・評価上限（高い順）";
+  const lowerAscending = "採鉱・評価下限（低い順）";
+
+  await expect(names.first()).toHaveText("ハーチャ");
+  await expect(sort.locator("option:checked")).toHaveText("図鑑No.順");
+  await expect
+    .poll(async () => (await sort.locator("option").allTextContents()).sort())
+    .toEqual(
+      [
+        ...baseOptions,
+        upperDescending,
+        "採鉱・評価上限（低い順）",
+        "採鉱・評価下限（高い順）",
+        lowerAscending,
+      ].sort(),
+    );
+
+  await sort.selectOption({ label: upperDescending });
+  await expect(names.first()).toHaveText("ラファウ");
+  await expect(values.first()).toHaveText("70");
+  await sort.selectOption({ label: lowerAscending });
+  await expect(values.first()).toHaveText("10");
+
+  await page.reload();
+  await expect(sort.locator("option:checked")).toHaveText(lowerAscending);
+  await expect(names.first()).toHaveText("ラファウ");
+  await expect(values.first()).toHaveText("10");
+});
+
+for (const { query, label, expected } of [
+  {
+    query: "battleEffects=凍結",
+    label: "凍結（戦闘・効果時間）（高い順）",
+    expected: [
+      { name: "大狼ウル", value: "5秒" },
+      { name: "ウル", value: "4秒" },
+    ],
+  },
+  {
+    query: "battleEffects=光の刻印付与",
+    label: "光の刻印付与（戦闘・個数）（高い順）",
+    expected: [
+      { name: "モフリーネ", value: "2つ" },
+      { name: "トランゴ", value: "1つ" },
+    ],
+  },
+  {
+    query: "fightEffects=防御貫通上昇",
+    label: "防御貫通上昇（ファイト・変化量）（高い順）",
+    expected: [
+      { name: "グリファ", value: "20%" },
+      { name: "スノボウ", value: "2%" },
+    ],
+  },
+  {
+    query: "growthStage=成長期&growthStageComparison=以上",
+    label: "成長段階（高い順）",
+    expected: [
+      { name: "キングラーガ", value: "超限体" },
+      { name: "クローネック", value: "成熟期" },
+      { name: "フラテール", value: "成長期" },
+    ],
+  },
+  {
+    query: "growthStage=成長期&growthStageComparison=以上",
+    label: "成長段階（低い順）",
+    expected: [
+      { name: "フラテール", value: "成長期" },
+      { name: "クローネック", value: "成熟期" },
+      { name: "キングラーガ", value: "超限体" },
+    ],
+  },
+  {
+    query: "innateFactor=質素",
+    label: "質素・最高等級（低い順）",
+    expected: [
+      { name: "フィアラーガ", value: "普通" },
+      { name: "フレイムラーガ", value: "優良" },
+      { name: "ドゥル", value: "卓越" },
+    ],
+  },
+]) {
+  test(`絞り込みだけで${label}に並べ替えられる`, async ({ page }) => {
+    await page.goto(`./?${query}`);
+    const sort = page.getByRole("combobox", { name: "並び替え", exact: true });
+    await sort.selectOption({ label });
+
+    const names = expected.map(({ name }) => name);
+    const rows = page
+      .getByRole("region", { name: "キボ一覧" })
+      .getByRole("listitem")
+      .filter({
+        has: page.getByRole("heading", {
+          level: 2,
+          name: new RegExp(`^(?:${names.join("|")})$`, "u"),
+        }),
+      });
+    await expect(rows.getByRole("heading", { level: 2 })).toHaveText(names);
+    await expect(rows.locator(".kibo-sort-value:visible strong")).toHaveText(
+      expected.map(({ value }) => value),
+    );
+  });
+}
+
+test("数値で比較できない湿気解除でも絞り込める", async ({ page }) => {
+  await page.goto("./?fightEffects=湿気解除");
+  const cards = page.getByRole("region", { name: "キボ一覧" });
+  await expect(cards.getByRole("heading", { level: 2 })).toHaveText([
+    "ボマーク",
+    "レイジャーク",
+    "メイルジャーク",
+  ]);
+  const sort = page.getByRole("combobox", { name: "並び替え", exact: true });
+  await expect(sort.locator("option")).toHaveText(baseOptions);
 });
 
 test("職種のOR検索では同じ評価を図鑑No順に並べ、比較値のないキボを末尾に置く", async ({

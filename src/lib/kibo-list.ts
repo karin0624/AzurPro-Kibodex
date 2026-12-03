@@ -15,6 +15,7 @@ import {
   sameFactorFilters,
   setupKiboFactors,
 } from "./kibo-factors";
+import { type KiboFilterSortKey, kiboFilterSortKeys } from "./kibo-filter-sort";
 import {
   filterControls,
   setupKiboFilters,
@@ -25,12 +26,7 @@ import { type KiboHabitat, loadHabitats } from "./kibo-habitat-data";
 import { type KiboHeading, kiboHeading } from "./kibo-heading";
 import { readKiboJobRatings } from "./kibo-job-ratings";
 import {
-  type KiboNumericSortKey,
-  kiboNumericSortKeys,
-} from "./kibo-numeric-sort";
-import {
   emptyKiboFilters,
-  formatKiboAmount,
   type KiboFilters,
   type KiboSearchEntry,
   type KiboSkill,
@@ -64,9 +60,8 @@ const list = requireElement<HTMLUListElement>("#kibo-list");
 const count = requireElement("#count");
 const sortSelect = requireElement<HTMLSelectElement>("#kibo-sort");
 const sortLabel = requireElement("#kibo-sort-label");
-const numericSortGroup = requireElement<HTMLOptGroupElement>(
-  "#kibo-numeric-sorts",
-);
+const filterSortGroup =
+  requireElement<HTMLOptGroupElement>("#kibo-filter-sorts");
 const message = requireElement("#message");
 const template = requireElement<HTMLTemplateElement>("#kibo-card");
 const portraitSources = new Map<string, string>(
@@ -81,9 +76,10 @@ let renderedSortOption: HTMLOptionElement | undefined;
 let filters = emptyKiboFilters();
 let filterRevision = 0;
 let restoreFilters: ReturnType<typeof setupKiboFilters> | undefined;
-const numericSorts = new Map<
+let availableFilters: Parameters<typeof setupKiboFilters>[0];
+const filterSorts = new Map<
   string,
-  { key: KiboNumericSortKey; descending: boolean }
+  { key: KiboFilterSortKey; descending: boolean }
 >();
 const searchEditInterval = 500;
 let lastSearchInput = -Infinity;
@@ -290,16 +286,16 @@ function sortKibo() {
   const option = sortSelect.selectedOptions[0];
   if (option === renderedSortOption) return;
   sortLabel.textContent = option.label;
-  const numeric = numericSorts.get(option.value);
+  const filterSort = filterSorts.get(option.value);
   const ordered = kibos.map((kibo) => {
-    const value = numeric
-      ? numeric.key.valueFor(kibo)
+    const value = filterSort
+      ? filterSort.key.valueFor(kibo)
       : kiboSortValue(kibo, option.value);
     kibo.showSortValue(
-      numeric && typeof value === "number"
+      filterSort && typeof value === "number"
         ? {
-            label: numeric.key.label,
-            amount: formatKiboAmount(value, numeric.key.unit),
+            label: filterSort.key.label,
+            amount: filterSort.key.formatValue(value),
           }
         : undefined,
     );
@@ -307,7 +303,7 @@ function sortKibo() {
   });
   if (option.value !== "number") {
     ordered.sort((a, b) =>
-      compareKiboSortValues(a.value, b.value, numeric?.descending),
+      compareKiboSortValues(a.value, b.value, filterSort?.descending),
     );
   }
   let nextCard = list.firstElementChild;
@@ -319,19 +315,19 @@ function sortKibo() {
 }
 
 function updateSortOptions(order: string) {
-  numericSorts.clear();
-  const options = kiboNumericSortKeys(filters).flatMap((key) =>
+  filterSorts.clear();
+  const options = kiboFilterSortKeys(filters, availableFilters).flatMap((key) =>
     [true, false].map((descending) => {
       const id = `${descending ? "desc" : "asc"}:${key.id}`;
-      numericSorts.set(id, { key, descending });
+      filterSorts.set(id, { key, descending });
       return new Option(
         `${key.label}（${descending ? "高い順" : "低い順"}）`,
         id,
       );
     }),
   );
-  numericSortGroup.replaceChildren(...options);
-  numericSortGroup.hidden = options.length === 0;
+  filterSortGroup.replaceChildren(...options);
+  filterSortGroup.hidden = options.length === 0;
   sortSelect.value = order;
   if (!sortSelect.value) sortSelect.value = "number";
   sortKibo();
@@ -539,20 +535,18 @@ async function loadKibo() {
       db.close();
     }
     list.replaceChildren(...kibos.map(({ card }) => card));
-    restoreFilters = setupKiboFilters(
-      {
-        ...kiboFilterOptions(kibos),
-        factors: kiboFactorOptions(kibos.map(({ factors }) => factors)),
-      },
-      (next) => {
-        endSearchEdit();
-        updateFilters(next);
-        updateSearchUrl((params) => {
-          writeKiboFilterParams(params, next);
-          writeSortParam(params);
-        });
-      },
-    );
+    availableFilters = {
+      ...kiboFilterOptions(kibos),
+      factors: kiboFactorOptions(kibos.map(({ factors }) => factors)),
+    };
+    restoreFilters = setupKiboFilters(availableFilters, (next) => {
+      endSearchEdit();
+      updateFilters(next);
+      updateSearchUrl((params) => {
+        writeKiboFilterParams(params, next);
+        writeSortParam(params);
+      });
+    });
     restoreSearchUrl();
     sortSelect.disabled = false;
   } catch {
