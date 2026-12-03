@@ -314,29 +314,67 @@ test("スマートフォン幅で図鑑の読み込みを再試行できる", as
   expect(overflows).toBe(false);
 });
 
-test("画面幅に合わせてキボの列数と絞り込みの幅が変わる", async ({ page }) => {
+test("広い画面でキボカードの幅を保ちながら列数が増える", async ({ page }) => {
   await page.goto("./");
+  const title = page.getByRole("heading", { level: 1 });
   const cards = page
     .getByRole("region", { name: "キボ一覧" })
     .getByRole("listitem");
+  await expect(cards.nth(6)).toBeVisible();
+
+  for (const [width, columns, cardWidth] of [
+    [320, 1, 288],
+    [600, 1, 552],
+    [840, 2, 377.2],
+    [1200, 2, 542.8],
+    [1600, 2, 566.8],
+    [1833, 2, 566.8],
+    [1834, 3, 566.8],
+    [1920, 3, 566.8],
+    [2560, 4, 566.8],
+    [3840, 6, 566.8],
+  ]) {
+    await test.step(`${width}px幅で${columns}列`, async () => {
+      await page.setViewportSize({ width, height: 800 });
+      const firstRow = await cards.evaluateAll((items) => {
+        const boxes = items
+          .slice(0, 7)
+          .map((card) => card.getBoundingClientRect());
+        return boxes
+          .filter((box) => box.top === boxes[0].top)
+          .map(({ left, right, width }) => ({ left, right, width }));
+      });
+      expect(firstRow).toHaveLength(columns);
+      for (const card of firstRow) expect(card.width).toBeCloseTo(cardWidth, 1);
+      const titleLeft = await title.evaluate(
+        (node) => node.getBoundingClientRect().left,
+      );
+      expect(firstRow[0].left).toBeCloseTo(titleLeft, 1);
+      expect(firstRow[0].left).toBeCloseTo(
+        width - firstRow[columns - 1].right,
+        0,
+      );
+    });
+  }
+});
+
+test("画面幅に合わせて絞り込みが広がり、検索ボタンが見える", async ({
+  page,
+}) => {
+  await page.goto("./");
   const open = page.getByRole("button", { name: "絞り込み", exact: true });
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
   const apply = dialog.getByRole("button", { name: "検索", exact: true });
   let previousDialogWidth = 0;
 
-  for (const [width, height, columns] of [
-    [320, 640, 1],
-    [840, 800, 2],
-    [1200, 400, 3],
+  for (const [width, height] of [
+    [320, 640],
+    [840, 800],
+    [1200, 400],
+    [3840, 2160],
   ]) {
-    await test.step(`${width}px幅で${columns}列`, async () => {
+    await test.step(`${width}×${height}px`, async () => {
       await page.setViewportSize({ width, height });
-      await expect(cards.nth(3)).toBeVisible();
-      const tops = await cards.evaluateAll((items) =>
-        items.slice(0, 4).map((card) => card.getBoundingClientRect().top),
-      );
-      expect(tops.filter((top) => top === tops[0])).toHaveLength(columns);
-
       await open.click();
       const bounds = await dialog.boundingBox();
       if (!bounds) throw new Error("絞り込みが表示されていません");

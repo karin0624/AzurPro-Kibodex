@@ -15,9 +15,12 @@ body {
   background: radial-gradient(ellipse at top right, #d6e9e4, transparent 34rem);
 }
 main {
-  max-width: 78rem;
+  --main-max-width: 78rem;
+  --main-max-padding: 3rem;
+  --card-gap: 1.15rem;
+  max-width: var(--main-max-width);
   margin: 0 auto;
-  padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem;
+  padding: 1.5rem clamp(1rem, 4vw, var(--main-max-padding)) 2rem;
 }
 h1 {
   display: flex;
@@ -681,7 +684,7 @@ footer a {
 @media (min-width: 52.5rem) {
   #kibo-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.15rem;
+    gap: var(--card-gap);
   }
   .card {
     padding: 1rem 1.25rem 0.3rem;
@@ -690,8 +693,22 @@ footer a {
     height: 6.5rem;
   }
 }
-@media (min-width: 75rem) {
-  #kibo-list:has(> :nth-child(3 of :not([hidden]))) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@media (min-width: 100rem) {
+  main,
+  #kibo-list {
+    grid-template-columns: repeat(auto-fill, var(--card-width));
+  }
+  main {
+    --card-width: calc(
+      (var(--main-max-width) - 2 * var(--main-max-padding) - var(--card-gap)) /
+      2
+    );
+    display: grid;
+    column-gap: var(--card-gap);
+    justify-content: center;
+    max-width: none;
+  }
+  main > * {
+    grid-column: 1 / -1;
   }
 }
