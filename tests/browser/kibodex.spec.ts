@@ -314,6 +314,42 @@ test("スマートフォン幅で図鑑の読み込みを再試行できる", as
   expect(overflows).toBe(false);
 });
 
+test("画面幅に合わせてキボの列数と絞り込みの幅が変わる", async ({ page }) => {
+  await page.goto("./");
+  const cards = page
+    .getByRole("region", { name: "キボ一覧" })
+    .getByRole("listitem");
+  const open = page.getByRole("button", { name: "絞り込み", exact: true });
+  const dialog = page.getByRole("dialog", { name: "絞り込み" });
+  const apply = dialog.getByRole("button", { name: "検索", exact: true });
+  let previousDialogWidth = 0;
+
+  for (const [width, height, columns] of [
+    [320, 640, 1],
+    [840, 800, 2],
+    [1200, 400, 3],
+  ]) {
+    await test.step(`${width}px幅で${columns}列`, async () => {
+      await page.setViewportSize({ width, height });
+      await expect(cards.nth(3)).toBeVisible();
+      const tops = await cards.evaluateAll((items) =>
+        items.slice(0, 4).map((card) => card.getBoundingClientRect().top),
+      );
+      expect(tops.filter((top) => top === tops[0])).toHaveLength(columns);
+
+      await open.click();
+      const bounds = await dialog.boundingBox();
+      if (!bounds) throw new Error("絞り込みが表示されていません");
+      expect(bounds.width).toBeGreaterThan(previousDialogWidth);
+      expect(bounds.x).toBeGreaterThan(0);
+      expect(bounds.x + bounds.width).toBeLessThan(width);
+      previousDialogWidth = bounds.width;
+      await expect(apply).toBeInViewport({ ratio: 1 });
+      await dialog.getByRole("button", { name: "閉じる", exact: true }).click();
+    });
+  }
+});
+
 test("幅320pxで成長段階を比較し、解除時に編集中の条件を保持できる", async ({
   page,
 }) => {

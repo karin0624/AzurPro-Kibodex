@@ -690,3 +690,8 @@ footer a {
     height: 6.5rem;
   }
 }
+@media (min-width: 75rem) {
+  #kibo-list:has(> :nth-child(3 of :not([hidden]))) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
