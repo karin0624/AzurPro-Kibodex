@@ -107,8 +107,8 @@
   display: none;
 }
 #kibo-filter-dialog {
-  width: min(42rem, calc(100% - 2rem));
-  max-width: none;
+  width: clamp(42rem, 80vw, 64rem);
+  max-width: calc(100% - 2rem);
   padding: 0;
   border: 1px solid #a4b8ad;
   border-radius: 1.5rem;
@@ -126,7 +126,7 @@
 #kibo-filter-form {
   display: flex;
   flex-direction: column;
-  max-height: min(84dvh, 51rem);
+  max-height: min(84dvh, 60rem);
 }
 .filter-header {
   display: flex;
@@ -495,5 +495,10 @@ details[open] > summary .filter-disclosure-title::before,
 @media (max-width: 32rem) {
   .filter-growth-stage {
     grid-column: 1 / -1;
+  }
+}
+@media (min-width: 75rem) {
+  .filter-fields {
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
   }
 }
