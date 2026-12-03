@@ -12,7 +12,9 @@ function kiboCard(page: Page, name: string) {
 async function findHabitat(page: Page, name: string) {
   const search = page.getByRole("searchbox", { name: "キボの名前で検索" });
   await search.fill(name);
-  const trigger = kiboCard(page, name).getByRole("button", {
+  const card = kiboCard(page, name);
+  await card.getByText("入手方法", { exact: true }).click();
+  const trigger = card.getByRole("button", {
     name: `${name}の生息地`,
   });
   await trigger.click();
@@ -345,7 +347,9 @@ test("地図の見出しや背景をスクロールしても図鑑の閲覧位�
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("./");
-  const trigger = kiboCard(page, "フルネフィ").getByRole("button", {
+  const card = kiboCard(page, "フルネフィ");
+  await card.getByText("入手方法", { exact: true }).click();
+  const trigger = card.getByRole("button", {
     name: "フルネフィの生息地",
   });
   await trigger.scrollIntoViewIfNeeded();
@@ -519,6 +523,7 @@ test("底図の読み込みに失敗しても出典を確認でき、掲載な�
   await dialog.getByRole("button", { name: "閉じる" }).click();
   await search.fill("リーフォ");
   const card = kiboCard(page, "リーフォ");
+  await card.getByText("入手方法", { exact: true }).click();
   await expect(card.getByText("生息地なし")).toBeVisible();
   await expect(card.getByRole("button", { name: "生息地" })).toHaveCount(0);
 });

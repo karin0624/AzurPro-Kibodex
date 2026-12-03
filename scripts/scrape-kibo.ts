@@ -18,6 +18,7 @@ import {
 import {
   chineseFactorCandidatesSource,
   chineseSkillLevelsSource,
+  japaneseEggTextsSource,
   japaneseFactorNamesSource,
   japaneseFactorsSource,
   japaneseKiboNamesSource,
@@ -244,6 +245,7 @@ async function main() {
           "https://promilia.wiki/pet",
           "https://promilia.wiki/map",
           japaneseKiboNamesSource,
+          japaneseEggTextsSource,
           japaneseSkillNamesSource,
           japaneseSkillDescriptionsSource,
           japaneseSkillLevelsSource,
