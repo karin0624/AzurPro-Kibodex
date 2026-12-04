@@ -122,6 +122,20 @@ test("同じ検索欄で名前か図鑑Noに一致するキボを表示する", 
   await expect(kiboCard(page, "モーモ")).toHaveCount(0);
 });
 
+test("漢字入りのキボの名前もかなで部分検索できる", async ({ page }) => {
+  await page.goto("./");
+  const search = page.getByRole("searchbox");
+  for (const query of ["たい", " ﾀｲﾛｳｳﾙ ", "大狼", "83B"]) {
+    await search.fill(query);
+    await expect(kiboCard(page, "大狼ウル")).toBeVisible();
+    await expect(kiboCard(page, "モーモ")).toHaveCount(0);
+  }
+
+  await search.fill("ひかりのすたー");
+  await expect(kiboCard(page, "滅びゆく光のスターミィ")).toBeVisible();
+  await expect(kiboCard(page, "大狼ウル")).toHaveCount(0);
+});
+
 test("名前検索の URL を再読み込みと戻る・進むで復元できる", async ({
   page,
 }) => {

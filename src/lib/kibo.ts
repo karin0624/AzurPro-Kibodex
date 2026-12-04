@@ -1,3 +1,9 @@
+import kiboNameSearchAliases from "../../data/kibo-name-search-aliases.json" with {
+  type: "json",
+};
+
+const nameSearchAliases = new Map(Object.entries(kiboNameSearchAliases));
+
 export const kiboElements = [
   "火",
   "風",
@@ -35,7 +41,12 @@ export function normalizeKiboName(name: string): string {
 }
 
 export function matchesKiboName(name: string, query: string): boolean {
-  return normalizeKiboName(name).includes(normalizeKiboName(query));
+  const normalized = normalizeKiboName(query);
+  if (normalizeKiboName(name).includes(normalized)) return true;
+  return (
+    nameSearchAliases.get(name)?.some((alias) => alias.includes(normalized)) ??
+    false
+  );
 }
 
 export function formatKiboNumber(number: string): string {
