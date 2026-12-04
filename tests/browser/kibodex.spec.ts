@@ -44,7 +44,7 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   expect((await downloaded).ok()).toBe(true);
 
   const search = page.getByRole("searchbox", {
-    name: "キボの名前・図鑑Noで検索",
+    name: "キボの名前・愛称・図鑑Noで検索",
   });
   const momo = kiboCard(page, "モーモ");
   await expectAttributesBesideName(momo, ["火"]);
@@ -111,7 +111,7 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
 });
 
 test("同じ検索欄で名前か図鑑Noに一致するキボを表示する", async ({ page }) => {
-  const label = "キボの名前・図鑑Noで検索";
+  const label = "キボの名前・愛称・図鑑Noで検索";
   await page.goto("./");
   const search = page.getByRole("searchbox", { name: label });
   await expect(search).toHaveAttribute("placeholder", label);
@@ -134,6 +134,59 @@ test("漢字入りのキボの名前もかなで部分検索できる", async ({
   await search.fill("ひかりのすたー");
   await expect(kiboCard(page, "滅びゆく光のスターミィ")).toBeVisible();
   await expect(kiboCard(page, "大狼ウル")).toHaveCount(0);
+});
+
+test("鳥の愛称と正式名の一致を漢字・かなでまとめて表示し、URLから復元する", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const search = page.getByRole("searchbox");
+  const names = page.getByRole("listitem").getByRole("heading", { level: 2 });
+  const birds = [
+    "ドゥル",
+    "蒜鳥",
+    "ピーチィ",
+    "フラミー",
+    "メルッポ",
+    "スカーレック",
+    "ホークル",
+    "シュラーク",
+    "スカイホーク",
+    "パモーラ",
+    "トリマンダ",
+    "グリフォン",
+    "ウィングリフ",
+  ];
+  for (const query of ["鳥", "ﾄﾘ", "とり"]) {
+    await search.fill(query);
+    await expect(names).toHaveText(birds);
+  }
+  await expect(page).toHaveURL((url) => url.searchParams.get("q") === "とり");
+  await page.reload();
+  await expect(search).toHaveValue("とり");
+  await expect(names).toHaveText(birds);
+});
+
+test("愛称を完全一致で検索し、図鑑Noで指定された枝番を区別する", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const search = page.getByRole("searchbox");
+  const numbers = page.getByRole("listitem").locator(".number");
+  for (const [query, expected] of [
+    ["まいたけ", ["12A", "13A"]],
+    ["キャベツ", ["12", "12A", "13", "13A"]],
+    ["ひつじ", ["127", "127A", "128", "129", "130"]],
+    ["伝説", ["196", "197"]],
+    ["でんポケ", ["196", "197"]],
+    ["じゅんでん", ["192", "195", "198", "199", "200"]],
+  ] as const) {
+    await search.fill(query);
+    await expect(numbers).toHaveText(expected.map((number) => `No. ${number}`));
+  }
+
+  await search.fill("伝説999");
+  await expect(page.getByRole("status")).toHaveText("0件");
 });
 
 test("名前検索の URL を再読み込みと戻る・進むで復元できる", async ({
@@ -256,7 +309,7 @@ test("画像の読み込みに失敗しても詳細へのリンクを表示す�
   );
   await page.goto("./");
   await page
-    .getByRole("searchbox", { name: "キボの名前・図鑑Noで検索" })
+    .getByRole("searchbox", { name: "キボの名前・愛称・図鑑Noで検索" })
     .fill("糖啾");
   const card = kiboCard(page, "糖啾");
   const details = card.getByRole("link", { name: "糖啾の詳細" });
@@ -544,7 +597,7 @@ test("名前に基本条件を重ねて絞り込み、属性と職種の一致�
 }) => {
   await page.goto("./");
   const search = page.getByRole("searchbox", {
-    name: "キボの名前・図鑑Noで検索",
+    name: "キボの名前・愛称・図鑑Noで検索",
   });
   const open = page.getByRole("button", { name: "絞り込み" });
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
@@ -705,7 +758,7 @@ test("スマートフォンで同じカードの基本情報と両モードの�
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("./");
   const search = page.getByRole("searchbox", {
-    name: "キボの名前・図鑑Noで検索",
+    name: "キボの名前・愛称・図鑑Noで検索",
   });
   await search.fill("キャベッコ");
   const open = page.getByRole("button", { name: "絞り込み" });
@@ -1208,7 +1261,7 @@ test.describe("タッチ操作の因子検索", () => {
     ]);
     await expect(leaf).toBeVisible();
     const name = page.getByRole("searchbox", {
-      name: "キボの名前・図鑑Noで検索",
+      name: "キボの名前・愛称・図鑑Noで検索",
     });
     await name.fill("リーフォ");
     await expect(page.getByRole("status")).toHaveText("1件");
@@ -1354,7 +1407,7 @@ test("特性に一致するファイト検索でも全スキルが並び、秒�
 }) => {
   await page.goto("./");
   await page
-    .getByRole("searchbox", { name: "キボの名前・図鑑Noで検索" })
+    .getByRole("searchbox", { name: "キボの名前・愛称・図鑑Noで検索" })
     .fill("ホークル");
   await page.getByRole("button", { name: "絞り込み" }).click();
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
@@ -1424,7 +1477,7 @@ test("スキル効果の一致条件を保持し、適用したチップを個�
   const checkbox = (name: string) =>
     dialog.getByRole("checkbox", { name, exact: true });
   await page
-    .getByRole("searchbox", { name: "キボの名前・図鑑Noで検索" })
+    .getByRole("searchbox", { name: "キボの名前・愛称・図鑑Noで検索" })
     .fill("ホークル");
   await open.click();
   await expect(
@@ -1629,7 +1682,7 @@ test("特性の用語は引用内で完全一致し、選択してコピーで�
 async function findFifiWeather(page: Page) {
   await page.goto("./");
   await page
-    .getByRole("searchbox", { name: "キボの名前・図鑑Noで検索" })
+    .getByRole("searchbox", { name: "キボの名前・愛称・図鑑Noで検索" })
     .fill("フィフィ");
   await page.getByRole("button", { name: "絞り込み" }).click();
   const dialog = page.getByRole("dialog", { name: "絞り込み" });
@@ -1662,7 +1715,7 @@ test("同名の別個体ごとに進化レベルを表示し、進化しない�
 }) => {
   await page.goto("./");
   const search = page.getByRole("searchbox", {
-    name: "キボの名前・図鑑Noで検索",
+    name: "キボの名前・愛称・図鑑Noで検索",
   });
   await search.fill("キャベッコ");
   for (const [number, level] of [
@@ -1727,7 +1780,7 @@ test.describe("タッチ操作", () => {
 
     const field = page.getByRole("search");
     const search = field.getByRole("searchbox", {
-      name: "キボの名前・図鑑Noで検索",
+      name: "キボの名前・愛称・図鑑Noで検索",
     });
     await field.locator("label svg").tap();
     await expect(search).toBeFocused();

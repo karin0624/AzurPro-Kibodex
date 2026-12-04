@@ -1,3 +1,6 @@
+import kiboNicknames from "../../data/kibo-nicknames.json" with {
+  type: "json",
+};
 import {
   formatKiboNumber,
   kiboElements,
@@ -31,6 +34,14 @@ const hpRecoveryFilters = new Map([
   ["味方のHP回復", ["味方のHP回復", "敵味方全員のHP回復"]],
   ["自身のHP回復", ["自身のHP回復", "敵味方全員のHP回復"]],
 ]);
+
+const nicknamesByQuery = new Map(
+  kiboNicknames.flatMap((nickname) =>
+    nickname.aliases.map(
+      (alias) => [normalizeKiboName(alias), nickname] as const,
+    ),
+  ),
+);
 
 export type KiboSkillEffect = {
   tag: string;
@@ -511,12 +522,22 @@ function matchesKiboQuery({ number, name }: KiboSearchEntry, query: string) {
   const normalized = normalizeKiboName(query);
   if (!normalized) return true;
   const numberQuery = normalized.match(kiboNumberCharacters)?.join("") ?? "";
+  if (
+    numberQuery !== "" &&
+    formatKiboNumber(number).toLowerCase().includes(numberQuery)
+  )
+    return true;
+
+  const nickname = nicknamesByQuery.get(normalized);
+  if (nickname)
+    return (
+      nickname.numbers?.includes(number) ||
+      nickname.names?.includes(name) ||
+      nickname.aliases.some((alias) => matchesKiboName(name, alias))
+    );
+
   const nameQuery = normalized.replace(kiboNumberCharacters, "").trim();
-  return (
-    (numberQuery !== "" &&
-      formatKiboNumber(number).toLowerCase().includes(numberQuery)) ||
-    (nameQuery !== "" && matchesKiboName(name, nameQuery))
-  );
+  return nameQuery !== "" && matchesKiboName(name, nameQuery);
 }
 
 export function matchesKibo(

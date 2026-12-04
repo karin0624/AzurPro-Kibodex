@@ -7,7 +7,7 @@ test("カードでタマゴの実画像、同名を見分ける説明、孵化�
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("./");
   const search = page.getByRole("searchbox", {
-    name: "キボの名前・図鑑Noで検索",
+    name: "キボの名前・愛称・図鑑Noで検索",
   });
   await search.fill("ドラフィ");
   const card = page.getByRole("listitem").filter({
@@ -90,7 +90,7 @@ test("生息地とタマゴなしのアイコンと文字が揃い、スキル�
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("./");
   await page
-    .getByRole("searchbox", { name: "キボの名前・図鑑Noで検索" })
+    .getByRole("searchbox", { name: "キボの名前・愛称・図鑑Noで検索" })
     .fill("ニィトール");
   const card = page.getByRole("listitem").filter({
     has: page.getByRole("heading", { name: "ニィトール", exact: true }),
