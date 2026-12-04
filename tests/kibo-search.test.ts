@@ -27,7 +27,7 @@ test("検索欄が空なら名前で絞り込まない", () => {
 
 const kibo: KiboSearchEntry = {
   number: "012A",
-  names: ["キャベッコ", "苗鸡"],
+  name: "キャベッコ",
   elements: ["木"],
   jobs: ["畑仕事", "世話"],
   growthStage: "幼体期",
@@ -52,7 +52,7 @@ test("属性と職種それぞれのAND・ORを切り替えられる", () => {
   filters.jobs = { values: ["畑仕事", "伐採"], mode: "and" };
   assert.equal(matchesKibo(kibo, "キャベ", filters), false);
   filters.jobs.mode = "or";
-  assert.equal(matchesKibo(kibo, "苗鸡", filters), true);
+  assert.equal(matchesKibo(kibo, "キャベ", filters), true);
   filters.elements.mode = "and";
   assert.equal(matchesKibo(kibo, "キャベ", filters), false);
 });
@@ -71,15 +71,18 @@ test("成長段階・騎乗・星彩・タイプを併用し、星彩の有無�
   ] as const) {
     const selected = { ...filters, starColor };
     assert.equal(
-      matchesKibo({ ...kibo, starColor: available }, "苗鸡", selected),
+      matchesKibo({ ...kibo, starColor: available }, "キャベ", selected),
       true,
     );
     assert.equal(
-      matchesKibo({ ...kibo, starColor: !available }, "苗鸡", selected),
+      matchesKibo({ ...kibo, starColor: !available }, "キャベ", selected),
       false,
     );
   }
-  assert.equal(matchesKibo(kibo, "苗鸡", { ...filters, type: "回復" }), false);
+  assert.equal(
+    matchesKibo(kibo, "キャベ", { ...filters, type: "回復" }),
+    false,
+  );
 });
 
 test("成長段階の以上・以下は境界を含み、段階を指定すると欠損値と未知の値を除く", () => {

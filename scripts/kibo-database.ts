@@ -36,19 +36,16 @@ export function validateDatabaseText(db: DatabaseSync) {
         throw new Error(
           `${table}.${column} に空白の文字列があります（${key} ${blank[key]}）。`,
         );
-      if (
-        table === "kibo" &&
-        (column === "name_ja" || column === "name_zh_cn")
-      ) {
-        for (const { game_id, name } of db
-          .prepare(`SELECT game_id, ${column} AS name FROM kibo`)
+      if (table === "kibo" && column === "name_ja") {
+        for (const { game_id, name_ja } of db
+          .prepare("SELECT game_id, name_ja FROM kibo")
           .iterate()) {
           if (
-            typeof name === "string" &&
-            normalizeKiboName(name).search(kiboNumberCharacters) !== -1
+            typeof name_ja === "string" &&
+            normalizeKiboName(name_ja).search(kiboNumberCharacters) !== -1
           )
             throw new Error(
-              `kibo.${column} のキボ名は検索用に正規化すると英数字を含みます（ゲームID ${game_id}、名前 ${JSON.stringify(name)}）。`,
+              `kibo.name_ja のキボ名は検索用に正規化すると英数字を含みます（ゲームID ${game_id}、名前 ${JSON.stringify(name_ja)}）。`,
             );
         }
       }

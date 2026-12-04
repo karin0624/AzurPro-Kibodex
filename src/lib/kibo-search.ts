@@ -257,7 +257,7 @@ export type KiboFilterOptions = {
 
 export type KiboSearchEntry = {
   number: string;
-  names: string[];
+  name: string;
   elements: string[];
   jobs: string[];
   jobRatings?: KiboJobRating[];
@@ -507,7 +507,7 @@ function matchesEffects(skills: KiboSkill[], selection: KiboSkillSelection) {
   );
 }
 
-function matchesKiboQuery({ number, names }: KiboSearchEntry, query: string) {
+function matchesKiboQuery({ number, name }: KiboSearchEntry, query: string) {
   const normalized = normalizeKiboName(query);
   if (!normalized) return true;
   const numberQuery = normalized.match(kiboNumberCharacters)?.join("") ?? "";
@@ -515,7 +515,7 @@ function matchesKiboQuery({ number, names }: KiboSearchEntry, query: string) {
   return (
     (numberQuery !== "" &&
       formatKiboNumber(number).toLowerCase().includes(numberQuery)) ||
-    (nameQuery !== "" && names.some((name) => matchesKiboName(name, nameQuery)))
+    (nameQuery !== "" && matchesKiboName(name, nameQuery))
   );
 }
 

@@ -23,7 +23,7 @@ import {
 } from "./kibo-filters";
 import { openKiboHabitat } from "./kibo-habitat";
 import { type KiboHabitat, loadHabitats } from "./kibo-habitat-data";
-import { type KiboHeading, kiboHeading } from "./kibo-heading";
+import { kiboHeading } from "./kibo-heading";
 import { readKiboJobRatings } from "./kibo-job-ratings";
 import {
   emptyKiboFilters,
@@ -42,16 +42,15 @@ import {
 import { setupKiboSkills } from "./kibo-skill-results";
 import { compareKiboSortValues, kiboSortValue } from "./kibo-sort";
 
-type Kibo = KiboSearchEntry &
-  KiboHeading & {
-    sourceUrl: string;
-    gameId: string;
-    habitats: KiboHabitat[];
-    eggs: ReturnType<typeof readKiboEggs>;
-    evolutionNodes: KiboEvolutionNode[];
-    evolutionSteps: KiboEvolutionStep[];
-    factors?: KiboFactors;
-  };
+type Kibo = KiboSearchEntry & {
+  sourceUrl: string;
+  gameId: string;
+  habitats: KiboHabitat[];
+  eggs: ReturnType<typeof readKiboEggs>;
+  evolutionNodes: KiboEvolutionNode[];
+  evolutionSteps: KiboEvolutionStep[];
+  factors?: KiboFactors;
+};
 
 const search = requireElement<HTMLInputElement>("#kibo-search");
 const clear = requireElement<HTMLButtonElement>("#clear");
@@ -445,7 +444,6 @@ function kiboFromRow(
   [
     number,
     nameJa,
-    nameZhCn,
     elements,
     type,
     sourceUrl,
@@ -474,7 +472,6 @@ function kiboFromRow(
   return {
     number: String(number ?? ""),
     name: nameJa,
-    names: typeof nameZhCn === "string" ? [nameJa, nameZhCn] : [nameJa],
     elements: JSON.parse(String(elements)),
     type: type === null ? null : String(type),
     sourceUrl: String(sourceUrl ?? ""),
@@ -512,7 +509,7 @@ async function loadKibo() {
     const db = new SQL.Database(new Uint8Array(data));
     try {
       const [result] = db.exec(
-        `SELECT number, name_ja, name_zh_cn, elements, type, source_url,
+        `SELECT number, name_ja, elements, type, source_url,
           growth_stage, jobs, json_extract(facts_json, '$.labor'), rideable, star_color,
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel'), game_id,
           json_extract(facts_json, '$.evolution'), json_extract(facts_json, '$.evolutionSteps'),

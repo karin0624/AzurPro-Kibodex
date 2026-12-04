@@ -339,26 +339,20 @@ test("SQLiteの列とJSONで空白だけの文字列を拒む", () => {
   }
 });
 
-test("検索用に正規化すると英数字を含むキボ名を報告する", () => {
+test("検索用に正規化すると英数字を含む日本語のキボ名を報告する", () => {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec(`
       CREATE TABLE kibo (game_id TEXT PRIMARY KEY, number TEXT, name_ja TEXT, name_zh_cn TEXT);
-      INSERT INTO kibo VALUES ('500244', '004A', 'モーモ', '焰哞哞');
+      INSERT INTO kibo VALUES ('500244', '004A', 'モーモ', '焰哞哞９');
     `);
     validateDatabaseText(db);
 
-    const update = db.prepare("UPDATE kibo SET name_ja = ?, name_zh_cn = ?");
-    for (const [nameJa, nameZhCn, column, name] of [
-      ["モーモA", "焰哞哞", "name_ja", "モーモA"],
-      ["モーモ９", "焰哞哞", "name_ja", "モーモ９"],
-      ["モーモ", "焰哞哞9", "name_zh_cn", "焰哞哞9"],
-      ["モーモ", "焰哞哞Ａ", "name_zh_cn", "焰哞哞Ａ"],
-      ["モーモ", "焰哞哞①", "name_zh_cn", "焰哞哞①"],
-    ] as const) {
-      update.run(nameJa, nameZhCn);
+    const update = db.prepare("UPDATE kibo SET name_ja = ?");
+    for (const name of ["モーモA", "モーモ９", "モーモ①"]) {
+      update.run(name);
       assert.throws(() => validateDatabaseText(db), {
-        message: new RegExp(`kibo\\.${column} .*500244.*${name}`, "u"),
+        message: new RegExp(`kibo\\.name_ja .*500244.*${name}`, "u"),
       });
     }
   } finally {

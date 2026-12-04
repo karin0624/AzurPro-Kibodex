@@ -66,10 +66,10 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
     .toBeGreaterThan(0);
 
   await expect(momo.getByText("No. 4", { exact: true })).toBeVisible();
-  await search.fill("焰哞哞");
-  await expect(page.getByRole("listitem")).toHaveCount(1);
-  await expect(momo).toBeVisible();
-  await expect(momo).not.toContainText("焰哞哞");
+  await expect(kiboCard(page, "マスティーバ")).toBeVisible();
+  await search.fill("大");
+  await expect(kiboCard(page, "大狼ウル")).toBeVisible();
+  await expect(kiboCard(page, "マスティーバ")).toBeHidden();
 
   await search.fill("糖啾");
   const candy = kiboCard(page, "糖啾");
@@ -98,7 +98,7 @@ test("配信された図鑑でキボの一覧表示・名前検索・クリア�
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "シュネルフ" })).toBeVisible();
 
-  await search.fill("該当しないキボの名前");
+  await search.fill("焰哞哞");
   await expect(page.getByText("該当するキボはいません")).toBeVisible();
   await page.getByRole("button", { name: "検索をクリア" }).click();
   await expect(search).toBeFocused();
@@ -137,19 +137,19 @@ test("名前検索の URL を再読み込みと戻る・進むで復元できる
   await expect(page).toHaveURL(first.href);
 
   await search.press("Enter");
-  await search.fill("焰哞哞");
+  await search.fill("モーモ");
   const second = new URL(start);
-  second.searchParams.set("q", "焰哞哞");
+  second.searchParams.set("q", "モーモ");
   await expect(page).toHaveURL(second.href);
   await page.reload();
-  await expect(search).toHaveValue("焰哞哞");
+  await expect(search).toHaveValue("モーモ");
   await expect(kiboCard(page, "モーモ")).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("1件");
 
   await page.getByRole("button", { name: "検索をクリア" }).click();
   await expect(page).toHaveURL(start);
   await page.goBack();
-  await expect(search).toHaveValue("焰哞哞");
+  await expect(search).toHaveValue("モーモ");
   await page.goBack();
   await expect(search).toHaveValue("しゅね");
   await expect(kiboCard(page, "シュネルフ")).toBeVisible();
@@ -896,7 +896,7 @@ test("スマートフォンで同じカードの基本情報と両モードの�
   await basic.click();
   await expect(growthStage).toBeHidden();
   await expect(fight).toBeVisible();
-  await search.fill("苗鸡");
+  await search.fill("キャベッ");
   await open.click();
   await apply.click();
   await expect(growthStage).toBeHidden();
