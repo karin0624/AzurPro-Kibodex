@@ -128,9 +128,7 @@ test("名前検索の URL を再読み込みと戻る・進むで復元できる
   await page.goto("./?ref=kibodex#count");
   const start = page.url();
   const search = page.getByRole("searchbox");
-  await search.click();
-  await search.dispatchEvent("compositionend", { data: "" });
-  await search.pressSequentially("しゅね");
+  await search.fill("しゅね");
   await expect(kiboCard(page, "シュネルフ")).toBeVisible();
   const first = new URL(start);
   first.searchParams.set("q", "しゅね");
