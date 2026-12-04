@@ -63,12 +63,13 @@ export function parseKiboFactors(
     const name =
       names.get(`pet_dna:${row.name}`)?.trim() ||
       dna.texts["ja-JP"][row.name]?.trim();
-    const fields = [level.skillDescribeDetail, level.skillDescribe];
-    const description =
-      fields
-        .map((field) => descriptions.get(`skill_level:${field}`)?.trim())
-        .find(Boolean) ||
-      fields.map((field) => levels.texts["ja-JP"][field]?.trim()).find(Boolean);
+    const description = [level.skillDescribe, level.skillDescribeDetail]
+      .map(
+        (field) =>
+          descriptions.get(`skill_level:${field}`)?.trim() ||
+          levels.texts["ja-JP"][field]?.trim(),
+      )
+      .find(Boolean);
     if (!name || !description || /\{\d+\}/u.test(description))
       throw new Error(`因子 ${id} の日本語名または説明を確認できません。`);
     return { id, name, rarity: row.rarity, description };
