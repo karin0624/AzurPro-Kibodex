@@ -18,6 +18,7 @@ import {
 import { type KiboFilterSortKey, kiboFilterSortKeys } from "./kibo-filter-sort";
 import {
   filterControls,
+  kiboSelectionControls,
   setupKiboFilters,
   writeKiboFilterParams,
 } from "./kibo-filters";
@@ -25,6 +26,12 @@ import { openKiboHabitat } from "./kibo-habitat";
 import { type KiboHabitat, loadHabitats } from "./kibo-habitat-data";
 import { kiboHeading } from "./kibo-heading";
 import { readKiboJobRatings } from "./kibo-job-ratings";
+import {
+  type KiboRanchItem,
+  loadKiboRanchItems,
+  readKiboRanchItems,
+  setupKiboRanch,
+} from "./kibo-ranch";
 import {
   emptyKiboFilters,
   type KiboFilters,
@@ -47,6 +54,7 @@ type Kibo = KiboSearchEntry & {
   gameId: string;
   habitats: KiboHabitat[];
   eggs: ReturnType<typeof readKiboEggs>;
+  ranchItems: KiboRanchItem[];
   evolutionNodes: KiboEvolutionNode[];
   evolutionSteps: KiboEvolutionStep[];
   factors?: KiboFactors;
@@ -228,6 +236,10 @@ function createCard(
     portraitFor,
   );
   if (evolution) basic.append(evolution);
+  const applyRanchFilters = setupKiboRanch(
+    requireElement<HTMLDetailsElement>(".kibo-ranch", card),
+    kibo.ranchItems,
+  );
   const applySkillFilters = setupKiboSkills(
     requireElement<HTMLDetailsElement>(".kibo-skills", card),
     kibo,
@@ -245,6 +257,7 @@ function createCard(
     if (lastFilterRevision === filterRevision) return;
     lastFilterRevision = filterRevision;
     basic.open = hasBasicFilters;
+    applyRanchFilters(filters.ranchItems.values);
     applySkillFilters(filters);
   }
   function showSortValue(value?: { label: string; amount: string }) {
@@ -354,7 +367,7 @@ function criteriaChanged(next: KiboFilters) {
           tagOnlySkillEffects(selection).length + amounts.length > 1)
       );
     }) ||
-    [...filterControls.groups, ...filterControls.skills].some(({ key }) => {
+    kiboSelectionControls.some(({ key }) => {
       const previous = filters[key];
       const criterion = next[key];
       return (
@@ -458,9 +471,11 @@ function kiboFromRow(
     evolutionNodes,
     evolutionSteps,
     eggs,
+    ranch,
   ]: SqlValue[],
   habitats: Map<string, KiboHabitat[]>,
   factors: Map<string, KiboFactors>,
+  ranchItems: ReadonlyMap<string, KiboRanchItem>,
 ): Kibo {
   if (typeof nameJa !== "string" || !nameJa) {
     throw new Error("キボの日本語名がありません");
@@ -485,6 +500,7 @@ function kiboFromRow(
     gameId: id,
     habitats: habitats.get(id) ?? [],
     eggs: readKiboEggs(eggs),
+    ranchItems: readKiboRanchItems(ranch, ranchItems),
     evolutionNodes: JSON.parse(String(evolutionNodes ?? "[]")),
     evolutionSteps: JSON.parse(String(evolutionSteps ?? "[]")),
     factors: factors.get(id),
@@ -507,19 +523,21 @@ async function loadKibo() {
       ),
     ]);
     const db = new SQL.Database(new Uint8Array(data));
+    let ranchItems: ReadonlyMap<string, KiboRanchItem>;
     try {
       const [result] = db.exec(
         `SELECT number, name_ja, elements, type, source_url,
           growth_stage, jobs, json_extract(facts_json, '$.labor'), rideable, star_color,
           json_extract(facts_json, '$.battle'), json_extract(facts_json, '$.duel'), game_id,
           json_extract(facts_json, '$.evolution'), json_extract(facts_json, '$.evolutionSteps'),
-          json_extract(facts_json, '$.eggs')
+          json_extract(facts_json, '$.eggs'), json_extract(facts_json, '$.ranch')
           FROM kibo ORDER BY number IS NULL, number, name_ja`,
       );
       const { byKibo, complete } = loadHabitats(db);
       const factors = loadKiboFactors(db);
+      ranchItems = loadKiboRanchItems(db);
       const entries = (result?.values ?? []).map((row) =>
-        kiboFromRow(row, byKibo, factors),
+        kiboFromRow(row, byKibo, factors, ranchItems),
       );
       const namesById = new Map(
         entries.map(({ gameId, name }) => [gameId, name]),
@@ -535,6 +553,7 @@ async function loadKibo() {
     availableFilters = {
       ...kiboFilterOptions(kibos),
       factors: kiboFactorOptions(kibos.map(({ factors }) => factors)),
+      ranchItems,
     };
     restoreFilters = setupKiboFilters(availableFilters, (next) => {
       endSearchEdit();

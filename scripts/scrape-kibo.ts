@@ -11,6 +11,12 @@ import {
   scrapeKiboSettings,
 } from "./kibo-filters.ts";
 import {
+  type RanchItem,
+  ranchItemImagesDirectory,
+  writeKiboRanchItemImages,
+  writeKiboRanchItems,
+} from "./kibo-ranch-items.ts";
+import {
   type KiboHabitat,
   scrapeKiboHabitats,
   writeKiboHabitats,
@@ -18,10 +24,13 @@ import {
 import {
   chineseFactorCandidatesSource,
   chineseSkillLevelsSource,
+  fetchSource,
   japaneseEggTextsSource,
   japaneseFactorNamesSource,
   japaneseFactorsSource,
   japaneseKiboNamesSource,
+  japaneseRanchItemSettingsSource,
+  japaneseRanchItemTextsSource,
   japaneseSkillDescriptionsSource,
   japaneseSkillLevelsSource,
   japaneseSkillNamesSource,
@@ -120,6 +129,16 @@ function coverage(db: DatabaseSync) {
         )
         .get()
     : undefined;
+  const ranch = db
+    .prepare(`
+    SELECT count(DISTINCT game_id) AS kibo, count(*) AS associations
+    FROM (
+      SELECT DISTINCT game_id, ranch_drop.value ->> '$.itemId' AS item_id
+      FROM kibo, json_each(facts_json, '$.ranch') AS ranch_drop
+      WHERE game_id IS NOT NULL AND ranch_drop.value ->> '$.itemId' IS NOT NULL
+    )
+  `)
+    .get();
   return {
     rows: Number(row?.rows),
     numbered: Number(row?.numbered),
@@ -127,6 +146,8 @@ function coverage(db: DatabaseSync) {
     details: Number(row?.details),
     habitatLocations: Number(habitats?.locations ?? 0),
     kiboWithHabitats: Number(habitats?.kibo ?? 0),
+    kiboWithRanchItems: Number(ranch?.kibo),
+    ranchItemAssociations: Number(ranch?.associations),
   };
 }
 
@@ -135,12 +156,15 @@ function writeDatabase(
   entries: Kibo[],
   habitats: KiboHabitat[],
   factors: KiboFactors,
+  ranchItems: RanchItem[],
+  build: string,
 ) {
   const db = new DatabaseSync(path);
   try {
     writeKibo(db, entries);
     writeKiboHabitats(db, habitats);
     writeKiboFactors(db, factors);
+    writeKiboRanchItems(db, ranchItems, japaneseRanchItemTextsSource, build);
     validateDatabaseText(db);
     if (db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok")
       throw new Error("キボ図鑑の SQLite 整合性検査に失敗しました。");
@@ -181,6 +205,14 @@ async function verifyCoverage(path: string, next: ReturnType<typeof coverage>) {
         `キボ図鑑で収録件数が減っています（全体 ${previous.rows} → ${next.rows}、番号 ${previous.numbered} → ${next.numbered}、日本語名 ${previous.japaneseNames} → ${next.japaneseNames}、詳細 ${previous.details} → ${next.details}、生息地の地点 ${previous.habitatLocations} → ${next.habitatLocations}、生息地のあるキボ ${previous.kiboWithHabitats} → ${next.kiboWithHabitats}）。`,
       );
     }
+    if (
+      next.kiboWithRanchItems < previous.kiboWithRanchItems ||
+      next.ranchItemAssociations < previous.ranchItemAssociations
+    ) {
+      throw new Error(
+        `牧場の入手アイテムの収録件数が減っています（キボ ${previous.kiboWithRanchItems} → ${next.kiboWithRanchItems}、キボとアイテムの組み合わせ ${previous.ranchItemAssociations} → ${next.ranchItemAssociations}）。`,
+      );
+    }
   } finally {
     db.close();
   }
@@ -206,12 +238,11 @@ export function mergeCatalog(
 }
 
 async function main() {
-  const [{ zhCn, factors, habitats }, settings, localizedNames] =
+  const [{ zhCn, factors, habitats, ranchItems }, settings, localizedNames] =
     await Promise.all([
-      scrapeKiboZhCn().then(async ({ zhCn, factors }) => ({
-        zhCn,
-        factors,
-        habitats: await scrapeKiboHabitats(zhCn[0]?.build, fetchText),
+      scrapeKiboZhCn().then(async (catalog) => ({
+        ...catalog,
+        habitats: await scrapeKiboHabitats(catalog.zhCn[0]?.build, fetchText),
       })),
       scrapeKiboSettings(),
       scrapeJapaneseKiboNames(),
@@ -219,14 +250,29 @@ async function main() {
   const entries = mergeCatalog(zhCn, localizedNames, settings);
   const destination = fileURLToPath(new URL("../public/", import.meta.url));
   const path = join(destination, "kibo.sqlite");
+  const images = join(destination, ranchItemImagesDirectory);
+  const build = zhCn[0].build;
 
   await mkdir(destination, { recursive: true });
   const staging = await mkdtemp(join(destination, ".kibo-"));
   let published: ReturnType<typeof coverage>;
   try {
     const candidate = join(staging, "kibo.sqlite");
-    published = writeDatabase(candidate, entries, habitats, factors);
+    published = writeDatabase(
+      candidate,
+      entries,
+      habitats,
+      factors,
+      ranchItems,
+      build,
+    );
     await verifyCoverage(path, published);
+    await writeKiboRanchItemImages(staging, ranchItems, fetchSource);
+    await mkdir(images, { recursive: true });
+    for (const { id } of ranchItems) {
+      const file = `${id}.png`;
+      await rename(join(staging, file), join(images, file));
+    }
     await rename(candidate, path);
   } finally {
     await rm(staging, { recursive: true, force: true });
@@ -241,11 +287,16 @@ async function main() {
         habitatLocations: published.habitatLocations,
         kiboWithHabitats: published.kiboWithHabitats,
         factorCandidates: factors.candidates.length,
+        ranchItems: ranchItems.length,
+        kiboWithRanchItems: published.kiboWithRanchItems,
+        ranchItemAssociations: published.ranchItemAssociations,
         sources: [
           "https://promilia.wiki/pet",
           "https://promilia.wiki/map",
           japaneseKiboNamesSource,
           japaneseEggTextsSource,
+          japaneseRanchItemTextsSource,
+          japaneseRanchItemSettingsSource,
           japaneseSkillNamesSource,
           japaneseSkillDescriptionsSource,
           japaneseSkillLevelsSource,
@@ -255,7 +306,7 @@ async function main() {
           japaneseFactorNamesSource,
           kiboSettingsSource,
         ],
-        sourceBuild: zhCn[0]?.build,
+        sourceBuild: build,
       },
       null,
       2,

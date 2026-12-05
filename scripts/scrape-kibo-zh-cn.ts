@@ -2,6 +2,7 @@ import { gunzipSync } from "node:zlib";
 import { load } from "cheerio";
 import { localizeKiboEggs, type SourceEgg } from "./kibo-eggs.ts";
 import { parseKiboFactors } from "./kibo-factors.ts";
+import { localizeKiboRanchItems } from "./kibo-ranch-items.ts";
 import { readSkillEffects } from "./kibo-skill-effects.ts";
 import { readSkillKeywords } from "./kibo-skill-keywords.ts";
 
@@ -11,11 +12,13 @@ const officialTables =
 export const japaneseSkillNamesSource = `${officialTables}/skill.jsonl`;
 export const japaneseKiboNamesSource = `${officialTables}/pet.jsonl`;
 export const japaneseEggTextsSource = `${officialTables}/pet_egg.jsonl`;
+export const japaneseRanchItemTextsSource = `${officialTables}/common_item.jsonl`;
 export const japaneseSkillDescriptionsSource = `${officialTables}/skill_level.jsonl`;
 const configuration =
   "https://raw.githubusercontent.com/X-Zero-L/AzurPromiliaData/629eb112976d309c0f288b7fa77594ff2ee618a3";
 export const japaneseSkillLevelsSource = `${configuration}/JP/tables/skill_level.json`;
 export const chineseSkillLevelsSource = `${configuration}/CN/tables/skill_level.json`;
+export const japaneseRanchItemSettingsSource = `${configuration}/JP/tables/common_item.json`;
 
 export const chineseFactorCandidatesSource = `${configuration}/CN/tables/pet.json`;
 export const japaneseFactorsSource = `${configuration}/JP/tables/pet_dna.json`;
@@ -409,6 +412,24 @@ export function parseZhCnDetail(
   const numeric = object(detail.numeric);
   const factors = object(detail.petFactors);
   const mount = ecology.mount == null ? null : object(ecology.mount);
+  const ranch = array(ecology.ranch);
+  const ranchItemSources = ranch.map((item) => {
+    const { itemId, href, image } = object(item);
+    const { url, contentType, source } = object(image);
+    if (
+      typeof itemId !== "string" ||
+      !/^\d+$/u.test(itemId) ||
+      href !== `/items/${itemId}` ||
+      typeof url !== "string" ||
+      !/^\/media\/[\w/-]+\.png$/iu.test(url) ||
+      contentType !== "image/png" ||
+      source !== `CN_PC_${build}`
+    )
+      throw new Error(
+        `キボ ${entry.id} の放牧アイテムの画像を照合できません。`,
+      );
+    return { id: itemId, imageSourceUrl: origin + url };
+  });
   const facts: ZhCnKibo["facts"] & { eggs: SourceEgg[] } = {
     classification: select(entry.facets, [
       "元素",
@@ -466,7 +487,7 @@ export function parseZhCnDetail(
       })),
     })),
     labor: rows(ecology.labor, ["id", "name", "min", "max"]),
-    ranch: rows(ecology.ranch, [
+    ranch: rows(ranch, [
       "dropId",
       "itemId",
       "name",
@@ -500,10 +521,11 @@ export function parseZhCnDetail(
     hasPortrait: entry.hasPortrait,
     build,
     facts,
+    ranchItemSources,
   };
 }
 
-async function get(url: string) {
+export async function fetchSource(url: string) {
   for (let attempt = 0; ; attempt++) {
     try {
       const response = await fetch(url, {
@@ -519,7 +541,7 @@ async function get(url: string) {
 }
 
 export async function scrapeJapaneseKiboNames() {
-  const table = await get(japaneseKiboNamesSource);
+  const table = await fetchSource(japaneseKiboNamesSource);
   return parseJapaneseNames(table.toString(), "pet");
 }
 
@@ -534,16 +556,20 @@ export async function scrapeKiboZhCn() {
     dna,
     factorNames,
     eggTexts,
+    ranchItemTexts,
+    ranchItemSettings,
   ] = await Promise.all([
-    get(`${origin}/pet`),
-    get(japaneseSkillNamesSource),
-    get(japaneseSkillDescriptionsSource),
-    get(japaneseSkillLevelsSource),
-    get(chineseSkillLevelsSource),
-    get(chineseFactorCandidatesSource),
-    get(japaneseFactorsSource),
-    get(japaneseFactorNamesSource),
-    get(japaneseEggTextsSource),
+    fetchSource(`${origin}/pet`),
+    fetchSource(japaneseSkillNamesSource),
+    fetchSource(japaneseSkillDescriptionsSource),
+    fetchSource(japaneseSkillLevelsSource),
+    fetchSource(chineseSkillLevelsSource),
+    fetchSource(chineseFactorCandidatesSource),
+    fetchSource(japaneseFactorsSource),
+    fetchSource(japaneseFactorNamesSource),
+    fetchSource(japaneseEggTextsSource),
+    fetchSource(japaneseRanchItemTextsSource),
+    fetchSource(japaneseRanchItemSettingsSource),
   ]);
   const { build, entries } = parseZhCnCatalog(catalog.toString());
   const levels = JSON.parse(japaneseLevels.toString());
@@ -570,7 +596,7 @@ export async function scrapeKiboZhCn() {
   for (let i = 0; i < entries.length; i += 4) {
     const batch = await Promise.all(
       entries.slice(i, i + 4).map(async (entry) => {
-        const bytes = await get(entry.detailUrl);
+        const bytes = await fetchSource(entry.detailUrl);
         const data =
           bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes;
         return parseZhCnDetail(
@@ -587,9 +613,16 @@ export async function scrapeKiboZhCn() {
     result.map((entry) => entry.facts.eggs),
     parseJapaneseTexts(eggTexts.toString()),
   );
-  const zhCn: ZhCnKibo[] = result.map((entry, index) => ({
-    ...entry,
-    facts: { ...entry.facts, eggs: eggs[index] },
-  }));
-  return { zhCn, factors };
+  const ranchItems = localizeKiboRanchItems(
+    result.flatMap(({ ranchItemSources }) => ranchItemSources),
+    parseJapaneseTexts(ranchItemTexts.toString()),
+    JSON.parse(ranchItemSettings.toString()),
+  );
+  const zhCn: ZhCnKibo[] = result.map(
+    ({ ranchItemSources, ...entry }, index) => ({
+      ...entry,
+      facts: { ...entry.facts, eggs: eggs[index] },
+    }),
+  );
+  return { zhCn, factors, ranchItems };
 }

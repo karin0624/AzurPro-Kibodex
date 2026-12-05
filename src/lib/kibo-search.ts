@@ -11,6 +11,7 @@ import {
 } from "./kibo.ts";
 import type { KiboFactorFilters } from "./kibo-factors.ts";
 import type { KiboJobRating } from "./kibo-job-ratings.ts";
+import type { KiboRanchItem } from "./kibo-ranch.ts";
 import {
   type SkillValue,
   type SkillValueMetric,
@@ -120,6 +121,7 @@ export function findSkillAmountOption(
 export type KiboFilters = {
   elements: KiboSelection;
   jobs: KiboJobSelection;
+  ranchItems: KiboSelection;
   growthStage: string;
   growthStageComparison: (typeof growthStageComparisons)[number];
   rideable: string;
@@ -272,6 +274,7 @@ export type KiboSearchEntry = {
   elements: string[];
   jobs: string[];
   jobRatings?: KiboJobRating[];
+  ranchItems?: KiboRanchItem[];
   growthStage: string | null;
   rideable: boolean | null;
   starColor: boolean;
@@ -284,6 +287,7 @@ export function emptyKiboFilters(): KiboFilters {
   return {
     elements: { values: [], mode: defaultSelectionMode },
     jobs: { values: [], mode: defaultSelectionMode },
+    ranchItems: { values: [], mode: defaultSelectionMode },
     growthStage: "",
     growthStageComparison: defaultGrowthStageComparison,
     rideable: "",
@@ -549,6 +553,9 @@ export function matchesKibo(
     matchesKiboQuery(kibo, query) &&
     matchesSelection(kibo.elements, filters.elements) &&
     matchesJobs(kibo, filters.jobs) &&
+    matchesCriteria(filters.ranchItems.values, filters.ranchItems.mode, (id) =>
+      Boolean(kibo.ranchItems?.some((item) => item.id === id)),
+    ) &&
     matchesGrowthStage(kibo.growthStage, filters) &&
     (!filters.rideable || availability(kibo.rideable) === filters.rideable) &&
     (!filters.starColor ||

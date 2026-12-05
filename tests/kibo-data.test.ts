@@ -32,6 +32,45 @@ test("保存したキボ画像に取得元がある", () => {
   );
 });
 
+test("全ての放牧産物に日本語名・説明と画像が揃う", () => {
+  const db = new DatabaseSync(
+    fileURLToPath(new URL("../public/kibo.sqlite", import.meta.url)),
+    { readOnly: true },
+  );
+  try {
+    const itemIds = db
+      .prepare(`
+        SELECT DISTINCT output.value ->> '$.itemId' AS id
+        FROM kibo, json_each(kibo.facts_json, '$.ranch') AS output
+        ORDER BY id
+      `)
+      .all()
+      .map(({ id }) => id);
+    const items = db
+      .prepare(
+        "SELECT id, name_ja, description_ja FROM kibo_ranch_item ORDER BY id",
+      )
+      .all();
+    assert.ok(itemIds.length > 0);
+    assert.deepEqual(
+      items.map(({ id }) => id),
+      itemIds,
+    );
+    for (const { name_ja, description_ja } of items) {
+      assert.ok(typeof name_ja === "string" && name_ja.trim());
+      assert.ok(typeof description_ja === "string" && description_ja.trim());
+    }
+    const files = new Set(
+      readdirSync(
+        new URL("../public/kibo-ranch-item-images/", import.meta.url),
+      ),
+    );
+    for (const id of itemIds) assert.ok(files.has(`${id}.png`), `${id}.png`);
+  } finally {
+    db.close();
+  }
+});
+
 test("単一の図鑑に全個体と同名の別形態を収録し、出典も保持する", () => {
   const db = new DatabaseSync(
     fileURLToPath(new URL("../public/kibo.sqlite", import.meta.url)),

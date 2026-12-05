@@ -107,6 +107,15 @@
   display: none;
 }
 #kibo-filter-dialog {
+  --filter-option-indent: 0.75rem;
+  --filter-section-heading-padding: 0.1rem;
+  --filter-disclosure-size: 0.45rem;
+  --filter-disclosure-gap: 0.6rem;
+  --filter-section-indent: calc(
+    var(--filter-section-heading-padding) +
+    var(--filter-disclosure-size) +
+    var(--filter-disclosure-gap)
+  );
   width: clamp(42rem, 80vw, 64rem);
   max-width: calc(100% - 2rem);
   max-height: calc(100dvh - 2 * clamp(1rem, 4dvh, 3.5rem));
@@ -155,18 +164,23 @@
   margin: 0 0 1rem;
   border: 0;
 }
-.filter-effect-categories {
+.filter-categories {
   display: grid;
   gap: 1rem;
   padding-bottom: 1rem;
 }
-#kibo-filter-dialog :is(.filter-effect-category, .filter-effect-group) {
+#kibo-filter-dialog .filter-category {
   margin: 0;
+}
+.filter-option-content {
+  margin-inline-start: var(--filter-option-indent);
+}
+.filter-category > .filter-option-content {
+  margin-block-start: 0.35rem;
 }
 .filter-effect-groups {
   display: grid;
   gap: 0.6rem;
-  margin: 0.35rem 0 0 0.75rem;
 }
 .filter-stack-groups {
   display: flex;
@@ -177,16 +191,16 @@
 .filter-stack-groups > :has(.filter-chips > :nth-child(2)) {
   flex-basis: 100%;
 }
-.filter-effect-category legend {
+.filter-category > legend {
   padding: 0;
   font-weight: 600;
 }
-.filter-effect-group legend {
+.filter-category :where(.filter-category) > legend {
   color: #48685f;
 }
 .filter-group legend,
 .filter-fields label,
-.filter-skills summary {
+.filter-section > summary {
   font-weight: 700;
 }
 .filter-group legend {
@@ -241,11 +255,8 @@
   clear: both;
   padding: 0.5rem 0 0.2rem;
 }
-.filter-effect-category .filter-chips {
+.filter-category .filter-chips {
   padding: 0;
-}
-.filter-effect-group .filter-chips {
-  margin-block-start: 0.25rem;
 }
 .filter-chips input {
   position: absolute;
@@ -263,42 +274,86 @@
   gap: 0.8rem 1rem;
   margin: 1.1rem 0 0.7rem;
 }
-.filter-skills {
+.filter-section {
   position: relative;
   border-top: 1px solid #cfd9ce;
 }
-.filter-skills > summary {
+.filter-section > summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem 0.8rem;
   min-height: 3rem;
-  padding: 0.4rem 0.1rem;
+  padding: 0.4rem var(--filter-section-heading-padding);
   line-height: 1.6;
   cursor: pointer;
 }
-.filter-skills:where([open]:has(> .filter-mode)) > summary {
-  padding-inline-end: calc(4.75rem + var(--filter-skill-mode-offset, 0px));
+.filter-section:where([open]:has(> .filter-mode)) > summary {
+  padding-inline-end: calc(4.75rem + var(--filter-mode-offset, 0px));
 }
-.filter-skills > .filter-mode {
+.filter-section > .filter-mode {
   position: absolute;
   inset-block-start: 0.275rem;
-  inset-inline-end: var(--filter-skill-mode-offset, 0px);
+  inset-inline-end: var(--filter-mode-offset, 0px);
 }
-.filter-skills summary::-webkit-details-marker {
+.filter-section summary::-webkit-details-marker {
   display: none;
+}
+.filter-section-content {
+  margin-inline-start: var(--filter-section-indent);
+}
+.filter-ranch-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.7rem;
+  border: 1px solid #94aca2;
+  border-radius: 0.55rem;
+  color: #426461;
+  background: #fffef9;
+}
+.filter-ranch-search svg {
+  flex: none;
+}
+.filter-ranch-search:focus-within {
+  outline: 3px solid #387b7f;
+  outline-offset: 2px;
+}
+.filter-ranch-search input {
+  width: 100%;
+  min-width: 0;
+  height: 2.65rem;
+  padding: 0;
+  border: 0;
+  color: #243f47;
+  background: transparent;
+  font: inherit;
+}
+#kibo-filter-dialog .filter-ranch-search input:focus-visible {
+  outline: none;
+}
+#kibo-options-ranchItems {
+  padding-block-start: 0.65rem;
+}
+.filter-ranch-status {
+  margin: 0.35rem 0 0;
+  color: #48685f;
+  font-size: 0.875rem;
+}
+.filter-ranch-status:empty {
+  margin: 0;
 }
 .filter-disclosure-title {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--filter-disclosure-gap);
 }
 .filter-disclosure-title::before {
   content: "";
   flex: none;
-  width: 0.45rem;
-  height: 0.45rem;
+  width: var(--filter-disclosure-size);
+  height: var(--filter-disclosure-size);
   border-block-end: 1.6px solid;
   border-inline-end: 1.6px solid;
   transform: rotate(-45deg);
@@ -315,7 +370,7 @@ details[open] > summary .filter-disclosure-title::before,
   background: #f1f6ef;
 }
 .filter-job-ratings {
-  margin: 0.65rem 0 0;
+  margin-block-start: 0.65rem;
 }
 .filter-job-ratings > summary {
   cursor: pointer;
@@ -408,7 +463,7 @@ details[open] > summary .filter-disclosure-title::before,
   font-weight: 550;
   text-align: end;
 }
-.filter-skills[open] > summary > .filter-amount-state {
+.filter-section[open] > summary > .filter-amount-state {
   display: none;
 }
 .filter-amount-state[data-error],
@@ -429,8 +484,7 @@ details[open] > summary .filter-disclosure-title::before,
   font-weight: 700;
 }
 .filter-amount-effects {
-  margin-inline-start: 0.35rem;
-  padding-inline-start: 0.55rem;
+  padding-inline-start: calc(var(--filter-option-indent) - 1px);
   border-inline-start: 1px solid #becfc3;
 }
 .filter-amount-effect + .filter-amount-effect {
@@ -453,7 +507,8 @@ details[open] > summary .filter-disclosure-title::before,
 .filter-amount-editor {
   display: grid;
   gap: 0.45rem;
-  padding: 0 0 0.6rem 1.15rem;
+  padding-block-end: 0.6rem;
+  padding-inline-start: var(--filter-section-indent);
 }
 .filter-amount-metric,
 .filter-amount-controls {
@@ -480,6 +535,9 @@ details[open] > summary .filter-disclosure-title::before,
 }
 .filter-job-ratings .filter-amount-editor {
   grid-template-columns: minmax(0, 1fr);
+}
+.filter-job-ratings .filter-amount-catalog {
+  container: job-ratings / inline-size;
 }
 #kibo-filter-dialog .filter-job-ratings .filter-amount-input {
   min-width: 2.5rem;
@@ -518,7 +576,7 @@ details[open] > summary .filter-disclosure-title::before,
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 22.5rem) {
+@container job-ratings (max-width: 18rem) {
   .filter-job-ratings .filter-amount-editor {
     padding-inline-start: 0;
   }
@@ -538,7 +596,7 @@ details[open] > summary .filter-disclosure-title::before,
 }
 @media (min-width: 75rem) {
   #kibo-filter-dialog {
-    --filter-skill-mode-offset: calc(100% - 24rem);
+    --filter-mode-offset: calc(100% - 24rem);
     width: min(90vw, 72rem);
   }
   .filter-group legend {
@@ -548,6 +606,7 @@ details[open] > summary .filter-disclosure-title::before,
     margin-inline-start: 0;
   }
   .filter-fields,
+  .filter-ranch-search,
   .filter-amounts {
     max-width: 46rem;
   }

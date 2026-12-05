@@ -481,7 +481,7 @@ test("高い画面では詳細条件を多く見渡せ、短い画面でも検�
       const bounds = element.getBoundingClientRect();
       return Array.from(
         element.querySelectorAll(
-          ".filter-factor-choice, .filter-effect-categories label",
+          ".filter-factor-choice, .filter-categories label",
         ),
       ).filter((choice) => {
         const row = choice.getBoundingClientRect();
@@ -729,6 +729,20 @@ test("職種評価の上限と下限で比較し、基本情報で効率の範�
   });
   await bound.selectOption("min");
   await amount.fill("２１");
+  const comparison = panel.getByLabel("手作業の評価の比較条件");
+  const clearAmount = panel.getByRole("button", {
+    name: "手作業の評価の数値だけを解除",
+  });
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(clearAmount).toBeVisible();
+    const boundBox = await bound.boundingBox();
+    const comparisonBox = await comparison.boundingBox();
+    if (!boundBox || !comparisonBox)
+      throw new Error("職種の評価欄が表示されていません");
+    expect(comparisonBox.y).toBeGreaterThan(boundBox.y);
+    expect(comparisonBox.width).toBeCloseTo(boundBox.width, 0);
+  }
   const apply = dialog.getByRole("button", { name: "検索", exact: true });
   await apply.click();
   await expect(count).toHaveText("0件");
@@ -995,6 +1009,7 @@ test("スマートフォンでリーフォの先天因子をレアリティ順�
   await expect(card.locator("details > summary")).toHaveText([
     "入手方法",
     "基本情報",
+    "牧場",
     "スキル",
     "因子",
   ]);
@@ -1327,7 +1342,7 @@ test("戦闘とファイトで特殊スタックを個別に選び、該当の�
     const toggle = dialog.getByText(skill, { exact: true });
     await toggle.click();
     const section = dialog
-      .locator("details.filter-skills")
+      .locator("details.filter-section")
       .filter({ has: page.getByText(skill, { exact: true }) });
     const stacks = section.getByRole("group", {
       name: "特殊スタック",

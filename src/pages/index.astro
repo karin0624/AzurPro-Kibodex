@@ -1,6 +1,6 @@
 ---
 import '@fontsource-variable/noto-sans-jp'
-import { BookOpen, ChevronDown, ChevronRight, ClipboardList, Clock, Crosshair, Dna, Egg, ExternalLink, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, PackageOpen, Search, Sparkles, Swords, X, Zap } from '@lucide/astro'
+import { BookOpen, ChevronDown, ChevronRight, ClipboardList, Clock, Crosshair, Dna, Egg, ExternalLink, Fence, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, PackageOpen, Search, Sparkles, Swords, X, Zap } from '@lucide/astro'
 import imageSources from '../../data/kibo-image-sources.json'
 import KiboFilters from '../components/KiboFilters.astro'
 import KiboHabitat from '../components/KiboHabitat.astro'
@@ -72,7 +72,7 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
       </section>
       <footer>
         <span class="sources-label">出典</span>
-        <a href="https://promilia.wiki/pet" target="_blank" rel="noopener"><span lang="zh-CN">星原档案室</span>（キボ画像・属性アイコン・タマゴ）</a>
+        <a href="https://promilia.wiki/pet" target="_blank" rel="noopener"><span lang="zh-CN">星原档案室</span>（キボ画像・属性アイコン・タマゴ・牧場）</a>
         <a href="https://github.com/KiboTL/text" target="_blank" rel="noopener">KiboTL</a>
         <a href="https://github.com/X-Zero-L/AzurPromiliaData" target="_blank" rel="noopener">AzurPromiliaData（設定・スキル数値・地図）</a>
         <span>ゲーム画像 © Manjuu Co., Ltd. © Yostar, Inc.</span>
@@ -107,6 +107,13 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
             <ChevronDown class="kibo-section-chevron" size={18} aria-hidden="true" />
           </summary>
           <dl class="kibo-facts"></dl>
+        </details>
+        <details class="kibo-ranch" hidden>
+          <summary>
+            <Fence size={18} aria-hidden="true" />牧場
+            <ChevronDown class="kibo-section-chevron" size={18} aria-hidden="true" />
+          </summary>
+          <ul class="kibo-ranch-items" aria-label="牧場の入手アイテム"></ul>
         </details>
         <details class="kibo-skills">
           <summary>

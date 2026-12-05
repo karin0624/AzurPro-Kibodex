@@ -4,6 +4,7 @@ import {
   element,
   requireElement,
 } from "./dom";
+import { normalizeKiboName } from "./kibo";
 import { kiboElementIcon } from "./kibo-element-icon";
 import { setupFactorFilterControls } from "./kibo-factor-filter-controls";
 import {
@@ -20,6 +21,12 @@ import {
   setupJobRatingFilters,
   writeJobRatingParams,
 } from "./kibo-job-rating-filters";
+import {
+  type KiboRanchItem,
+  kiboRanchItemGroups,
+  kiboRanchItemIcon,
+  kiboRanchItemSearchNames,
+} from "./kibo-ranch";
 import {
   defaultGrowthStageComparison,
   defaultSelectionMode,
@@ -48,6 +55,7 @@ export const filterControls = {
     { key: "elements", title: "属性" },
     { key: "jobs", title: "職種" },
   ],
+  ranch: { key: "ranchItems", title: "牧場の入手アイテム" },
   skills: [
     { key: "battleEffects", title: "キボ戦闘スキル" },
     { key: "fightEffects", title: "キボファイトスキル" },
@@ -74,10 +82,15 @@ export const filterControls = {
   ],
 } as const;
 
-const selections = [...filterControls.groups, ...filterControls.skills];
+export const kiboSelectionControls = [
+  ...filterControls.groups,
+  filterControls.ranch,
+  ...filterControls.skills,
+];
 const summaryOrder = [
   ...filterControls.groups,
   ...filterControls.fields,
+  filterControls.ranch,
   ...filterControls.skills,
 ];
 
@@ -137,7 +150,7 @@ export function writeKiboFilterParams(
   params: URLSearchParams,
   filters: KiboFilters,
 ) {
-  for (const { key } of selections) {
+  for (const { key } of kiboSelectionControls) {
     const { mode, values } = filters[key];
     const previous = new Set(params.getAll(key));
     if (
@@ -182,6 +195,7 @@ function chip(
   value: string,
   caption = value,
   icon?: HTMLElement,
+  accessibleName = value,
 ) {
   const label = element("label", "filter-chip filter-choice");
   const checkbox = document.createElement("input");
@@ -190,12 +204,19 @@ function chip(
   checkbox.value = value;
   label.append(checkbox);
   if (icon) label.append(icon);
-  if (caption !== value) {
-    checkbox.setAttribute("aria-label", value);
-    label.title = value;
+  if (caption !== accessibleName) {
+    checkbox.setAttribute("aria-label", accessibleName);
+    label.title = accessibleName;
   }
   label.append(element("span", undefined, caption));
   return label;
+}
+
+function filterCategory(title: string, content: HTMLElement) {
+  const category = element("fieldset", "filter-category");
+  content.classList.add("filter-option-content");
+  category.append(element("legend", undefined, title), content);
+  return category;
 }
 
 type SummaryValue = {
@@ -265,7 +286,10 @@ function setupNumericSelection<T extends { clear(value: string): void }>(
 }
 
 export function setupKiboFilters(
-  options: KiboFilterOptions & { factors: KiboFactorOptions },
+  options: KiboFilterOptions & {
+    factors: KiboFactorOptions;
+    ranchItems: ReadonlyMap<string, KiboRanchItem>;
+  },
   onApply: (filters: KiboFilters) => void,
 ) {
   const dialog = requireElement<HTMLDialogElement>("#kibo-filter-dialog");
@@ -295,6 +319,50 @@ export function setupKiboFilters(
     battleEffects: options.battleAmounts,
     fightEffects: options.fightAmounts,
   };
+  const ranch = requireElement("#kibo-ranch-filters", dialog);
+  ranch.hidden = !options.ranchItems.size;
+  const ranchQuery = requireElement<HTMLInputElement>(
+    'input[type="search"]',
+    ranch,
+  );
+  const ranchStatus = requireElement('[role="status"]', ranch);
+  const ranchGroups = kiboRanchItemGroups(options.ranchItems.values()).map(
+    ({ title, items }) => {
+      const chips = element("div", "filter-chips");
+      const choices = items.map(({ id, name }) => ({
+        searchNames: kiboRanchItemSearchNames(name),
+        label: chip("ranchItems", id, name, kiboRanchItemIcon(id), name),
+      }));
+      chips.append(...choices.map(({ label }) => label));
+      return { group: filterCategory(title, chips), choices };
+    },
+  );
+  requireElement(
+    `#kibo-options-${filterControls.ranch.key}`,
+    ranch,
+  ).replaceChildren(...ranchGroups.map(({ group }) => group));
+  function filterRanchChips() {
+    const query = normalizeKiboName(ranchQuery.value);
+    for (const { group, choices } of ranchGroups) {
+      for (const { searchNames, label } of choices)
+        label.hidden = !searchNames.some((name) => name.includes(query));
+      group.hidden = choices.every(({ label }) => label.hidden);
+    }
+    updateRanchStatus();
+  }
+  function updateRanchStatus() {
+    const selected = ranch.querySelectorAll("input:checked").length;
+    const status = [];
+    if (ranchGroups.every(({ group }) => group.hidden))
+      status.push("該当するアイテムはありません");
+    if (selected) status.push(`${selected}件選択中`);
+    ranchStatus.textContent = status.join(" · ");
+  }
+  ranchQuery.addEventListener("input", filterRanchChips);
+  ranch.addEventListener("change", updateRanchStatus);
+  ranchQuery.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) event.preventDefault();
+  });
 
   for (const { key } of filterControls.groups) {
     requireElement(`#kibo-options-${key}`).replaceChildren(
@@ -317,14 +385,12 @@ export function setupKiboFilters(
   for (const { key } of filterControls.skills) {
     const container = requireElement(`#kibo-options-${key}`);
     for (const { title, groups, wrapGroups } of options[key]) {
-      const category = element("fieldset", "filter-effect-category");
       const layout = element(
         "div",
         wrapGroups
           ? "filter-effect-groups filter-stack-groups"
           : "filter-effect-groups",
       );
-      category.append(element("legend", undefined, title), layout);
       for (const { title, options } of groups) {
         const chips = element("div", "filter-chips");
         chips.append(
@@ -338,15 +404,9 @@ export function setupKiboFilters(
             );
           }),
         );
-        if (title) {
-          const group = element("fieldset", "filter-effect-group");
-          group.append(element("legend", undefined, title), chips);
-          layout.append(group);
-        } else {
-          layout.append(chips);
-        }
+        layout.append(title ? filterCategory(title, chips) : chips);
       }
-      container.append(category);
+      container.append(filterCategory(title, layout));
     }
     const manual = new Set<string>();
     manualSkillTags.set(key, manual);
@@ -462,6 +522,7 @@ export function setupKiboFilters(
 
   function renderAppliedFilters(filters: KiboFilters) {
     applied = filters;
+    updateRanchStatus();
     const groups: HTMLLIElement[] = [];
     for (const control of summaryOrder) {
       const { key, title } = control;
@@ -498,6 +559,15 @@ export function setupKiboFilters(
         const summaryValues = selected.map((value): SummaryValue => {
           if (key === "elements")
             return { value, icon: kiboElementIcon(value) };
+          if (key === "ranchItems") {
+            const item = options.ranchItems.get(value);
+            return {
+              value,
+              label: item?.name,
+              removeLabel: item?.name,
+              icon: kiboRanchItemIcon(value),
+            };
+          }
           if (key === "jobs") {
             const rating = filters.jobs.ratings?.find(
               ({ job }) => job === value,
@@ -564,7 +634,7 @@ export function setupKiboFilters(
     if (!ratings) return undefined;
     const values = new FormData(form);
     const filters = emptyKiboFilters();
-    for (const { key } of selections) {
+    for (const { key } of kiboSelectionControls) {
       const selectedMode = values.get(`${key}Mode`);
       const mode =
         selectionModes.find((value) => value === selectedMode) ??
@@ -608,7 +678,7 @@ export function setupKiboFilters(
   function restoreFilters(params: URLSearchParams) {
     form.reset();
     factorEditor.restore(readFactorParams(params, options.factors));
-    for (const { key } of selections) {
+    for (const { key } of kiboSelectionControls) {
       const values = new Set(params.getAll(key));
       const manual =
         key === "jobs"
@@ -652,6 +722,7 @@ export function setupKiboFilters(
     growthStageComparison.disabled = growthStage.value === "";
   });
   form.addEventListener("reset", () => {
+    setTimeout(filterRanchChips, 0);
     growthStageComparison.disabled = true;
     factorEditor.restore({ innate: [], shiny: [] });
     manualJobs.clear();

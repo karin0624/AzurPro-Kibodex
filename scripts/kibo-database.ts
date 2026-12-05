@@ -12,16 +12,18 @@ export function nonBlankText(column: string) {
   return `${column} TEXT CHECK (${hasText(column)})`;
 }
 
-const jsonColumns: Record<string, readonly string[]> = {
-  kibo: ["elements", "jobs", "facts_json"],
-  kibo_habitat: [],
-  kibo_factor: [],
-  kibo_factor_candidate: [],
+const validationColumns = {
+  kibo: ["game_id", "elements", "jobs", "facts_json"],
+  kibo_habitat: ["game_id"],
+  kibo_factor: ["id"],
+  kibo_factor_candidate: ["game_id"],
+  kibo_ranch_item: ["id"],
 };
 
 export function validateDatabaseText(db: DatabaseSync) {
-  for (const [table, jsonFields] of Object.entries(jsonColumns)) {
-    const key = table === "kibo_factor" ? "id" : "game_id";
+  for (const [table, [key, ...jsonFields]] of Object.entries(
+    validationColumns,
+  )) {
     for (const { name, type } of db
       .prepare(`PRAGMA table_info(${table})`)
       .all()) {
@@ -52,7 +54,7 @@ export function validateDatabaseText(db: DatabaseSync) {
       if (!jsonFields.includes(column)) continue;
       const blankJson = db
         .prepare(`
-        SELECT game_id, fullkey FROM ${table}, json_tree(${table}.${column})
+        SELECT ${table}.${key} AS record_key, fullkey FROM ${table}, json_tree(${table}.${column})
         WHERE (json_tree.type = 'text' AND NOT (${hasText("json_tree.atom")}))
            OR (typeof(json_tree.key) = 'text' AND NOT (${hasText("json_tree.key")}))
         LIMIT 1
@@ -60,7 +62,7 @@ export function validateDatabaseText(db: DatabaseSync) {
         .get();
       if (blankJson)
         throw new Error(
-          `${table}.${column} ${blankJson.fullkey} に空白の文字列があります（ゲームID ${blankJson.game_id}）。`,
+          `${table}.${column} ${blankJson.fullkey} に空白の文字列があります（${key} ${blankJson.record_key}）。`,
         );
     }
   }
