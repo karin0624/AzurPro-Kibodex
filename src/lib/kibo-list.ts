@@ -54,7 +54,7 @@ type Kibo = KiboSearchEntry & {
   gameId: string;
   habitats: KiboHabitat[];
   eggs: ReturnType<typeof readKiboEggs>;
-  ranchItems: KiboRanchItem[];
+  ranchItems: ReturnType<typeof readKiboRanchItems>;
   evolutionNodes: KiboEvolutionNode[];
   evolutionSteps: KiboEvolutionStep[];
   factors?: KiboFactors;

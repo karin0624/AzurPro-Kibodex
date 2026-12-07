@@ -10,6 +10,15 @@ export type KiboRanchItem = {
   description: string;
 };
 
+type RanchDrop = {
+  itemId: string;
+  min?: number;
+  max?: number;
+  intervalSeconds?: number;
+};
+
+type KiboRanchProduct = KiboRanchItem & { production: string | null };
+
 const ranchItemNameSearchAliases = new Map(
   Object.entries(kiboRanchItemNameSearchAliases),
 );
@@ -77,16 +86,47 @@ export function loadKiboRanchItems(db: Database) {
   return items;
 }
 
+function ranchProduction({
+  min = -1,
+  max = -1,
+  intervalSeconds = 0,
+}: RanchDrop) {
+  if (
+    !Number.isSafeInteger(min) ||
+    !Number.isSafeInteger(max) ||
+    !Number.isSafeInteger(intervalSeconds) ||
+    min < 0 ||
+    max < 1 ||
+    max < min ||
+    intervalSeconds <= 0
+  ) {
+    return null;
+  }
+
+  const count = min === max ? String(min) : `${min}〜${max}`;
+  const interval = [
+    [Math.floor(intervalSeconds / 3600), "時間"],
+    [Math.floor(intervalSeconds / 60) % 60, "分"],
+    [intervalSeconds % 60, "秒"],
+  ]
+    .filter(([amount]) => amount)
+    .map(([amount, unit]) => `${amount}${unit}`)
+    .join("");
+  return `${count}個 / ${interval}`;
+}
+
 export function readKiboRanchItems(
   value: SqlValue,
   items: ReadonlyMap<string, KiboRanchItem>,
-) {
+): KiboRanchProduct[] {
   if (typeof value !== "string" || !items.size) return [];
-  const drops: { itemId: string }[] = JSON.parse(value);
-  return [...new Set(drops.map(({ itemId }) => itemId))].map((id) => {
-    const item = items.get(id);
-    if (!item) throw new Error(`牧場アイテム ${id} の情報がありません`);
-    return item;
+  const drops: RanchDrop[] = JSON.parse(value);
+  const byItemId = new Map(drops.map((drop) => [drop.itemId, drop]));
+  return [...byItemId.values()].map((drop) => {
+    const item = items.get(drop.itemId);
+    if (!item)
+      throw new Error(`牧場アイテム ${drop.itemId} の情報がありません`);
+    return { ...item, production: ranchProduction(drop) };
   });
 }
 
@@ -103,17 +143,21 @@ export function kiboRanchItemIcon(id: string) {
 
 export function setupKiboRanch(
   details: HTMLDetailsElement,
-  items: KiboRanchItem[],
+  items: KiboRanchProduct[],
 ) {
   details.hidden = !items.length;
   const list = requireElement("ul", details);
-  const rows = items.map(({ id, name, description }) => {
+  const note = requireElement(".kibo-ranch-note", details);
+  note.hidden = !items.some(({ production }) => production);
+  const rows = items.map(({ id, name, description, production }) => {
     const row = element("li", "kibo-ranch-item");
+    const heading = element("div", "kibo-ranch-item-heading");
+    heading.append(element("strong", undefined, name));
+    if (production) {
+      heading.append(element("span", "kibo-ranch-production", production));
+    }
     const text = element("div");
-    text.append(
-      element("strong", undefined, name),
-      element("p", undefined, description),
-    );
+    text.append(heading, element("p", undefined, description));
     row.append(kiboRanchItemIcon(id), text);
     return { id, row };
   });

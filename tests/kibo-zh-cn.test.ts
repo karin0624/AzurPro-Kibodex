@@ -94,6 +94,19 @@ test("戦闘・進化・育成の事実を取り込み、スキルには日本�
       },
     ],
   };
+  const ranchDrop = {
+    dropId: "10001",
+    itemId: "308009",
+    href: "/items/308009",
+    image: {
+      url: "/media/item/308009.png",
+      contentType: "image/png",
+      source: `CN_PC_${build}`,
+    },
+    min: 3,
+    max: 3,
+    intervalSeconds: 1800,
+  };
   const source = {
     schemaVersion: "azpr-content/2",
     module: "pet",
@@ -148,7 +161,7 @@ test("戦闘・進化・育成の事実を取り込み、スキルには日本�
     petEcology: {
       killDrops: [],
       labor: [],
-      ranch: [],
+      ranch: [ranchDrop],
       talentPools: [],
       mount: {},
     },
@@ -311,6 +324,15 @@ test("戦闘・進化・育成の事実を取り込み、スキルには日本�
       materials: [{ id: "499002", name: "蝶变映镜", quantity: 1 }],
     },
   ]);
+  assert.deepEqual(row.facts.ranch, [
+    {
+      dropId: "10001",
+      itemId: "308009",
+      min: 3,
+      max: 3,
+      intervalSeconds: 1800,
+    },
+  ]);
   assert.deepEqual(row.facts.training, {
     name: "潜能训练",
     unlock: "星识等级达到20级时开启",
@@ -335,6 +357,22 @@ test("戦闘・進化・育成の事実を取り込み、スキルには日本�
     parseZhCnDetail({ ...source, id: "99" }, entries[0], build, japanese),
   );
   assert.throws(() => parseZhCnDetail(source, entries[0], "0000", japanese));
+  assert.throws(
+    () =>
+      parseZhCnDetail(
+        {
+          ...source,
+          petEcology: {
+            ...source.petEcology,
+            ranch: [{ ...ranchDrop, intervalSeconds: undefined }],
+          },
+        },
+        entries[0],
+        build,
+        japanese,
+      ),
+    /牧場アイテム 308009 の個数・間隔を確認できません/,
+  );
   assert.throws(() =>
     parseZhCnDetail({ ...source, petSkills: {} }, entries[0], build, japanese),
   );

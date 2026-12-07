@@ -1,6 +1,40 @@
 import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
+test("牧場でキボごとの産出個数と間隔を確認できる", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("./");
+  const search = page.getByRole("searchbox", {
+    name: "名前・愛称・図鑑Noで検索",
+  });
+
+  for (const [name, item, production] of [
+    ["リーフォ", "獣霊の角", "1個 / 18分"],
+    ["フラテール", "獣霊の角", "1個 / 12分"],
+    ["カラバード", "新鮮な卵", "3個 / 30分"],
+    ["ルビートル", "焔光の原石", "1個 / 2時間"],
+  ]) {
+    await search.fill(name);
+    const card = page.getByRole("listitem").filter({
+      has: page.getByRole("heading", { name, level: 2, exact: true }),
+    });
+    await card
+      .locator("summary")
+      .filter({ hasText: /^牧場$/u })
+      .click();
+    const row = card
+      .getByRole("list", { name: "牧場の入手アイテム" })
+      .getByRole("listitem")
+      .filter({ hasText: item });
+    await expect(row.getByText(production, { exact: true })).toBeVisible();
+    expect(
+      await row.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth,
+      ),
+    ).toBe(true);
+  }
+});
+
 test("牧場とスキルの絞り込みで、見出しと選択肢を同じ段差で表示する", async ({
   page,
 }) => {

@@ -414,7 +414,7 @@ export function parseZhCnDetail(
   const mount = ecology.mount == null ? null : object(ecology.mount);
   const ranch = array(ecology.ranch);
   const ranchItemSources = ranch.map((item) => {
-    const { itemId, href, image } = object(item);
+    const { itemId, href, image, min, max, intervalSeconds } = object(item);
     const { url, contentType, source } = object(image);
     if (
       typeof itemId !== "string" ||
@@ -427,6 +427,21 @@ export function parseZhCnDetail(
     )
       throw new Error(
         `キボ ${entry.id} の放牧アイテムの画像を照合できません。`,
+      );
+    if (
+      typeof min !== "number" ||
+      !Number.isSafeInteger(min) ||
+      min < 0 ||
+      typeof max !== "number" ||
+      !Number.isSafeInteger(max) ||
+      max < 1 ||
+      max < min ||
+      typeof intervalSeconds !== "number" ||
+      !Number.isSafeInteger(intervalSeconds) ||
+      intervalSeconds <= 0
+    )
+      throw new Error(
+        `キボ ${entry.id} の牧場アイテム ${itemId} の個数・間隔を確認できません。`,
       );
     return { id: itemId, imageSourceUrl: origin + url };
   });

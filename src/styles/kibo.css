@@ -407,6 +407,12 @@ h2 {
   padding: 0;
   list-style: none;
 }
+.kibo-ranch-note {
+  margin: 0 0.2rem 0.35rem;
+  color: #52665e;
+  font-size: 0.75rem;
+  text-align: end;
+}
 .kibo-ranch-item {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -433,6 +439,22 @@ h2 {
 .kibo-ranch-item > .kibo-ranch-icon {
   inline-size: 2.75rem;
   block-size: 2.75rem;
+}
+.kibo-ranch-item-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.5rem;
+}
+.kibo-ranch-production {
+  margin-inline-start: auto;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.4rem;
+  color: #2e574d;
+  background: #e6eee2;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
 }
 .kibo-ranch-item p {
   margin: 0.125rem 0 0;
