@@ -131,7 +131,7 @@ export function readKiboRanchItems(
 }
 
 export function kiboRanchItemIcon(id: string) {
-  const image = element("img", "kibo-ranch-icon");
+  const image = element("img", "kibo-ranch-icon ui-icon");
   image.alt = "";
   image.width = 48;
   image.height = 48;

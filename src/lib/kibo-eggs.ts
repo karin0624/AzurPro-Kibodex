@@ -1,5 +1,5 @@
 import imageSources from "../../data/kibo-egg-image-sources.json";
-import { cloneKiboIcon, element } from "./dom";
+import { element, requireKiboIcon } from "./dom";
 
 type KiboEgg = {
   id: string;
@@ -28,8 +28,7 @@ export function readKiboEggs(value: unknown): KiboEgg[] | null {
 function eggImage(id: string, baseUrl: URL) {
   const frame = element("span", "kibo-egg-image");
   const showIcon = () => {
-    const icon = cloneKiboIcon("タマゴ");
-    if (icon) frame.replaceChildren(icon);
+    frame.replaceChildren(requireKiboIcon("タマゴ"));
   };
   const hash = eggImages[id];
   if (!hash) {
@@ -58,9 +57,8 @@ export function renderKiboEggs(
   const label = eggs.length
     ? element("h3", "kibo-egg-heading", "タマゴ")
     : element("p", undefined, "タマゴなし");
-  label.classList.add("kibo-acquisition-row");
-  const icon = cloneKiboIcon("タマゴ");
-  if (icon) label.prepend(icon);
+  label.classList.add("kibo-acquisition-row", "icon-label");
+  label.prepend(requireKiboIcon("タマゴ"));
   section.append(label);
   if (!eggs.length) return;
 

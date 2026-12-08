@@ -1,5 +1,5 @@
 import "../styles/kibo-skill-results.css";
-import { cloneKiboIcon, element } from "./dom";
+import { cloneKiboIcon, element, requireKiboIcon } from "./dom";
 import { setupKiboCardTabs } from "./kibo-card-tabs";
 import {
   type KiboFilters,
@@ -142,7 +142,13 @@ function skillLevels(
   }
   if (history.length) {
     const details = element("details", "skill-details");
-    details.append(element("summary", "kibo-detail-toggle", "詳細情報"));
+    const summary = element(
+      "summary",
+      "kibo-detail-toggle icon-label",
+      "詳細情報",
+    );
+    summary.prepend(requireKiboIcon("disclosure"));
+    details.append(summary);
     details.addEventListener("toggle", function showHistory() {
       if (!details.open) return;
       for (const { label, display } of history)
@@ -154,7 +160,7 @@ function skillLevels(
 }
 
 function skillStat(label: string, value: string) {
-  const stat = element("span", "skill-stat");
+  const stat = element("span", "skill-stat icon-label");
   stat.title = label;
   stat.dataset.stat = label;
   stat.append(element("span", "sr-only", `${label} `));

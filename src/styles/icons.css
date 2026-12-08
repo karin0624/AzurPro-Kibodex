@@ -1,0 +1,17 @@
+:where(.ui-icon) {
+  display: inline-block;
+  flex: none;
+}
+
+.icon-label {
+  align-items: center;
+}
+
+:where(.icon-label) > :is(.ui-icon, .ui-icon-group) {
+  translate: 0 0.05em;
+}
+
+details[open] > summary :where(.disclosure-icon),
+[aria-expanded="true"] > .icon-label > .disclosure-icon {
+  rotate: 90deg;
+}

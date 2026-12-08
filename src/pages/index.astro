@@ -2,6 +2,7 @@
 import '@fontsource-variable/noto-sans-jp'
 import { BookOpen, ChevronDown, ChevronRight, ClipboardList, Clock, Crosshair, Dna, Egg, ExternalLink, Fence, HandHelping, HeartPulse, Image as ImageIcon, MapPin, MapPinOff, PackageOpen, Search, Sparkles, Swords, X, Zap } from '@lucide/astro'
 import imageSources from '../../data/kibo-image-sources.json'
+import Icon from '../components/Icon.astro'
 import KiboFilters from '../components/KiboFilters.astro'
 import KiboHabitat from '../components/KiboHabitat.astro'
 import { kiboSortLabels } from '../lib/kibo-sort'
@@ -18,11 +19,10 @@ const elements = {
   水: ['shui', '#59bbfc'],
   雷: ['lei', '#7488ff'],
   光: ['guang', '#e6c523'],
-  闇: ['an', '#9669de'],
+  闇: ['an', '#9669de', '-5%'],
 }
 const elementIconPath = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}kibo-element-icons`
 const kiboTypes = { 攻撃: Swords, 一撃: Crosshair, 回復: HeartPulse, 支援: HandHelping }
-const iconViewBoxTop = new Map([[HeartPulse, 0.5], [HandHelping, 1]])
 const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage }]) => [gameId, sourcePage])
 ---
 <!doctype html>
@@ -38,15 +38,15 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
   <body>
     <main>
       <header>
-        <h1><BookOpen size={22} aria-hidden="true" />{pageTitle}</h1>
+        <h1 class="icon-label"><Icon glyph={BookOpen} size={22} />{pageTitle}</h1>
       </header>
       <div class="kibo-search-controls">
         <search class="search">
-          <label class="search-field">
-            <Search size={20} aria-hidden="true" />
+          <label class="search-field icon-label">
+            <Icon glyph={Search} size={20} />
             <input id="kibo-search" type="search" aria-label={searchLabel} placeholder={searchLabel} autocomplete="off" />
           </label>
-          <button id="clear" type="button" aria-label="検索をクリア" hidden><X size={18} aria-hidden="true" /></button>
+          <button id="clear" type="button" aria-label="検索をクリア" hidden><Icon glyph={X} size={18} /></button>
         </search>
         <KiboFilters />
       </div>
@@ -55,9 +55,9 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
           <div id="count" role="status" aria-live="polite" tabindex="-1"></div>
           <div class="kibo-sort-control">
             <label for="kibo-sort">並び替え</label>
-            <div class="kibo-sort-field">
+            <div class="kibo-sort-field icon-label">
               <span id="kibo-sort-label" aria-hidden="true">{kiboSortLabels.number}</span>
-              <ChevronDown size={16} aria-hidden="true" />
+              <Icon glyph={ChevronDown} size={16} />
               <select id="kibo-sort" disabled>
                 {Object.entries(kiboSortLabels).map(([order, label]) => <option value={order}>{label}</option>)}
                 <optgroup id="kibo-filter-sorts" label="検索条件" hidden></optgroup>
@@ -79,47 +79,48 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
       </footer>
     </main>
     <KiboHabitat />
+    <template data-icon="disclosure"><Icon glyph={ChevronRight} class="disclosure-icon" size={14} /></template>
     <template id="kibo-card">
       <li class="card">
-        <span class="portrait-label">
-          <ImageIcon size={22} stroke-width={1.5} aria-hidden="true" />
+        <span class="portrait-label icon-label">
+          <Icon glyph={ImageIcon} size={22} stroke-width={1.5} />
           <span>詳細</span>
-          <ExternalLink size={13} aria-hidden="true" />
+          <Icon glyph={ExternalLink} size={13} />
         </span>
         <details class="kibo-acquisition">
-          <summary>
-            <PackageOpen size={18} aria-hidden="true" />入手方法
-            <ChevronDown class="kibo-section-chevron" size={18} aria-hidden="true" />
+          <summary class="icon-label">
+            <Icon glyph={PackageOpen} size={18} />入手方法
+            <Icon glyph={ChevronDown} class="kibo-section-chevron" size={18} />
           </summary>
           <div class="kibo-acquisition-content">
-            <button class="kibo-acquisition-row kibo-habitat-open" type="button" aria-haspopup="dialog" hidden>
-              <MapPin size={18} aria-hidden="true" />生息地<ChevronRight class="kibo-habitat-arrow" size={16} aria-hidden="true" />
+            <button class="kibo-acquisition-row icon-label kibo-habitat-open" type="button" aria-haspopup="dialog" hidden>
+              <Icon glyph={MapPin} size={18} />生息地<Icon glyph={ChevronRight} class="kibo-habitat-arrow" size={16} />
             </button>
-            <p class="kibo-acquisition-row kibo-habitat-status" hidden>
-              <MapPinOff size={18} aria-hidden="true" />生息地なし
+            <p class="kibo-acquisition-row icon-label kibo-habitat-status" hidden>
+              <Icon glyph={MapPinOff} size={18} />生息地なし
             </p>
             <div class="kibo-egg-section"></div>
           </div>
         </details>
         <details class="kibo-basic">
-          <summary>
-            <ClipboardList size={18} aria-hidden="true" />基本情報
-            <ChevronDown class="kibo-section-chevron" size={18} aria-hidden="true" />
+          <summary class="icon-label">
+            <Icon glyph={ClipboardList} size={18} />基本情報
+            <Icon glyph={ChevronDown} class="kibo-section-chevron" size={18} />
           </summary>
           <dl class="kibo-facts"></dl>
         </details>
         <details class="kibo-ranch" hidden>
-          <summary>
-            <Fence size={18} aria-hidden="true" />牧場
-            <ChevronDown class="kibo-section-chevron" size={18} aria-hidden="true" />
+          <summary class="icon-label">
+            <Icon glyph={Fence} size={18} />牧場
+            <Icon glyph={ChevronDown} class="kibo-section-chevron" size={18} />
           </summary>
           <p class="kibo-ranch-note" hidden>補正前の個数・間隔</p>
           <ul class="kibo-ranch-items" aria-label="牧場の入手アイテム"></ul>
         </details>
         <details class="kibo-skills">
-          <summary>
-            <Sparkles size={18} aria-hidden="true" />スキル
-            <ChevronDown class="kibo-section-chevron" size={18} aria-hidden="true" />
+          <summary class="icon-label">
+            <Icon glyph={Sparkles} size={18} />スキル
+            <Icon glyph={ChevronDown} class="kibo-section-chevron" size={18} />
           </summary>
           <div role="tablist" aria-label="スキルの種類">
             <button type="button" role="tab" aria-label="キボ戦闘スキル">キボ戦闘<wbr /><br />スキル</button>
@@ -129,9 +130,9 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
           <div role="tabpanel" hidden></div>
         </details>
         <details class="kibo-factors" hidden>
-          <summary>
-            <Dna size={18} aria-hidden="true" />因子
-            <ChevronDown class="kibo-section-chevron" size={18} aria-hidden="true" />
+          <summary class="icon-label">
+            <Icon glyph={Dna} size={18} />因子
+            <Icon glyph={ChevronDown} class="kibo-section-chevron" size={18} />
           </summary>
           <div role="tablist" aria-label="因子の種類">
             <button type="button" role="tab">先天因子</button>
@@ -142,13 +143,13 @@ const portraitSources = Object.entries(imageSources).map(([gameId, { sourcePage 
         </details>
       </li>
     </template>
-    {Object.entries(elements).map(([name, [file, color]]) => (
+    {Object.entries(elements).map(([name, [file, color, offset]]) => (
       <template data-icon={name}>
-        <span class="kibo-element-glyph" style={{ '--element-image': `url(${elementIconPath}/tex_icon_status_${file}zf-sprite.png)`, '--element-color': color }} aria-hidden="true"></span>
+        <span class="kibo-element-glyph" style={{ '--element-image': `url(${elementIconPath}/tex_icon_status_${file}zf-sprite.png)`, '--element-color': color, '--element-offset': offset }} aria-hidden="true"></span>
       </template>
     ))}
-    {Object.entries({...kiboTypes, クールタイム: Clock, エネルギー: Zap, タマゴ: Egg}).map(([name, Icon]) => (
-      <template data-icon={name}><Icon size={16} viewBox={`0 ${iconViewBoxTop.get(Icon) ?? 0} 24 24`} stroke-width={2.3} aria-hidden="true" /></template>
+    {Object.entries({...kiboTypes, クールタイム: Clock, エネルギー: Zap, タマゴ: Egg}).map(([name, glyph]) => (
+      <template data-icon={name}><Icon glyph={glyph} size={16} stroke-width={2.3} /></template>
     ))}
     <script>
       import '../lib/kibo-list'

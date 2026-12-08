@@ -914,7 +914,9 @@ test("スマートフォンで同じカードの基本情報と両モードの�
     expect(icon.height).toBeLessThanOrEqual(label.height);
     expect(icon.x + icon.width).toBeLessThan(label.x);
     expect(label.x - (icon.x + icon.width)).toBeCloseTo(cardGap);
-    expect(icon.y + icon.height / 2).toBeCloseTo(label.y + label.height / 2, 1);
+    expect(
+      Math.abs(icon.y + icon.height / 2 - label.y - label.height / 2),
+    ).toBeLessThanOrEqual(1);
   }
 
   await open.click();

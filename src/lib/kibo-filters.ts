@@ -1,8 +1,8 @@
 import {
-  cloneKiboIcon,
   closeDialogOnBackdrop,
   element,
   requireElement,
+  requireKiboIcon,
 } from "./dom";
 import { normalizeKiboName } from "./kibo";
 import { kiboElementIcon } from "./kibo-element-icon";
@@ -197,12 +197,13 @@ function chip(
   icon?: HTMLElement,
   accessibleName = value,
 ) {
-  const label = element("label", "filter-chip filter-choice");
+  const label = element("label", "filter-chip filter-choice icon-label");
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
   checkbox.name = name;
   checkbox.value = value;
   label.append(checkbox);
+  label.append(requireKiboIcon("filter-check"));
   if (icon) label.append(icon);
   if (caption !== accessibleName) {
     checkbox.setAttribute("aria-label", accessibleName);
@@ -240,7 +241,7 @@ function summaryGroup(
     if (chips.childElementCount && mode) {
       item.append(element("span", "filter-summary-mode", mode.toUpperCase()));
     }
-    const chip = element("span", "filter-chip filter-summary-chip");
+    const chip = element("span", "filter-chip filter-summary-chip icon-label");
     if (icon) chip.append(icon);
     chip.append(element("span", undefined, label ?? value));
     const button = element("button", "filter-summary-remove");
@@ -249,8 +250,7 @@ function summaryGroup(
       "aria-label",
       `${title}「${removeLabel ?? value}」を解除`,
     );
-    const removeIcon = cloneKiboIcon("filter-remove");
-    if (removeIcon) button.append(removeIcon);
+    button.append(requireKiboIcon("filter-remove"));
     button.addEventListener("click", () => onRemove(value, button));
     chip.append(button);
     item.append(chip);

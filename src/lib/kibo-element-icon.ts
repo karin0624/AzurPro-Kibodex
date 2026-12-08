@@ -1,7 +1,7 @@
 import { cloneKiboIcon, element } from "./dom";
 
 export function kiboElementIcon(attribute: string, label?: string) {
-  const icon = element("span", "kibo-element");
+  const icon = element("span", "kibo-element ui-icon");
   icon.append(cloneKiboIcon(attribute) ?? attribute);
   if (label) {
     icon.setAttribute("role", "img");

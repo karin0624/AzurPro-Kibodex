@@ -1,20 +1,24 @@
 ---
-import { Search, SlidersHorizontal, X } from '@lucide/astro'
+import { Check, CircleQuestionMark, Search, SlidersHorizontal, X } from '@lucide/astro'
 import { kiboJobs } from '../lib/kibo'
 import { defaultFactorComparison, factorComparisons, factorKindLabels, factorKinds, factorRanks } from '../lib/kibo-factors'
 import { filterControls } from '../lib/kibo-filters'
 import { defaultGrowthStageComparison, growthStageComparisons, jobRatingBounds, selectionModes } from '../lib/kibo-search'
 import DialogClose from './DialogClose.astro'
+import DisclosureLabel from './DisclosureLabel.astro'
+import Icon from './Icon.astro'
 import '../styles/kibo-filters.css'
 import '../styles/kibo-factor-filters.css'
 ---
 <div class="kibo-filters">
-  <button id="kibo-filters-open" class="filter-button" type="button" aria-haspopup="dialog" disabled><SlidersHorizontal size={18} aria-hidden="true" />絞り込み</button>
+  <button id="kibo-filters-open" class="filter-button icon-label" type="button" aria-haspopup="dialog" disabled><Icon glyph={SlidersHorizontal} size={18} />絞り込み</button>
   <div id="kibo-filter-summary" hidden>
     <ul aria-label="検索条件"></ul>
     <button id="kibo-filter-reset" class="filter-text-button" type="button">リセット</button>
   </div>
-  <template data-icon="filter-remove"><X size={16} aria-hidden="true" /></template>
+  <template data-icon="filter-check"><Icon glyph={Check} class="filter-check" size={12} /></template>
+  <template data-icon="filter-help"><Icon glyph={CircleQuestionMark} size={18} /></template>
+  <template data-icon="filter-remove"><Icon glyph={X} size={16} /></template>
   <dialog id="kibo-filter-dialog" aria-labelledby="kibo-filter-title" closedby="any">
     <form id="kibo-filter-form">
       <header class="filter-header">
@@ -32,14 +36,14 @@ import '../styles/kibo-factor-filters.css'
             {key === 'jobs' && (
               <details class="filter-amounts filter-job-ratings filter-option-content" id="kibo-job-ratings">
                 <summary class="filter-amount-toggle">
-                  <span class="filter-disclosure-title">評価で絞り込む</span>
+                  <DisclosureLabel>評価で絞り込む</DisclosureLabel>
                   <span class="filter-amount-state" data-job-rating-count></span>
                 </summary>
                 <div class="filter-amount-catalog">
                   <div class="filter-amount-effects">
                     {Object.entries(kiboJobs).map(([id, job]) => (
                       <details class="filter-amount-effect" name="kibo-job-rating-options" data-job={job}>
-                        <summary><span class="filter-disclosure-title">{job}</span><span class="filter-amount-state"></span></summary>
+                        <summary><DisclosureLabel>{job}</DisclosureLabel><span class="filter-amount-state"></span></summary>
                         <div class="filter-amount-editor">
                           <div class="filter-amount-controls">
                             <select aria-label={`${job}の比較する評価`}>
@@ -49,7 +53,7 @@ import '../styles/kibo-factor-filters.css'
                             <select aria-label={`${job}の評価の比較条件`}>
                               {growthStageComparisons.map(comparison => <option value={comparison}>{comparison}</option>)}
                             </select>
-                            <button class="filter-icon-button" type="button" aria-label={`${job}の評価の数値だけを解除`} hidden><X size={16} aria-hidden="true" /></button>
+                            <button class="filter-icon-button" type="button" aria-label={`${job}の評価の数値だけを解除`} hidden><Icon glyph={X} size={16} /></button>
                           </div>
                           <p class="filter-amount-error" id={`kibo-job-rating-error-${id}`} hidden>0〜100の整数を入力してください。</p>
                         </div>
@@ -80,13 +84,13 @@ import '../styles/kibo-factor-filters.css'
           ))}
         </div>
         <details class="filter-section" id="kibo-ranch-filters" hidden>
-          <summary><span class="filter-disclosure-title">{filterControls.ranch.title}</span></summary>
+          <summary><DisclosureLabel>{filterControls.ranch.title}</DisclosureLabel></summary>
           <select name={`${filterControls.ranch.key}Mode`} class="filter-mode" aria-label={`${filterControls.ranch.title}の一致条件`}>
             {selectionModes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
           </select>
           <div class="filter-section-content">
-            <label class="filter-ranch-search">
-              <Search size={18} aria-hidden="true" />
+            <label class="filter-ranch-search icon-label">
+              <Icon glyph={Search} size={18} />
               <input type="search" aria-label="アイテム名で絞り込み" placeholder="アイテム名で絞り込み" autocomplete="off" />
             </label>
             <p class="filter-ranch-status" role="status"></p>
@@ -95,7 +99,7 @@ import '../styles/kibo-factor-filters.css'
         </details>
         {factorKinds.map(kind => (
           <details class="filter-section" id={`kibo-factors-${kind}`}>
-            <summary><span class="filter-disclosure-title">{factorKindLabels[kind]}</span><span class="filter-factor-count"></span></summary>
+            <summary><DisclosureLabel>{factorKindLabels[kind]}</DisclosureLabel><span class="filter-factor-count"></span></summary>
             <div class="filter-section-content filter-factor-options"></div>
           </details>
         ))}
@@ -117,7 +121,7 @@ import '../styles/kibo-factor-filters.css'
         </template>
         {filterControls.skills.map(({ key, title }) => (
           <details class="filter-section" id={`kibo-skills-${key}`}>
-            <summary><span class="filter-disclosure-title">{title}</span><span class="filter-amount-state" data-skill-amount-state></span></summary>
+            <summary><DisclosureLabel>{title}</DisclosureLabel><span class="filter-amount-state" data-skill-amount-state></span></summary>
             <select name={`${key}Mode`} class="filter-mode" aria-label={`${title}の一致条件`}>
               {selectionModes.map(mode => <option value={mode}>{mode.toUpperCase()}</option>)}
             </select>
@@ -125,12 +129,12 @@ import '../styles/kibo-factor-filters.css'
               <div class="filter-amounts" hidden>
                 <div class="filter-amount-heading">
                   <button class="filter-amount-toggle" type="button" aria-expanded="false" aria-controls={`kibo-skill-amounts-${key}`}>
-                    <span class="filter-disclosure-title">数値で絞り込む</span>
+                    <DisclosureLabel>数値で絞り込む</DisclosureLabel>
                     <span class="filter-amount-state" data-amount-state></span>
                   </button>
                   <div class="filter-amount-help">
                     <button class="filter-icon-button" type="button" aria-label={`${title}の比較レベルの説明`} aria-describedby={`kibo-skill-level-${key}`}>
-                      <span class="filter-amount-help-mark" aria-hidden="true">?</span>
+                      <Icon glyph={CircleQuestionMark} size={18} />
                     </button>
                     <p class="filter-amount-tooltip" id={`kibo-skill-level-${key}`} role="tooltip" hidden>{key === 'battleEffects' ? '最大Lv' : 'Lv.1'}の記載値で比較します。</p>
                   </div>

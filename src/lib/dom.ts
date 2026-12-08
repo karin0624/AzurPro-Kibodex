@@ -48,3 +48,9 @@ export function cloneKiboIcon(name: string) {
   );
   return kiboIcons.get(name)?.content.cloneNode(true);
 }
+
+export function requireKiboIcon(name: string) {
+  const icon = cloneKiboIcon(name);
+  if (!icon) throw new Error(`アイコンが見つかりません: ${name}`);
+  return icon;
+}

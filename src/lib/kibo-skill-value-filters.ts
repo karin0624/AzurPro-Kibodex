@@ -1,4 +1,4 @@
-import { cloneKiboIcon, element, requireElement } from "./dom";
+import { element, requireElement, requireKiboIcon } from "./dom";
 import {
   formatSkillAmount,
   parseSkillAmount,
@@ -126,7 +126,13 @@ function createAmountRow(
   details.name = groupName;
   const summary = element("summary");
   const state = element("span", "filter-amount-state");
-  summary.append(element("span", "filter-disclosure-title", option.tag), state);
+  const title = element(
+    "span",
+    "filter-disclosure-title icon-label",
+    option.tag,
+  );
+  title.prepend(requireKiboIcon("disclosure"));
+  summary.append(title, state);
   const editor = element("div", "filter-amount-editor");
   details.append(summary, editor);
 
@@ -177,8 +183,7 @@ function createAmountRow(
   const clearButton = element("button", "filter-icon-button");
   clearButton.type = "button";
   clearButton.setAttribute("aria-label", `${option.tag}の数値だけを解除`);
-  const icon = cloneKiboIcon("filter-remove");
-  if (icon) clearButton.append(icon);
+  clearButton.append(requireKiboIcon("filter-remove"));
   const error = element("p", "filter-amount-error");
   error.id = `${id}-error`;
   controls.append(label, input, unit, comparison, clearButton);

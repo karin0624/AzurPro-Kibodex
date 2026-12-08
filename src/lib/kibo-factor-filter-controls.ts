@@ -1,4 +1,4 @@
-import { element, requireElement } from "./dom";
+import { element, requireElement, requireKiboIcon } from "./dom";
 import {
   defaultFactorComparison,
   factorComparisons,
@@ -26,9 +26,12 @@ function rankEditor(
   ) as HTMLElement;
   panel.id = id;
   panel.setAttribute("aria-label", `${name}の等級設定`);
-  const trigger = element("button", "filter-factor-rank");
+  const trigger = element("button", "filter-factor-rank icon-label");
   trigger.type = "button";
   trigger.popoverTargetElement = panel;
+  const label = element("span");
+  trigger.append(label);
+  trigger.append(requireKiboIcon("disclosure"));
   const close = requireElement<HTMLButtonElement>("button", panel);
   close.popoverTargetElement = panel;
   const select = requireElement<HTMLSelectElement>("select", panel);
@@ -50,7 +53,7 @@ function rankEditor(
   let summary = "";
   const updateLabel = () => {
     const open = panel.matches(":popover-open");
-    trigger.textContent = open ? "等級設定" : summary || "等級を指定";
+    label.textContent = open ? "等級設定" : summary || "等級を指定";
     trigger.setAttribute(
       "aria-label",
       open
@@ -107,13 +110,13 @@ export function setupFactorFilterControls(
       kind
     ].entries()) {
       const row = element("div", "filter-factor-row");
-      const choice = element("button", "filter-factor-choice", name);
+      const choice = element("button", "filter-factor-choice icon-label");
       choice.type = "button";
+      choice.append(requireKiboIcon("filter-check"));
+      choice.append(element("span", undefined, name));
       const info = element("button", "filter-icon-button");
       info.setAttribute("aria-label", `${name}の効果`);
-      const mark = element("span", "filter-amount-help-mark", "?");
-      mark.setAttribute("aria-hidden", "true");
-      info.append(mark);
+      info.append(requireKiboIcon("filter-help"));
       const { tooltip } = createTooltip(info, description);
       row.append(choice, info, tooltip);
       const showRank =

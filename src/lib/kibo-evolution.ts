@@ -1,5 +1,5 @@
 import itemNames from "../../data/kibo-evolution-item-names.json";
-import { element } from "./dom";
+import { element, requireKiboIcon } from "./dom";
 
 export type KiboEvolutionNode = { id: string; name: string };
 export type KiboEvolutionStep = {
@@ -45,6 +45,11 @@ export function kiboEvolution(
     if (previous && !step) return;
 
     const stage = element("li");
+    if (step) {
+      const arrow = element("span", "kibo-evolution-arrow");
+      arrow.append(requireKiboIcon("disclosure"));
+      stage.append(arrow);
+    }
     if (id === gameId) stage.setAttribute("aria-current", "true");
     const portrait = portraitFor(id);
     if (portrait) stage.append(portrait);

@@ -1,0 +1,11 @@
+---
+import type { AstroComponent, LucideProps } from '@lucide/astro'
+import { BookOpen, Check, HandHelping, HeartPulse } from '@lucide/astro'
+import '../styles/icons.css'
+
+type Props = Pick<LucideProps, 'class' | 'size' | 'stroke-width'> & { glyph: AstroComponent }
+
+const { glyph: Glyph, class: className, ...props } = Astro.props
+const viewBoxTop = new Map<AstroComponent, number>([[BookOpen, -0.5], [Check, -0.5], [HeartPulse, 0.5], [HandHelping, 1]])
+---
+<Glyph {...props} class:list={['ui-icon', className]} viewBox={`0 ${viewBoxTop.get(Glyph) ?? 0} 24 24`} aria-hidden="true" />

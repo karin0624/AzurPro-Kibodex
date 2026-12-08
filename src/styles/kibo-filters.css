@@ -109,8 +109,8 @@
 #kibo-filter-dialog {
   --filter-option-indent: 0.75rem;
   --filter-section-heading-padding: 0.1rem;
-  --filter-disclosure-size: 0.45rem;
-  --filter-disclosure-gap: 0.6rem;
+  --filter-disclosure-size: 0.875rem;
+  --filter-disclosure-gap: 0.175rem;
   --filter-section-indent: calc(
     var(--filter-section-heading-padding) +
     var(--filter-disclosure-size) +
@@ -305,16 +305,12 @@
 }
 .filter-ranch-search {
   display: flex;
-  align-items: center;
   gap: 0.5rem;
   padding-inline: 0.7rem;
   border: 1px solid #94aca2;
   border-radius: 0.55rem;
   color: #426461;
   background: #fffef9;
-}
-.filter-ranch-search svg {
-  flex: none;
 }
 .filter-ranch-search:focus-within {
   outline: 3px solid #387b7f;
@@ -346,22 +342,11 @@
 }
 .filter-disclosure-title {
   display: inline-flex;
-  align-items: center;
   gap: var(--filter-disclosure-gap);
 }
-.filter-disclosure-title::before {
-  content: "";
-  flex: none;
-  width: var(--filter-disclosure-size);
-  height: var(--filter-disclosure-size);
-  border-block-end: 1.6px solid;
-  border-inline-end: 1.6px solid;
-  transform: rotate(-45deg);
-}
-details[open] > summary .filter-disclosure-title::before,
-.filter-amount-toggle[aria-expanded="true"] .filter-disclosure-title::before {
-  transform: rotate(45deg);
-  translate: 0 -0.13rem;
+.filter-disclosure-title > .ui-icon {
+  inline-size: var(--filter-disclosure-size);
+  block-size: var(--filter-disclosure-size);
 }
 .filter-amounts {
   margin-block-end: 0.85rem;
@@ -428,17 +413,6 @@ details[open] > summary .filter-disclosure-title::before,
 .filter-amount-help .filter-icon-button {
   width: 3rem;
   height: 3rem;
-}
-.filter-amount-help-mark {
-  display: grid;
-  place-items: center;
-  width: 1.125rem;
-  height: 1.125rem;
-  border: 1.4px solid currentColor;
-  border-radius: 50%;
-  font-size: 0.75rem;
-  font-weight: 650;
-  line-height: 1;
 }
 .filter-amount-tooltip {
   position: absolute;

@@ -3,6 +3,7 @@ import { publicDir } from 'astro:config/server'
 import { Check, Minus, Moon, Plus, RotateCcw, Sun } from '@lucide/astro'
 import { checkHabitatTiles } from '../../scripts/check-habitat-tiles'
 import DialogClose from './DialogClose.astro'
+import Icon from './Icon.astro'
 import '../styles/kibo-habitat.css'
 
 if (import.meta.env.PROD) checkHabitatTiles(publicDir)
@@ -18,29 +19,29 @@ if (import.meta.env.PROD) checkHabitatTiles(publicDir)
       <fieldset class="habitat-zoom" aria-label="地図の拡大・縮小">
         <div class="habitat-zoom-steps">
           <button class="habitat-icon-button" type="button" data-zoom="in" aria-label="拡大" title="拡大" aria-controls="habitat-map">
-            <Plus size={22} aria-hidden="true" />
+            <Icon glyph={Plus} size={22} />
           </button>
           <button class="habitat-icon-button" type="button" data-zoom="out" aria-label="縮小" title="縮小" aria-controls="habitat-map" disabled>
-            <Minus size={22} aria-hidden="true" />
+            <Icon glyph={Minus} size={22} />
           </button>
         </div>
         <button class="habitat-icon-button" type="button" data-zoom="reset" aria-label="元の倍率に戻す" title="元の倍率に戻す" aria-controls="habitat-map" disabled>
-          <RotateCcw size={22} aria-hidden="true" />
+          <Icon glyph={RotateCcw} size={22} />
         </button>
       </fieldset>
     </div>
     <fieldset class="habitat-time" aria-label="出現時間帯" hidden>
-      <label>
+      <label class="icon-label">
         <input type="radio" name="habitat-time" value="day" checked aria-controls="habitat-map" />
-        <Sun size={18} aria-hidden="true" />
+        <Icon glyph={Sun} size={18} />
         昼
-        <Check class="habitat-time-check" size={16} aria-hidden="true" />
+        <Icon glyph={Check} class="habitat-time-check" size={16} />
       </label>
-      <label>
+      <label class="icon-label">
         <input type="radio" name="habitat-time" value="night" aria-controls="habitat-map" />
-        <Moon size={18} aria-hidden="true" />
+        <Icon glyph={Moon} size={18} />
         夜
-        <Check class="habitat-time-check" size={16} aria-hidden="true" />
+        <Icon glyph={Check} class="habitat-time-check" size={16} />
       </label>
     </fieldset>
     <figure id="habitat-map" class="habitat-viewport" role="img" aria-label="地図">

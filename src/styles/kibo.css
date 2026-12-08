@@ -24,15 +24,13 @@ main {
 }
 h1 {
   display: flex;
-  align-items: center;
   gap: 0.5rem;
   margin: 0 0 1rem;
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.45;
 }
-h1 > svg {
-  flex: none;
+h1 > .ui-icon {
   color: #3e6568;
 }
 .kibo-search-controls {
@@ -62,15 +60,12 @@ h1 > svg {
 .search-field:has(+ #clear:not([hidden])) {
   padding-inline-end: 3.25rem;
 }
-.search-field > svg {
-  align-self: center;
-  flex: none;
-}
 .search:focus-within {
   outline: 3px solid #387b7f;
   outline-offset: 2px;
 }
 .search input {
+  align-self: stretch;
   min-width: 0;
   flex: 1;
   padding: 0;
@@ -122,7 +117,6 @@ button {
 }
 .filter-chip {
   display: inline-flex;
-  align-items: center;
   gap: 0.25rem;
   min-width: 0;
   min-height: 2.25rem;
@@ -143,21 +137,14 @@ button {
 .filter-choice:hover {
   background: #e8f0e8;
 }
-.filter-choice:is(:has(:checked), [aria-pressed="true"]) {
+.filter-choice:has(:checked) {
   padding-inline: 0.375rem;
   background: #d0e5da;
   border-color: #557f74;
   color: #234c46;
 }
-.filter-choice:is(:has(:checked), [aria-pressed="true"])::before {
-  content: "";
-  box-sizing: border-box;
-  flex: none;
-  width: 0.5rem;
-  height: 0.3125rem;
-  border-left: 2px solid;
-  border-bottom: 2px solid;
-  transform: translateY(-0.08rem) rotate(-45deg);
+.filter-choice:not(:has(:checked)) > .filter-check {
+  display: none;
 }
 main > section {
   margin-top: 1.5rem;
@@ -195,7 +182,6 @@ main > section {
 .kibo-sort-field {
   position: relative;
   display: flex;
-  align-items: center;
   gap: 0.5rem;
   min-width: 0;
   min-height: 2.75rem;
@@ -216,9 +202,6 @@ main > section {
 }
 .kibo-sort-field:has(select:enabled:hover) {
   background: #e3eee8;
-}
-.kibo-sort-field > svg {
-  flex: none;
 }
 #kibo-sort {
   position: absolute;
@@ -263,9 +246,9 @@ main > section {
 .kibo-elements,
 .kibo-type {
   display: flex;
-  align-items: center;
 }
 .kibo-meta {
+  align-items: center;
   gap: 0.65rem;
   min-height: 1rem;
   color: #536761;
@@ -283,7 +266,7 @@ main > section {
   padding-inline-start: 0.6rem;
   border-inline-start: 1px solid #c5ccbf;
 }
-.kibo-type svg {
+.kibo-type > .ui-icon {
   width: 0.9rem;
   height: 0.9rem;
 }
@@ -339,7 +322,6 @@ h2 {
 }
 .portrait-label {
   display: flex;
-  align-items: center;
   justify-content: center;
   gap: 0.45rem;
 }
@@ -363,7 +345,6 @@ h2 {
 }
 .card > details > summary {
   display: flex;
-  align-items: center;
   gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0 0.2rem;
@@ -375,8 +356,7 @@ h2 {
 .card > details > summary::-webkit-details-marker {
   display: none;
 }
-.card :where(details > summary) > svg {
-  flex: none;
+.card > :where(details > summary) > .ui-icon {
   color: #58766b;
 }
 .kibo-section-chevron,
@@ -384,7 +364,7 @@ h2 {
   margin-inline-start: auto;
 }
 .card > details[open] > summary > .kibo-section-chevron {
-  transform: rotate(180deg);
+  rotate: 180deg;
 }
 .card > details > summary:hover {
   color: #09645a;
@@ -431,7 +411,6 @@ h2 {
   box-shadow: inset 0.2rem 0 #467b70;
 }
 .kibo-ranch-icon {
-  flex: none;
   inline-size: 1.375rem;
   block-size: 1.375rem;
   object-fit: contain;
@@ -467,7 +446,6 @@ h2 {
 }
 .kibo-acquisition-row:where(:not([hidden])) {
   display: flex;
-  align-items: center;
   gap: 0.5rem;
   min-height: 2.5rem;
   margin: 0;
@@ -478,10 +456,7 @@ h2 {
   line-height: 1.5;
   text-align: start;
 }
-.kibo-acquisition-row > svg {
-  flex: none;
-}
-.kibo-acquisition-row > svg:where(:first-child) {
+.kibo-acquisition-row > .ui-icon:where(:first-child) {
   inline-size: 1.125rem;
   block-size: 1.125rem;
 }
@@ -535,7 +510,7 @@ h2 {
   height: 100%;
   object-fit: contain;
 }
-.kibo-egg-image svg {
+.kibo-egg-image > .ui-icon {
   width: 2rem;
   height: 2rem;
 }
@@ -603,20 +578,26 @@ h2 {
   border-top: 1px solid #dddccf;
 }
 .kibo-detail-toggle {
+  display: flex;
+  gap: 0.25rem;
   min-height: 2.75rem;
   padding: 0.65rem 0.2rem;
   border-radius: 0.2rem;
   color: #294c4b;
   font-weight: 600;
   cursor: pointer;
+  list-style: none;
+}
+.kibo-detail-toggle::-webkit-details-marker {
+  display: none;
 }
 .kibo-detail-toggle:hover {
   background: #edf2e9;
 }
 .kibo-factor-rarity {
-  float: inline-end;
+  flex: none;
   min-width: 1.5rem;
-  margin-inline-start: 0.45rem;
+  margin-inline-start: auto;
   padding-inline: 0.35rem;
   border-radius: 0.25rem;
   background: #f2f3e9;
@@ -703,6 +684,8 @@ h2 {
   font-weight: 650;
 }
 .kibo-evolution {
+  --evolution-gap: 1rem;
+  --evolution-portrait-size: 3.15rem;
   container-type: inline-size;
 }
 .kibo-evolution h3,
@@ -715,7 +698,7 @@ h2 {
 }
 .kibo-evolution ol {
   display: grid;
-  gap: 1rem;
+  gap: var(--evolution-gap);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -730,20 +713,26 @@ h2 {
   font-weight: 500;
   line-height: 1.45;
 }
-.kibo-evolution li + li::before {
+.kibo-evolution-arrow {
+  --arrow-size: 0.875rem;
   position: absolute;
-  inset: -0.75rem auto auto 1.32rem;
-  width: 0.35rem;
-  height: 0.35rem;
-  border-right: 2px solid #58766b;
-  border-bottom: 2px solid #58766b;
-  transform: rotate(45deg);
-  content: "";
+  inset-block-start: calc((var(--evolution-gap) + var(--arrow-size)) / -2);
+  inset-inline-start: calc(
+    (var(--evolution-portrait-size) - var(--arrow-size)) /
+    2
+  );
+  display: grid;
+  color: #58766b;
+}
+.kibo-evolution-arrow > .ui-icon {
+  inline-size: var(--arrow-size);
+  block-size: var(--arrow-size);
+  rotate: 90deg;
 }
 .kibo-evolution img {
   flex: none;
-  width: 3.15rem;
-  height: 3.15rem;
+  width: var(--evolution-portrait-size);
+  height: var(--evolution-portrait-size);
   padding: 0.2rem;
   border: 1px solid #c3d1c4;
   border-radius: 0.45rem;
@@ -770,15 +759,20 @@ h2 {
     gap: 0.35rem;
     text-align: center;
   }
-  .kibo-evolution li + li::before {
-    inset: 1.35rem auto auto -0.78rem;
-    transform: rotate(-45deg);
+  .kibo-evolution-arrow {
+    inset-block-start: calc(
+      (var(--evolution-portrait-size) - var(--arrow-size)) /
+      2
+    );
+    inset-inline-start: calc((var(--evolution-gap) + var(--arrow-size)) / -2);
+  }
+  .kibo-evolution-arrow > .ui-icon {
+    rotate: none;
   }
 }
 .kibo-element {
   display: inline-grid;
   place-items: center;
-  flex: none;
   width: 1.125rem;
   height: 1.125rem;
 }
@@ -787,8 +781,9 @@ h2 {
   height: 100%;
   background-color: var(--element-color);
   mask: var(--element-image) center / contain no-repeat;
+  translate: 0 var(--element-offset, 0%);
 }
-.filter-choice .kibo-element {
+.filter-choice > .ui-icon {
   pointer-events: none;
 }
 @media (forced-colors: active) {
@@ -797,16 +792,16 @@ h2 {
     background-color: CanvasText;
   }
 }
-[data-trait="攻撃"] svg {
+[data-trait="攻撃"] > .ui-icon {
   color: #ae513b;
 }
-[data-trait="一撃"] svg {
+[data-trait="一撃"] > .ui-icon {
   color: #80558b;
 }
-[data-trait="回復"] svg {
+[data-trait="回復"] > .ui-icon {
   color: #3f8053;
 }
-[data-trait="支援"] svg {
+[data-trait="支援"] > .ui-icon {
   color: #376c8e;
 }
 .message {

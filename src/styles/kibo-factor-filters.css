@@ -32,40 +32,30 @@
 .filter-factor-choice {
   display: grid;
   grid-template-columns: 0.75rem minmax(0, 1fr);
-  align-items: center;
   gap: 0.25rem;
   text-align: start;
   font-size: 0.875rem;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.filter-factor-choice::before {
-  content: "";
-}
 .filter-factor-choice[aria-pressed="true"] {
   background: #d5e6de;
   border-color: #315e60;
 }
-.filter-factor-choice[aria-pressed="true"]::before {
-  content: "✓" / "";
+.filter-factor-choice[aria-pressed="false"] > .filter-check {
+  visibility: hidden;
 }
 .filter-factor-rank:not([hidden]) {
   grid-column: 3;
   display: inline-flex;
-  align-items: center;
   justify-content: center;
   gap: 0.3rem;
   color: #48685f;
   font-size: 0.75rem;
   white-space: nowrap;
 }
-.filter-factor-rank::after {
-  content: "";
-  width: 0.35rem;
-  height: 0.35rem;
-  border-block-end: 1.5px solid;
-  border-inline-end: 1.5px solid;
-  transform: translateY(-0.1rem) rotate(45deg);
+.filter-factor-rank > .ui-icon {
+  rotate: 90deg;
 }
 .filter-factor-editor {
   width: min(13.625rem, calc(100vw - 1.5rem));

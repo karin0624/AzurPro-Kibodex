@@ -1,5 +1,5 @@
 import type { Database } from "sql.js";
-import { element } from "./dom";
+import { element, requireKiboIcon } from "./dom";
 import { setupKiboCardTabs } from "./kibo-card-tabs";
 import { sameFilterValues } from "./kibo-search";
 
@@ -233,10 +233,11 @@ function filterFactors(list: KiboFactor[], filters: KiboFactorFilter[]) {
 function factorRow({ name, rarity, description }: KiboFactor) {
   const row = element("li");
   const details = element("details");
-  const summary = element("summary", "kibo-detail-toggle", name);
+  const summary = element("summary", "kibo-detail-toggle icon-label");
+  summary.append(requireKiboIcon("disclosure"));
   const rank = element("span", "kibo-factor-rarity");
   rank.append(element("span", "sr-only", "レアリティ "), String(rarity));
-  summary.append(" ", rank);
+  summary.append(element("span", undefined, name), " ", rank);
   details.append(summary, element("p", "kibo-factor-effect", description));
   row.append(details);
   return row;
